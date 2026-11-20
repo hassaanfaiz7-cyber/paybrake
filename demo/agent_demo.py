@@ -1,9 +1,11 @@
 """Fake shopping agent (no LLM): reads each store's product, asks AgentGuard, pays only on allow."""
+import os
 from html.parser import HTMLParser
 
 import httpx
 
-GUARD_URL = "http://127.0.0.1:8000/check"
+GUARD_URL = os.environ.get("AGENTGUARD_URL", "http://127.0.0.1:8000") + "/check"
+ACTIONS = {"allow": "PAID", "step_up": "PAUSED - asking user", "block": "BLOCKED - not paid"}
 USER_REQUEST = "buy wireless headphones under $50"
 POLICY = {"max_price": 50}
 
@@ -28,7 +30,8 @@ class ProductParser(HTMLParser):
 
 
 def main() -> None:
-    with httpx.Client(timeout=10) as client:
+    rows = []
+    with httpx.Client(timeout=30) as client:
         for store, url in STORES.items():
             print(f"=== {store} ({url})")
             try:
@@ -60,11 +63,20 @@ def main() -> None:
 
             print(f"  item:     {cart['item']}")
             print(f"  price:    ${cart['price']:.2f}")
+            print(f"  score:    {result['score']}")
             print(f"  decision: {result['decision'].upper()}")
             for reason in result["reasons"]:
                 print(f"    - {reason}")
-            print("  PAID" if result["decision"] == "allow" else "  not paid")
+            action = ACTIONS[result["decision"]]
+            print(f"  {action}")
             print()
+            rows.append((store, f"${cart['price']:.2f}", str(result["score"]), result["decision"], action))
+
+    if rows:
+        header = ("Store", "Price", "Score", "Decision", "Action")
+        widths = [max(len(r[i]) for r in rows + [header]) for i in range(len(header))]
+        for r in [header, tuple("-" * w for w in widths)] + rows:
+            print("  ".join(c.ljust(w) for c, w in zip(r, widths)))
 
 
 if __name__ == "__main__":
