@@ -8,6 +8,9 @@ from urllib.parse import urlparse
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from scanner.scan import scan
+from scanner.score import decide, score
+
 DB_PATH = Path(__file__).resolve().parent.parent / "guard.db"
 
 BLOCKLIST = {"scamshop.test", "fakedeals.test"}
@@ -30,8 +33,10 @@ class CheckRequest(BaseModel):
 
 
 class CheckResponse(BaseModel):
-    decision: Literal["allow", "block"]
+    decision: Literal["allow", "step_up", "block"]
+    score: int
     reasons: list[str]
+    features: dict
 
 
 def db() -> sqlite3.Connection:
@@ -50,6 +55,12 @@ with db() as conn:
             reasons TEXT NOT NULL
         )"""
     )
+    # Columns added in Part C; add them to databases created before that.
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(decisions)")}
+    if "score" not in cols:
+        conn.execute("ALTER TABLE decisions ADD COLUMN score INTEGER")
+    if "features" not in cols:
+        conn.execute("ALTER TABLE decisions ADD COLUMN features TEXT")
 
 app = FastAPI(title="AgentGuard")
 
@@ -62,32 +73,39 @@ def domain_of(url: str) -> str:
 
 @app.post("/check", response_model=CheckResponse)
 def check(req: CheckRequest) -> CheckResponse:
-    reasons = []
+    # Hard rules: any of these blocks regardless of score.
+    hard_reasons = []
     if req.cart.price > req.policy.max_price:
-        reasons.append(
+        hard_reasons.append(
             f"Price {req.cart.price:.2f} is over your limit of {req.policy.max_price:.2f}."
         )
     domain = domain_of(req.merchant_url)
     if domain in BLOCKLIST:
-        reasons.append(f"Store '{domain}' is on the blocklist.")
+        hard_reasons.append(f"Store '{domain}' is on the blocklist.")
 
-    if reasons:
-        decision = "block"
-    else:
-        decision = "allow"
-        reasons.append("Price is within your limit and the store is not blocklisted.")
+    result = scan(req.merchant_url, req.cart.item, req.cart.price)
+    features = result["features"]
+    points = score(features)
+    decision = "block" if hard_reasons else decide(points, features)
+
+    reasons = hard_reasons + result["signals"]
+    if not reasons:
+        reasons.append("No risk signals found and the price is within your limit.")
 
     with db() as conn:
         conn.execute(
-            "INSERT INTO decisions (created_at, request, decision, reasons) VALUES (?, ?, ?, ?)",
+            "INSERT INTO decisions (created_at, request, decision, reasons, score, features)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
             (
                 datetime.now(timezone.utc).isoformat(),
                 req.model_dump_json(),
                 decision,
                 json.dumps(reasons),
+                points,
+                json.dumps(features),
             ),
         )
-    return CheckResponse(decision=decision, reasons=reasons)
+    return CheckResponse(decision=decision, score=points, reasons=reasons, features=features)
 
 
 @app.get("/decisions")
@@ -101,6 +119,8 @@ def decisions() -> list[dict]:
             "request": json.loads(r["request"]),
             "decision": r["decision"],
             "reasons": json.loads(r["reasons"]),
+            "score": r["score"],
+            "features": json.loads(r["features"]) if r["features"] else None,
         }
         for r in rows
     ]
