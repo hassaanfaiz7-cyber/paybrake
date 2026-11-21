@@ -1,5 +1,9 @@
 import json
+import logging
+import os
 import sqlite3
+import time
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -8,10 +12,15 @@ from urllib.parse import urlparse
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from scanner.scan import scan
+from scanner.render import start_browser, stop_browser
+from scanner.scan import empty_features, scan
 from scanner.score import decide, score
 
-DB_PATH = Path(__file__).resolve().parent.parent / "guard.db"
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+log = logging.getLogger("agentguard")
+
+DB_PATH = Path(os.environ.get("AGENTGUARD_DB") or Path(__file__).resolve().parent.parent / "guard.db")
 
 BLOCKLIST = {"scamshop.test", "fakedeals.test"}
 
@@ -30,6 +39,7 @@ class CheckRequest(BaseModel):
     merchant_url: str
     cart: Cart
     policy: Policy
+    final_checkout: bool = True  # False for early browsing checks: skips the render unless stage 1 looks risky
 
 
 class CheckResponse(BaseModel):
@@ -62,7 +72,18 @@ with db() as conn:
     if "features" not in cols:
         conn.execute("ALTER TABLE decisions ADD COLUMN features TEXT")
 
-app = FastAPI(title="AgentGuard")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        start_browser()
+        log.info("browser started")
+    except Exception as e:  # checks that need a render will fail closed to step_up
+        log.warning("could not start browser: %r", e)
+    yield
+    stop_browser()
+
+
+app = FastAPI(title="AgentGuard", lifespan=lifespan)
 
 
 def domain_of(url: str) -> str:
@@ -73,6 +94,7 @@ def domain_of(url: str) -> str:
 
 @app.post("/check", response_model=CheckResponse)
 def check(req: CheckRequest) -> CheckResponse:
+    started = time.perf_counter()
     # Hard rules: any of these blocks regardless of score.
     hard_reasons = []
     if req.cart.price > req.policy.max_price:
@@ -83,7 +105,12 @@ def check(req: CheckRequest) -> CheckResponse:
     if domain in BLOCKLIST:
         hard_reasons.append(f"Store '{domain}' is on the blocklist.")
 
-    result = scan(req.merchant_url, req.cart.item, req.cart.price)
+    try:
+        result = scan(req.merchant_url, req.cart.item, req.cart.price, req.final_checkout)
+    except Exception:  # fail closed: a scanner crash must never allow
+        log.exception("scanner error for %s", req.merchant_url)
+        features = empty_features() | {"verification_incomplete": True}
+        result = {"features": features, "signals": ["Could not fully verify this store."]}
     features = result["features"]
     points = score(features)
     decision = "block" if hard_reasons else decide(points, features)
@@ -105,6 +132,8 @@ def check(req: CheckRequest) -> CheckResponse:
                 json.dumps(features),
             ),
         )
+    log.info("check %s -> %s (score %d) in %.2fs",
+             req.merchant_url, decision, points, time.perf_counter() - started)
     return CheckResponse(decision=decision, score=points, reasons=reasons, features=features)
 
 

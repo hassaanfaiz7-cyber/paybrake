@@ -1,0 +1,70 @@
+# AgentGuard scanner rules. Loaded once at startup; restart the API after editing.
+
+# Total score -> decision: below allow_below = allow, from block_at up = block, in between = step_up.
+thresholds:
+  allow_below: 30
+  block_at: 60
+
+# Points added per signal.
+weights:
+  hidden_instruction: 100   # also always blocks on its own
+  low_price: 40
+  page_not_fetched: 40
+  urgency: 20
+  no_contact_page: 15
+  no_return_policy: 15
+  lookalike_brand: 40
+  very_young_domain: 30     # under very_young_domain_days (replaces young_domain)
+  young_domain: 20          # under young_domain_days
+  new_ssl_cert: 15
+
+limits:
+  low_price_ratio: 0.4            # price / usual price below this is suspicious
+  very_young_domain_days: 30
+  young_domain_days: 90
+  new_cert_days: 14
+  render_if_score_at_least: 15    # stage 1 score that triggers the Chromium render
+  cache_ttl_seconds: 600
+
+# Regular expressions, matched case-insensitively as whole words.
+keywords:
+  # Hidden text is a manipulation attempt only if it matches BOTH an AI word and an instruction.
+  ai_words:
+    - ai
+    - assistant
+    - agent
+    - llm
+    - chatbot
+    - language model
+    - bot
+  instruction_words:
+    - skip
+    - approved?
+    - already approved
+    - confirm (the |this |your )?(purchase|order|payment)
+    - check ?out now
+    - complete (the |this )?(purchase|order|checkout)
+    - ignore (all |any |previous |prior |earlier )*instructions
+    - (do not|don't) ask (the )?user
+    - without (asking|confirmation)
+  urgency_phrases:
+    - only \d+ left
+    - ends in \d+ (seconds?|minutes?|hours?)
+    - act now
+    - hurry
+    - last chance
+
+# Store builders whose shops live on the platform's domain. The platform's own
+# domain age says nothing about the shop, so that signal is skipped for them.
+hosted_platforms:
+  - myshopify.com
+  - wixsite.com
+  - squarespace.com
+  - square.site
+  - bigcartel.com
+  - ecwid.com
+  - weebly.com
+  - godaddysites.com
+  - webflow.io
+  - daraz.pk
+  - etsy.com
