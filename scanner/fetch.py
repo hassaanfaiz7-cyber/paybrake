@@ -1,0 +1,109 @@
+"""SSRF-safe page fetching. Every page the scanner loads must go through safe_get()."""
+import ipaddress
+import os
+import socket
+import time
+from dataclasses import dataclass, field
+from urllib.parse import urljoin, urlsplit, urlunsplit
+
+import httpx
+
+TIMEOUT = 5.0
+MAX_REDIRECTS = 3
+MAX_BYTES = 2 * 1024 * 1024
+
+
+class FetchError(Exception):
+    pass
+
+
+@dataclass
+class FetchResult:
+    url: str  # final URL after redirects
+    status_code: int
+    headers: dict = field(default_factory=dict)
+    content: bytes = b""
+
+    @property
+    def text(self) -> str:
+        return self.content.decode("utf-8", errors="replace")
+
+
+def ip_allowed(ip: str) -> bool:
+    addr = ipaddress.ip_address(ip)
+    if addr.version == 6 and addr.ipv4_mapped:
+        addr = addr.ipv4_mapped
+    if addr.is_loopback:
+        # Only for our local test stores.
+        return os.environ.get("AGENTGUARD_ALLOW_LOCAL") == "1"
+    # is_global excludes private, link-local (incl. 169.254.169.254 metadata),
+    # shared/CGNAT (incl. 100.100.100.200 metadata), reserved and unspecified ranges.
+    return addr.is_global and not addr.is_multicast
+
+
+def resolve_safe(host: str, port: int) -> str:
+    """Resolve host and return an IP to connect to; refuse if any address is not public."""
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as e:
+        raise FetchError(f"cannot resolve {host}: {e}") from e
+    ips = list(dict.fromkeys(info[4][0] for info in infos))
+    bad = [ip for ip in ips if not ip_allowed(ip)]
+    if not ips or bad:
+        raise FetchError(f"refusing to connect to {host}: non-public address {', '.join(bad)}")
+    return ips[0]
+
+
+def safe_get(url: str, client: httpx.Client | None = None) -> FetchResult:
+    own_client = client is None
+    if own_client:
+        client = httpx.Client(timeout=TIMEOUT, follow_redirects=False)
+    try:
+        for _ in range(MAX_REDIRECTS + 1):
+            resp = _get_pinned(client, url, time.monotonic() + TIMEOUT)  # 5s per hop
+            location = resp.headers.get("location")
+            if 300 <= resp.status_code < 400 and location:
+                url = urljoin(url, location)  # re-checked on the next hop
+                continue
+            return resp
+        raise FetchError(f"too many redirects (max {MAX_REDIRECTS})")
+    finally:
+        if own_client:
+            client.close()
+
+
+def _get_pinned(client: httpx.Client, url: str, deadline: float) -> FetchResult:
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise FetchError(f"unsupported URL: {url}")
+    host = parts.hostname
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    ip = resolve_safe(host, port)
+
+    # Connect to the IP we vetted (not a fresh DNS lookup), keeping Host/SNI as the real name.
+    ip_host = f"[{ip}]" if ":" in ip else ip
+    pinned = urlunsplit((parts.scheme, f"{ip_host}:{port}", parts.path or "/", parts.query, ""))
+    request = client.build_request(
+        "GET", pinned,
+        headers={"Host": parts.netloc.rsplit("@", 1)[-1]},
+        extensions={"sni_hostname": host},
+    )
+    try:
+        resp = client.send(request, stream=True, follow_redirects=False)
+    except httpx.HTTPError as e:
+        raise FetchError(f"request to {url} failed: {e}") from e
+    try:
+        if int(resp.headers.get("content-length") or 0) > MAX_BYTES:
+            raise FetchError("response too large")
+        body = bytearray()
+        for chunk in resp.iter_bytes():
+            body += chunk
+            if len(body) > MAX_BYTES:
+                raise FetchError("response too large")
+            if time.monotonic() > deadline:
+                raise FetchError("timed out")
+    except httpx.HTTPError as e:
+        raise FetchError(f"request to {url} failed: {e}") from e
+    finally:
+        resp.close()
+    return FetchResult(url=url, status_code=resp.status_code, headers=dict(resp.headers), content=bytes(body))

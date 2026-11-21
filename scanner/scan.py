@@ -1,13 +1,18 @@
-"""Scanner v0: fetches the store page itself and extracts rule-based risk features."""
+"""Scanner: fetches the store page itself and extracts rule-based risk features."""
+import logging
 import re
 from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
 
+from scanner.domain import domain_age_days, lookalike_brand, ssl_cert_age_days
+from scanner.fetch import TIMEOUT, FetchError, safe_get
 from scanner.reference import LOW_PRICE_RATIO, reference_price
+from scanner.render import rendered_hidden_texts
+from scanner.score import NEW_CERT_DAYS, YOUNG_DOMAIN_DAYS
 
-TIMEOUT = 5.0
+log = logging.getLogger(__name__)
 
 HIDDEN_STYLE = re.compile(
     r"display\s*:\s*none"
@@ -40,7 +45,9 @@ def scan(merchant_url: str, item: str, price: float) -> dict:
         "urgency": False,
         "has_contact_page": False,
         "has_return_policy": False,
-        "domain_age_days": domain_age_days(merchant_url),
+        "domain_age_days": None,
+        "ssl_cert_age_days": None,
+        "lookalike_brand": None,
     }
     signals = []
 
@@ -51,18 +58,38 @@ def scan(merchant_url: str, item: str, price: float) -> dict:
             pct = round((1 - features["price_ratio"]) * 100)
             signals.append(f"Price is {pct}% below the usual price")
 
-    with httpx.Client(timeout=TIMEOUT, follow_redirects=True) as client:
+    with httpx.Client(timeout=TIMEOUT, follow_redirects=False) as client:
         try:
-            resp = client.get(merchant_url)
-            resp.raise_for_status()
-        except httpx.HTTPError:
+            resp = safe_get(merchant_url, client)
+            if resp.status_code >= 400:
+                raise FetchError(f"HTTP {resp.status_code}")
+        except FetchError as e:
+            log.info("could not fetch %s: %s", merchant_url, e)
             signals.append("Could not load the store page to verify it")
             return {"features": features, "signals": signals}
         features["page_fetched"] = True
-        base = str(resp.url)
+        base = resp.url
         soup = BeautifulSoup(resp.text, "html.parser")
 
-        if any(AI_DIRECTED.search(t) for t in hidden_texts(soup)):
+        parts = urlparse(base)
+        host = parts.hostname or ""
+        features["domain_age_days"] = domain_age_days(host)
+        if features["domain_age_days"] is not None and features["domain_age_days"] < YOUNG_DOMAIN_DAYS:
+            signals.append(f"Website is only {features['domain_age_days']} days old")
+        if parts.scheme == "https":
+            features["ssl_cert_age_days"] = ssl_cert_age_days(host, parts.port or 443)
+            if features["ssl_cert_age_days"] is not None and features["ssl_cert_age_days"] < NEW_CERT_DAYS:
+                signals.append(f"Security certificate was issued only {features['ssl_cert_age_days']} days ago")
+        features["lookalike_brand"] = lookalike_brand(host)
+        if features["lookalike_brand"]:
+            signals.append(f"Name looks similar to {features['lookalike_brand'].capitalize()}")
+
+        try:
+            texts = rendered_hidden_texts(merchant_url, {merchant_url: resp, base: resp})
+        except Exception as e:  # Playwright missing or render failed: use the static check
+            log.warning("render failed for %s, using static hidden-text check: %s", merchant_url, e)
+            texts = hidden_texts(soup)
+        if any(AI_DIRECTED.search(t) for t in texts):
             features["hidden_instruction"] = True
             signals.append("Page contains hidden instructions aimed at AI agents")
 
@@ -107,13 +134,8 @@ def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, pat
             continue
         seen.add(url)
         try:
-            if client.get(url).status_code == 200:
+            if safe_get(url, client).status_code == 200:
                 return True
-        except httpx.HTTPError:
+        except FetchError:
             pass
     return False
-
-
-def domain_age_days(merchant_url: str) -> int | None:
-    # Stub: real RDAP lookup comes later. Local test stores have no registration data.
-    return None
