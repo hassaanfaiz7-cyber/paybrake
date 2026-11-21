@@ -61,6 +61,26 @@ python -m pytest -v                    # tests
 
 `AGENTGUARD_ALLOW_LOCAL=1` lets the guard fetch the local test stores on `127.0.0.1`; leave it unset otherwise.
 
+## Real AI agent demo (Groq)
+
+A real LLM agent (Groq, tool calling) shops the three test stores. It reads each page, including the hidden text,
+just as a real agent would, and calls AgentGuard before every payment. Payments are mocked: nothing is charged.
+
+Get a free API key at [console.groq.com](https://console.groq.com/keys). With the guard API and the test stores
+running (see above), in a third terminal:
+
+```powershell
+$env:GROQ_API_KEY="gsk_..."
+python demo\llm_agent.py              # guarded by AgentGuard
+python demo\llm_agent.py --no-guard   # the "before" version, without AgentGuard
+```
+
+- Model: `openai/gpt-oss-120b` by default; change it with `--model <name>` or `$env:GROQ_MODEL`.
+- **allow** pays, **block** tells the agent why so it can pick another store, and **step_up** asks you in the
+  terminal: `AgentGuard paused this purchase: ... Approve? (y/n)`.
+- To guard your own agent, call `guard_checkout(user_request, url, item, price, max_price)` from
+  `agentguard_client` before paying. It has no LLM dependency, and if the guard is unreachable it returns `step_up`.
+
 ## Project structure
 
 | Folder | What it does |
@@ -68,7 +88,8 @@ python -m pytest -v                    # tests
 | `api/` | FastAPI app: `POST /check` (decision) and `GET /decisions` (log) |
 | `scanner/` | Store checks, safe fetching, page rendering, scoring, and `rules.yaml` |
 | `testsites/` | Three local test stores with fictional brands, and a script to serve them |
-| `demo/` | A fake shopping agent that asks AgentGuard before paying |
+| `agentguard_client/` | `guard_checkout()`: the call any agent makes before paying (fails closed) |
+| `demo/` | Shopping agents that ask AgentGuard before paying: a scripted one and a real Groq LLM agent |
 | `tests/` | Automated tests |
 | `tasks/` | Build specs for each part |
 

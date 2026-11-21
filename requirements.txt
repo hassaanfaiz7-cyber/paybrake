@@ -7,3 +7,4 @@ rapidfuzz
 playwright
 pytest
 pyyaml
+openai
