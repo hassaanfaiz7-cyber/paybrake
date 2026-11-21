@@ -1,0 +1,102 @@
+"""Domain-level checks: registration age (RDAP), TLS certificate age, lookalike brand names."""
+import ipaddress
+import json
+import re
+import socket
+import ssl
+import time
+from datetime import datetime, timezone
+
+from rapidfuzz import fuzz
+
+from scanner.brands import BRANDS
+from scanner.fetch import TIMEOUT, FetchError, resolve_safe, safe_get
+
+RDAP_URL = "https://rdap.org/domain/"
+LOOKALIKE_THRESHOLD = 80
+
+
+def _is_ip_or_local(host: str) -> bool:
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return False
+
+
+_age_cache: dict[str, int] = {}
+
+
+def domain_age_days(host: str) -> int | None:
+    """Days since the domain was registered, from RDAP. None if unknown or not a public domain."""
+    if not host or _is_ip_or_local(host):
+        return None
+    if host in _age_cache:
+        return _age_cache[host]
+    age = _rdap_age_days(host)
+    if age is not None:  # don't cache failures, they may be transient
+        _age_cache[host] = age
+    return age
+
+
+def _rdap_age_days(host: str) -> int | None:
+    labels = host.lower().split(".")
+    # Try the full name, then strip subdomains (www.shop.example.com -> ... -> example.com).
+    for i in range(len(labels) - 1):
+        candidate = ".".join(labels[i:])
+        try:
+            resp = safe_get(RDAP_URL + candidate)
+        except FetchError:
+            continue
+        if resp.status_code != 200:
+            continue
+        try:
+            data = json.loads(resp.content)
+        except ValueError:
+            return None
+        for event in data.get("events", []):
+            if event.get("eventAction") == "registration":
+                registered = datetime.fromisoformat(event["eventDate"].replace("Z", "+00:00"))
+                return (datetime.now(timezone.utc) - registered).days
+        return None
+    return None
+
+
+def ssl_cert_age_days(host: str, port: int = 443) -> int | None:
+    """Days since the site's TLS certificate was issued. None if not checkable."""
+    if not host or _is_ip_or_local(host):
+        return None
+    try:
+        ip = resolve_safe(host, port)
+        ctx = ssl.create_default_context()
+        with socket.create_connection((ip, port), timeout=TIMEOUT) as sock:
+            with ctx.wrap_socket(sock, server_hostname=host) as tls:
+                cert = tls.getpeercert()
+        issued = ssl.cert_time_to_seconds(cert["notBefore"])
+    except (FetchError, OSError, KeyError, ValueError):
+        return None
+    return int((time.time() - issued) // 86400)
+
+
+def lookalike_brand(host: str) -> str | None:
+    """Brand whose name the domain imitates, e.g. amaz0n-deals.com -> 'amazon'."""
+    if not host or _is_ip_or_local(host):
+        return None
+    host = host.lower()
+    labels = [l for l in host.split(".")[:-1] if l != "www"]  # drop TLD and www
+    tokens = set()
+    for label in labels:
+        words = re.split(r"[-_]", label)
+        tokens.add("".join(words))
+        tokens.update(words)
+        tokens.update(a + b for a, b in zip(words, words[1:]))  # best-buy-outlet -> bestbuy
+    tokens = {t for t in tokens if len(t) >= 3}
+
+    for brand, official in BRANDS.items():
+        if any(host == d or host.endswith("." + d) for d in official):
+            continue  # the brand's own site
+        if any(fuzz.ratio(brand, t) >= LOOKALIKE_THRESHOLD for t in tokens):
+            return brand
+    return None

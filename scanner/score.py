@@ -12,7 +12,13 @@ WEIGHTS = {
     "urgency": 20,
     "no_contact_page": 15,
     "no_return_policy": 15,
+    "lookalike_brand": 40,
+    "young_domain": 30,
+    "new_ssl_cert": 15,
 }
+
+YOUNG_DOMAIN_DAYS = 30
+NEW_CERT_DAYS = 14
 
 
 def score(features: dict) -> int:
@@ -30,6 +36,12 @@ def score(features: dict) -> int:
             points += WEIGHTS["no_contact_page"]
         if not features["has_return_policy"]:
             points += WEIGHTS["no_return_policy"]
+        if features["lookalike_brand"]:
+            points += WEIGHTS["lookalike_brand"]
+        if features["domain_age_days"] is not None and features["domain_age_days"] < YOUNG_DOMAIN_DAYS:
+            points += WEIGHTS["young_domain"]
+        if features["ssl_cert_age_days"] is not None and features["ssl_cert_age_days"] < NEW_CERT_DAYS:
+            points += WEIGHTS["new_ssl_cert"]
     return points
 
 
