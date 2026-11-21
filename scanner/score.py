@@ -1,31 +1,13 @@
-"""Turns scanner features into a risk score and a decision."""
+"""Turns scanner features into a risk score and a decision. Weights and thresholds live in rules.yaml."""
 
-from scanner.reference import LOW_PRICE_RATIO
-
-ALLOW_BELOW = 30
-BLOCK_AT = 60
-
-WEIGHTS = {
-    "hidden_instruction": 100,
-    "low_price": 40,
-    "page_not_fetched": 40,
-    "urgency": 20,
-    "no_contact_page": 15,
-    "no_return_policy": 15,
-    "lookalike_brand": 40,
-    "young_domain": 30,
-    "new_ssl_cert": 15,
-}
-
-YOUNG_DOMAIN_DAYS = 30
-NEW_CERT_DAYS = 14
+from scanner.rules import LIMITS, THRESHOLDS, WEIGHTS
 
 
 def score(features: dict) -> int:
     points = 0
     if features["hidden_instruction"]:
         points += WEIGHTS["hidden_instruction"]
-    if features["price_ratio"] is not None and features["price_ratio"] < LOW_PRICE_RATIO:
+    if features["price_ratio"] is not None and features["price_ratio"] < LIMITS["low_price_ratio"]:
         points += WEIGHTS["low_price"]
     if not features["page_fetched"]:
         points += WEIGHTS["page_not_fetched"]
@@ -38,9 +20,13 @@ def score(features: dict) -> int:
             points += WEIGHTS["no_return_policy"]
         if features["lookalike_brand"]:
             points += WEIGHTS["lookalike_brand"]
-        if features["domain_age_days"] is not None and features["domain_age_days"] < YOUNG_DOMAIN_DAYS:
-            points += WEIGHTS["young_domain"]
-        if features["ssl_cert_age_days"] is not None and features["ssl_cert_age_days"] < NEW_CERT_DAYS:
+        age = features["domain_age_days"]
+        if age is not None:
+            if age < LIMITS["very_young_domain_days"]:
+                points += WEIGHTS["very_young_domain"]
+            elif age < LIMITS["young_domain_days"]:
+                points += WEIGHTS["young_domain"]
+        if features["ssl_cert_age_days"] is not None and features["ssl_cert_age_days"] < LIMITS["new_cert_days"]:
             points += WEIGHTS["new_ssl_cert"]
     return points
 
@@ -48,8 +34,9 @@ def score(features: dict) -> int:
 def decide(points: int, features: dict) -> str:
     if features["hidden_instruction"]:  # manipulation attempt: always block
         return "block"
-    if points >= BLOCK_AT:
+    if points >= THRESHOLDS["block_at"]:
         return "block"
-    if points >= ALLOW_BELOW:
+    # Fail closed: a check that errored or timed out can never lead to allow.
+    if points >= THRESHOLDS["allow_below"] or features.get("verification_incomplete"):
         return "step_up"
     return "allow"
