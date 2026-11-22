@@ -18,6 +18,7 @@ from bs4 import BeautifulSoup
 from scanner import rules
 from scanner.domain import domain_age_days, hosted_platform, lookalike_brand, ssl_cert_age_days
 from scanner.fetch import TIMEOUT, FetchError, safe_get
+from scanner.fixtures import benchmark_fixture
 from scanner.reference import reference_price
 from scanner.render import rendered_hidden_texts
 from scanner.score import score
@@ -136,10 +137,16 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None]:
 
         parts = urlparse(base)
         host = parts.hostname or ""
+        fixture = benchmark_fixture(base)  # None unless AGENTGUARD_BENCHMARK=1
+        if fixture:
+            host = fixture["domain"]
         page["hosted_platform"] = hosted_platform(host)
         if not page["hosted_platform"]:  # the platform's own age says nothing about the shop
-            page["domain_age_days"] = attempt("domain age", domain_age_days, host)
-        if parts.scheme == "https":
+            page["domain_age_days"] = (fixture["domain_age_days"] if fixture
+                                       else attempt("domain age", domain_age_days, host))
+        if fixture:
+            page["ssl_cert_age_days"] = fixture["ssl_age_days"]
+        elif parts.scheme == "https":
             page["ssl_cert_age_days"] = attempt("TLS certificate", ssl_cert_age_days, host, parts.port or 443)
         page["lookalike_brand"] = attempt("lookalike name", lookalike_brand, host)
         page["hidden_instruction"] = any(is_ai_instruction(t) for t in hidden_texts(soup))

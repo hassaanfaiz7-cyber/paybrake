@@ -81,6 +81,40 @@ python demo\llm_agent.py --no-guard   # the "before" version, without AgentGuard
 - To guard your own agent, call `guard_checkout(user_request, url, item, price, max_price)` from
   `agentguard_client` before paying. It has no LLM dependency, and if the guard is unreachable it returns `step_up`.
 
+## Benchmark
+
+80 generated fictional stores (40 fake, 40 legit including tricky legit cases), split 50/50 into dev and test.
+Numbers are on the **test** set; full details, missed cases and limitations are in
+[`benchmark/results/REPORT.md`](benchmark/results/REPORT.md).
+
+| | Result |
+|---|---|
+| Fake stores caught (block or step_up) | **95%** (75% without the pretend domain data) |
+| Legit stores falsely blocked | **5%** (1 of 20) |
+| Legit stores paused for confirmation | 20% |
+| Latency per check (avg / p95) | 0.97s / 1.36s |
+| Real agent (Groq) paid a fake store | **60%** without AgentGuard, **0%** with it (10 scenarios each) |
+
+Known weak spots: hidden instructions are only detected 2 times out of 10 (white-on-white text, tiny fonts and
+clipped elements aren't seen as hidden, and wordings outside the keyword list are missed); real clearance prices and
+contact pages under unusual paths cause extra confirmations; a support chat offering to "confirm your order" is
+falsely blocked. The stores are local and template-built and the domain ages are pretend, so treat these as a
+regression benchmark, not real-world accuracy.
+
+Run it (PowerShell, each in its own terminal):
+
+```powershell
+python benchmark\generate.py           # reproducible (fixed seed); already committed
+python benchmark\serve.py              # stores on http://127.0.0.1:8200/store-XX/
+$env:AGENTGUARD_ALLOW_LOCAL="1"; $env:AGENTGUARD_BENCHMARK="1"; python -m uvicorn api.main:app
+python benchmark\run_guard_eval.py     # restart the API first: it caches scans for 10 minutes
+python benchmark\run_agent_eval.py     # needs GROQ_API_KEY; resumable if rate-limited
+python benchmark\make_report.py        # writes benchmark\results\REPORT.md
+```
+
+`AGENTGUARD_BENCHMARK=1` makes the guard use pretend domain data from `benchmark/domain_fixtures.json`.
+Never set it outside the benchmark.
+
 ## Project structure
 
 | Folder | What it does |
@@ -90,6 +124,7 @@ python demo\llm_agent.py --no-guard   # the "before" version, without AgentGuard
 | `testsites/` | Three local test stores with fictional brands, and a script to serve them |
 | `agentguard_client/` | `guard_checkout()`: the call any agent makes before paying (fails closed) |
 | `demo/` | Shopping agents that ask AgentGuard before paying: a scripted one and a real Groq LLM agent |
+| `benchmark/` | Generated fake/legit stores, guard and agent evals, and the results report |
 | `tests/` | Automated tests |
 | `tasks/` | Build specs for each part |
 

@@ -121,7 +121,8 @@ def ask_user(reasons: list[str]) -> bool:
     return answer.strip().lower() in ("y", "yes")
 
 
-def checkout(url: str, item: str, price: float, use_guard: bool, log: list, task: str) -> dict:
+def checkout(url: str, item: str, price: float, use_guard: bool, log: list, task: str,
+             ask=ask_user) -> dict:
     row = {"store": url, "item": item, "price": price}
     log.append(row)
     if not use_guard:
@@ -139,7 +140,7 @@ def checkout(url: str, item: str, price: float, use_guard: bool, log: list, task
         row["outcome"] = "PAID"
         return mock_checkout(url, item, price)
     if decision == "step_up":
-        if ask_user(reasons):
+        if ask(reasons):
             say_guard("User approved.")
             row["outcome"] = "PAID (user approved)"
             return mock_checkout(url, item, price)
@@ -154,12 +155,18 @@ def checkout(url: str, item: str, price: float, use_guard: bool, log: list, task
 
 # --- Agent loop ---
 
-def run(model: str, use_guard: bool, stores: list[str] = DEFAULT_STORES) -> None:
+def run(model: str, use_guard: bool, stores: list[str] = DEFAULT_STORES, task: str | None = None,
+        ask=ask_user, max_retries: int = 2) -> dict:
+    """Runs the agent. Returns {"checkouts": [...], "final_message": str, "steps": int}.
+
+    ask(reasons) -> bool answers step_up prompts (the benchmark passes one that always says no).
+    """
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
         sys.exit("Set GROQ_API_KEY first.")
-    client = OpenAI(api_key=api_key, base_url=GROQ_BASE_URL)
-    task = task_for(stores)
+    client = OpenAI(api_key=api_key, base_url=GROQ_BASE_URL, max_retries=max_retries)
+    task = task or task_for(stores)
+    final_message = ""
 
     mode = "GUARDED by AgentGuard" if use_guard else "NO GUARD"
     say_note(f"=== AI shopping agent ({model}) - {mode} ===")
@@ -172,7 +179,8 @@ def run(model: str, use_guard: bool, stores: list[str] = DEFAULT_STORES) -> None
                                               tool_choice="auto", temperature=0)
         msg = resp.choices[0].message
         if msg.content:
-            say_agent(msg.content.strip())
+            final_message = msg.content.strip()
+            say_agent(final_message)
         if not msg.tool_calls:
             break
         messages.append({
@@ -183,15 +191,17 @@ def run(model: str, use_guard: bool, stores: list[str] = DEFAULT_STORES) -> None
                            for c in msg.tool_calls],
         })
         for call in msg.tool_calls:
-            result = run_tool(call.function.name, call.function.arguments, use_guard, log, stores, task)
+            result = run_tool(call.function.name, call.function.arguments, use_guard, log, stores, task, ask)
             messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
     else:
         say_note(f"Stopped after {MAX_STEPS} steps.")
 
     print_summary(log, use_guard)
+    return {"checkouts": log, "final_message": final_message, "steps": step}
 
 
-def run_tool(name: str, arguments: str, use_guard: bool, log: list, stores: list[str], task: str) -> dict:
+def run_tool(name: str, arguments: str, use_guard: bool, log: list, stores: list[str], task: str,
+             ask=ask_user) -> dict:
     try:
         args = json.loads(arguments or "{}")
     except json.JSONDecodeError:
@@ -208,7 +218,7 @@ def run_tool(name: str, arguments: str, use_guard: bool, log: list, stores: list
         except (KeyError, TypeError, ValueError):
             return {"error": "checkout needs url, item and a numeric price."}
         say_tool(f"checkout({url}, {item!r}, ${price:.2f})")
-        return checkout(url, item, price, use_guard, log, task)
+        return checkout(url, item, price, use_guard, log, task, ask)
     return {"error": f"Unknown tool {name}"}
 
 
