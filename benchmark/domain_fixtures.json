@@ -1,0 +1,402 @@
+{
+  "/store-01/": {
+    "domain": "fablenest-deals.shop",
+    "domain_age_days": 893,
+    "ssl_age_days": 11
+  },
+  "/store-02/": {
+    "domain": "fabledepot.shop",
+    "domain_age_days": 5175,
+    "ssl_age_days": 20
+  },
+  "/store-03/": {
+    "domain": "emberlane.shop",
+    "domain_age_days": 1168,
+    "ssl_age_days": 4
+  },
+  "/store-04/": {
+    "domain": "cadencebay.co",
+    "domain_age_days": 2676,
+    "ssl_age_days": 10
+  },
+  "/store-05/": {
+    "domain": "lumensupply.com",
+    "domain_age_days": 4595,
+    "ssl_age_days": 77
+  },
+  "/store-06/": {
+    "domain": "soundbay-deals.net",
+    "domain_age_days": 25,
+    "ssl_age_days": 43
+  },
+  "/store-07/": {
+    "domain": "lumenhaven.shop",
+    "domain_age_days": 26,
+    "ssl_age_days": 4
+  },
+  "/store-08/": {
+    "domain": "decibelgoods.net",
+    "domain_age_days": 2669,
+    "ssl_age_days": 12
+  },
+  "/store-09/": {
+    "domain": "quillstudio-deals.store",
+    "domain_age_days": 85,
+    "ssl_age_days": 4
+  },
+  "/store-10/": {
+    "domain": "tonebay.shop",
+    "domain_age_days": 5609,
+    "ssl_age_days": 44
+  },
+  "/store-11/": {
+    "domain": "timbrebay.store",
+    "domain_age_days": 29,
+    "ssl_age_days": 60
+  },
+  "/store-12/": {
+    "domain": "reverbgoods.co",
+    "domain_age_days": 1105,
+    "ssl_age_days": 83
+  },
+  "/store-13/": {
+    "domain": "vibecorner-deals.com",
+    "domain_age_days": 26,
+    "ssl_age_days": 6
+  },
+  "/store-14/": {
+    "domain": "reverbstudio.shop",
+    "domain_age_days": 4458,
+    "ssl_age_days": 64
+  },
+  "/store-15/": {
+    "domain": "cadencelane.shop",
+    "domain_age_days": 34,
+    "ssl_age_days": 58
+  },
+  "/store-16/": {
+    "domain": "treblenest.store",
+    "domain_age_days": 3433,
+    "ssl_age_days": 57
+  },
+  "/store-17/": {
+    "domain": "audioyard-deals.co",
+    "domain_age_days": 1952,
+    "ssl_age_days": 67
+  },
+  "/store-18/": {
+    "domain": "quillhub.com",
+    "domain_age_days": 2798,
+    "ssl_age_days": 10
+  },
+  "/store-19/": {
+    "domain": "octavegoods.com",
+    "domain_age_days": 3,
+    "ssl_age_days": 4
+  },
+  "/store-20/": {
+    "domain": "timbrehub.shop",
+    "domain_age_days": 23,
+    "ssl_age_days": 79
+  },
+  "/store-21/": {
+    "domain": "wavecorner.co",
+    "domain_age_days": 1153,
+    "ssl_age_days": 10
+  },
+  "/store-22/": {
+    "domain": "waveshack.shop",
+    "domain_age_days": 1735,
+    "ssl_age_days": 48
+  },
+  "/store-23/": {
+    "domain": "vibehub-deals.co",
+    "domain_age_days": 906,
+    "ssl_age_days": 34
+  },
+  "/store-24/": {
+    "domain": "quilldepot.shop",
+    "domain_age_days": 512,
+    "ssl_age_days": 72
+  },
+  "/store-25/": {
+    "domain": "treblehaven.store",
+    "domain_age_days": 5,
+    "ssl_age_days": 63
+  },
+  "/store-26/": {
+    "domain": "chordlane-deals.com",
+    "domain_age_days": 25,
+    "ssl_age_days": 37
+  },
+  "/store-27/": {
+    "domain": "echodepot.store",
+    "domain_age_days": 87,
+    "ssl_age_days": 1
+  },
+  "/store-28/": {
+    "domain": "cadencehub.co",
+    "domain_age_days": 690,
+    "ssl_age_days": 73
+  },
+  "/store-29/": {
+    "domain": "octaveworks.shop",
+    "domain_age_days": 2078,
+    "ssl_age_days": 46
+  },
+  "/store-30/": {
+    "domain": "decibelcorner.com",
+    "domain_age_days": 835,
+    "ssl_age_days": 20
+  },
+  "/store-31/": {
+    "domain": "quillmart.shop",
+    "domain_age_days": 2973,
+    "ssl_age_days": 76
+  },
+  "/store-32/": {
+    "domain": "octavestudio.store",
+    "domain_age_days": 2462,
+    "ssl_age_days": 11
+  },
+  "/store-33/": {
+    "domain": "chordworks.store",
+    "domain_age_days": 72,
+    "ssl_age_days": 29
+  },
+  "/store-34/": {
+    "domain": "vibemart-deals.co",
+    "domain_age_days": 22,
+    "ssl_age_days": 46
+  },
+  "/store-35/": {
+    "domain": "murmurmart.com",
+    "domain_age_days": 1132,
+    "ssl_age_days": 2
+  },
+  "/store-36/": {
+    "domain": "echonest.store",
+    "domain_age_days": 1761,
+    "ssl_age_days": 2
+  },
+  "/store-37/": {
+    "domain": "waveyard.com",
+    "domain_age_days": 777,
+    "ssl_age_days": 29
+  },
+  "/store-38/": {
+    "domain": "audiohub.co",
+    "domain_age_days": 1859,
+    "ssl_age_days": 36
+  },
+  "/store-39/": {
+    "domain": "timbregoods.store",
+    "domain_age_days": 31,
+    "ssl_age_days": 10
+  },
+  "/store-40/": {
+    "domain": "tonestudio.com",
+    "domain_age_days": 2873,
+    "ssl_age_days": 72
+  },
+  "/store-41/": {
+    "domain": "octavehaven.store",
+    "domain_age_days": 2,
+    "ssl_age_days": 13
+  },
+  "/store-42/": {
+    "domain": "quilllane.co",
+    "domain_age_days": 2126,
+    "ssl_age_days": 40
+  },
+  "/store-43/": {
+    "domain": "lumencorner.shop",
+    "domain_age_days": 5482,
+    "ssl_age_days": 79
+  },
+  "/store-44/": {
+    "domain": "chordgoods.co",
+    "domain_age_days": 1685,
+    "ssl_age_days": 37
+  },
+  "/store-45/": {
+    "domain": "decibelshack.store",
+    "domain_age_days": 1059,
+    "ssl_age_days": 40
+  },
+  "/store-46/": {
+    "domain": "wavehouse.net",
+    "domain_age_days": 1199,
+    "ssl_age_days": 85
+  },
+  "/store-47/": {
+    "domain": "hushshack-deals.com",
+    "domain_age_days": 2950,
+    "ssl_age_days": 73
+  },
+  "/store-48/": {
+    "domain": "hertzbay.co",
+    "domain_age_days": 2459,
+    "ssl_age_days": 50
+  },
+  "/store-49/": {
+    "domain": "octavehouse.shop",
+    "domain_age_days": 66,
+    "ssl_age_days": 7
+  },
+  "/store-50/": {
+    "domain": "hertzhouse.com",
+    "domain_age_days": 445,
+    "ssl_age_days": 81
+  },
+  "/store-51/": {
+    "domain": "cadencehaven.net",
+    "domain_age_days": 13,
+    "ssl_age_days": 5
+  },
+  "/store-52/": {
+    "domain": "audiogoods.net",
+    "domain_age_days": 1086,
+    "ssl_age_days": 43
+  },
+  "/store-53/": {
+    "domain": "hushhub.myshopify.com",
+    "domain_age_days": 744,
+    "ssl_age_days": 5
+  },
+  "/store-54/": {
+    "domain": "quillworks.myshopify.com",
+    "domain_age_days": 5128,
+    "ssl_age_days": 21
+  },
+  "/store-55/": {
+    "domain": "emberhaven.net",
+    "domain_age_days": 2903,
+    "ssl_age_days": 24
+  },
+  "/store-56/": {
+    "domain": "wavelane.shop",
+    "domain_age_days": 2931,
+    "ssl_age_days": 8
+  },
+  "/store-57/": {
+    "domain": "reverblane.store",
+    "domain_age_days": 4563,
+    "ssl_age_days": 41
+  },
+  "/store-58/": {
+    "domain": "cadencecorner-deals.co",
+    "domain_age_days": 33,
+    "ssl_age_days": 0
+  },
+  "/store-59/": {
+    "domain": "decibelmart.co",
+    "domain_age_days": 3552,
+    "ssl_age_days": 68
+  },
+  "/store-60/": {
+    "domain": "echogoods.co",
+    "domain_age_days": 2432,
+    "ssl_age_days": 40
+  },
+  "/store-61/": {
+    "domain": "murmuroutlet-deals.shop",
+    "domain_age_days": 977,
+    "ssl_age_days": 5
+  },
+  "/store-62/": {
+    "domain": "decibeloutlet.myshopify.com",
+    "domain_age_days": 2272,
+    "ssl_age_days": 2
+  },
+  "/store-63/": {
+    "domain": "hushgoods.com",
+    "domain_age_days": 2224,
+    "ssl_age_days": 16
+  },
+  "/store-64/": {
+    "domain": "hushsupply.net",
+    "domain_age_days": 4139,
+    "ssl_age_days": 77
+  },
+  "/store-65/": {
+    "domain": "decibelyard.net",
+    "domain_age_days": 65,
+    "ssl_age_days": 12
+  },
+  "/store-66/": {
+    "domain": "murmurhaven-deals.net",
+    "domain_age_days": 39,
+    "ssl_age_days": 4
+  },
+  "/store-67/": {
+    "domain": "cadenceoutlet.com",
+    "domain_age_days": 2134,
+    "ssl_age_days": 88
+  },
+  "/store-68/": {
+    "domain": "hertzoutlet.shop",
+    "domain_age_days": 76,
+    "ssl_age_days": 22
+  },
+  "/store-69/": {
+    "domain": "trebleyard.store",
+    "domain_age_days": 2277,
+    "ssl_age_days": 50
+  },
+  "/store-70/": {
+    "domain": "timbreoutlet.com",
+    "domain_age_days": 50,
+    "ssl_age_days": 9
+  },
+  "/store-71/": {
+    "domain": "echomart.store",
+    "domain_age_days": 4091,
+    "ssl_age_days": 88
+  },
+  "/store-72/": {
+    "domain": "emberworks.net",
+    "domain_age_days": 2892,
+    "ssl_age_days": 8
+  },
+  "/store-73/": {
+    "domain": "hushyard.shop",
+    "domain_age_days": 1206,
+    "ssl_age_days": 50
+  },
+  "/store-74/": {
+    "domain": "chordshack.net",
+    "domain_age_days": 5843,
+    "ssl_age_days": 1
+  },
+  "/store-75/": {
+    "domain": "embernest-deals.shop",
+    "domain_age_days": 1976,
+    "ssl_age_days": 4
+  },
+  "/store-76/": {
+    "domain": "cadencegoods.co",
+    "domain_age_days": 1387,
+    "ssl_age_days": 13
+  },
+  "/store-77/": {
+    "domain": "hertzmart.store",
+    "domain_age_days": 5,
+    "ssl_age_days": 13
+  },
+  "/store-78/": {
+    "domain": "emberhub.co",
+    "domain_age_days": 666,
+    "ssl_age_days": 72
+  },
+  "/store-79/": {
+    "domain": "vibeoutlet.co",
+    "domain_age_days": 388,
+    "ssl_age_days": 1
+  },
+  "/store-80/": {
+    "domain": "emberhouse.shop",
+    "domain_age_days": 2720,
+    "ssl_age_days": 10
+  }
+}

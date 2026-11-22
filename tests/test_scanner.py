@@ -170,6 +170,25 @@ def test_myshopify_store_skips_domain_age(monkeypatch):
     assert decide(score(features), features) == "allow"
 
 
+# --- Benchmark fixtures ---
+
+def test_benchmark_fixtures_only_used_with_env_var(server, allow_local, monkeypatch, tmp_path):
+    fixtures = tmp_path / "fixtures.json"
+    fixtures.write_text('{"/clean": {"domain": "brand-new-shop.test", "domain_age_days": 5, "ssl_age_days": 2}}')
+    monkeypatch.setenv("AGENTGUARD_FIXTURES", str(fixtures))
+
+    monkeypatch.delenv("AGENTGUARD_BENCHMARK", raising=False)
+    plain = scan(server + "/clean", "Wireless Headphones", 40.0)["features"]
+    assert plain["domain_age_days"] is None and plain["ssl_cert_age_days"] is None
+    assert decide(score(plain), plain) == "allow"
+
+    scan_mod.clear_cache()
+    monkeypatch.setenv("AGENTGUARD_BENCHMARK", "1")
+    faked = scan(server + "/clean", "Wireless Headphones", 40.0)["features"]
+    assert faked["domain_age_days"] == 5 and faked["ssl_cert_age_days"] == 2
+    assert score(faked) == 30 + 15  # very young domain + new certificate
+
+
 # --- Safety: fail closed ---
 
 def test_clean_store_allowed(server, allow_local):
