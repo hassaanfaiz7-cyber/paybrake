@@ -9,12 +9,16 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from scanner.render import start_browser, stop_browser
-from scanner.scan import empty_features, scan
-from scanner.score import decide, score
+# Settings from .env in the repo root. Variables already set in the environment take precedence.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+from scanner.render import start_browser, stop_browser  # noqa: E402
+from scanner.scan import empty_features, scan  # noqa: E402
+from scanner.score import decide, score  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)

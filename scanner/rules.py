@@ -12,6 +12,7 @@ with open(RULES_PATH, encoding="utf-8") as f:
 WEIGHTS = RULES["weights"]
 THRESHOLDS = RULES["thresholds"]
 LIMITS = RULES["limits"]
+DETECTOR = RULES["detector"]
 HOSTED_PLATFORMS = tuple(p.lower() for p in RULES["hosted_platforms"])
 
 

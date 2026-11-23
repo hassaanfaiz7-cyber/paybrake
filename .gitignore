@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 guard.db
 .pytest_cache/
+
+detector/data/
+.env

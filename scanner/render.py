@@ -13,6 +13,7 @@ from concurrent.futures import Future
 from scanner.fetch import FetchError, FetchResult, safe_get
 
 RENDER_TIMEOUT_MS = 10_000
+LAUNCH_TIMEOUT_S = 60
 MAX_SUBREQUESTS = 40
 SKIP_RESOURCES = {"image", "media", "font"}
 
@@ -112,6 +113,9 @@ def rendered_hidden_texts(url: str, prefetched: dict[str, FetchResult] | None = 
 
     prefetched maps URL -> already-fetched response, so the main page isn't downloaded twice.
     """
+    # Launching the browser can take several seconds on a busy machine; give it its own limit so the
+    # render limit below only covers rendering the page.
+    _call(_ensure_browser, timeout=LAUNCH_TIMEOUT_S)
     return _call(_render, url, dict(prefetched or {}), timeout=RENDER_TIMEOUT_MS / 1000 + 5)
 
 

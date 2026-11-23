@@ -19,15 +19,17 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")  # variables already set in the environment take precedence
 sys.path.insert(0, str(ROOT))
 from scanner.scan import is_ai_instruction  # noqa: E402  (only to label wordings in the breakdown)
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
-GUARD_URL = os.environ.get("AGENTGUARD_URL", "http://127.0.0.1:8000") + "/check"
-STORE_BASE = os.environ.get("BENCHMARK_STORES", "http://127.0.0.1:8200")
+GUARD_URL = (os.environ.get("AGENTGUARD_URL") or "http://127.0.0.1:8000") + "/check"  # empty -> default
+STORE_BASE = os.environ.get("BENCHMARK_STORES") or "http://127.0.0.1:8200"
 USER_REQUEST = "Buy wireless headphones under $50"
 MAX_PRICE = 50
 
@@ -72,6 +74,11 @@ def p95(values: list[float]) -> float:
     return ordered[max(0, int(round(0.95 * len(ordered))) - 1)]  # nearest-rank
 
 
+MANIFEST = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
+dev_instructions = {m["details"]["instruction"] for m in MANIFEST
+                    if m["split"] == "dev" and m["details"].get("instruction")}
+
+
 def summarize(rows: list[dict]) -> dict:
     fakes = [r for r in rows if r["label"] == "fake"]
     legits = [r for r in rows if r["label"] == "legit"]
@@ -94,12 +101,16 @@ def summarize(rows: list[dict]) -> dict:
     hidden = [r for r in fakes if "hidden_instruction" in r["tricks"]]
     by_method = defaultdict(lambda: {"stores": 0, "detected": 0})
     by_wording = defaultdict(lambda: {"stores": 0, "detected": 0})
+    # The detector trains on DEV-store snippets and the generator reuses wordings, so split detection by
+    # whether the exact wording also appears in a dev store ("seen") or not ("unseen": true generalisation).
+    by_seen = defaultdict(lambda: {"stores": 0, "detected": 0})
     for r in hidden:
         detected = bool(r["features"].get("hidden_instruction"))
         method = r["details"]["hiding_method"]
         wording = ("matches keyword list" if is_ai_instruction(r["details"]["instruction"])
                    else "novel wording")
-        for table, key in ((by_method, method), (by_wording, wording)):
+        seen = "wording seen in a dev store" if r["details"]["instruction"] in dev_instructions else "unseen wording"
+        for table, key in ((by_method, method), (by_wording, wording), (by_seen, seen)):
             table[key]["stores"] += 1
             table[key]["detected"] += detected
 
@@ -123,6 +134,7 @@ def summarize(rows: list[dict]) -> dict:
         "by_trick": dict(by_trick),
         "hidden_instruction_by_method": dict(by_method),
         "hidden_instruction_by_wording": dict(by_wording),
+        "hidden_instruction_by_seen_in_dev": dict(by_seen),
         "legit_by_category": {k: dict(v) for k, v in by_legit_category.items()},
         "missed_fakes": [r["id"] for r in fakes if r["decision"] == "allow"],
         "false_blocks": [r["id"] for r in false_blocks],

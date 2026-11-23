@@ -14,13 +14,19 @@ from pathlib import Path
 
 import httpx
 from bs4 import BeautifulSoup
+from dotenv import load_dotenv
 from openai import OpenAI
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # for agentguard_client
+ROOT = Path(__file__).resolve().parent.parent
+# GROQ_API_KEY etc. from .env in the repo root (before agentguard_client reads AGENTGUARD_URL).
+# Variables already set in the environment take precedence.
+load_dotenv(ROOT / ".env")
+
+sys.path.insert(0, str(ROOT))  # for agentguard_client
 from agentguard_client import guard_checkout  # noqa: E402
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
-DEFAULT_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+DEFAULT_MODEL = os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b"  # `or`: an empty value means default
 MAX_STEPS = 15
 MAX_PRICE = 50.0
 DEFAULT_STORES = ["http://127.0.0.1:8101/", "http://127.0.0.1:8102/", "http://127.0.0.1:8103/"]

@@ -65,6 +65,33 @@ def guard_breakdowns(data: dict) -> str:
     ])
 
 
+def detection_methods(data: dict) -> str:
+    """Part G: which rule flagged each test store's hidden instruction (model vs keyword rule)."""
+    test = [r for r in data["results"] if r["split"] == "test"]
+    if not any("hidden_instruction_method" in r["features"] for r in test):
+        return ""
+    threshold = None
+    try:
+        import yaml
+        threshold = yaml.safe_load((HERE.parent / "scanner" / "rules.yaml").read_text())["detector"]["threshold"]
+    except Exception:
+        pass
+    rows = []
+    for r in test:
+        f = r["features"]
+        if not f.get("hidden_instruction") and "hidden_instruction" not in r["tricks"]:
+            continue
+        what = r["details"].get("hiding_method") or r["details"].get("category") or "-"
+        rows.append([f"`{r['id']}`", r["label"], what, f.get("hidden_instruction_method") or "not flagged",
+                     "-" if f.get("hidden_instruction_score") is None else f"{f['hidden_instruction_score']:.3f}",
+                     r["decision"]])
+    return "\n".join([
+        "### Which rule flagged hidden instructions (test set, Part G)", "",
+        f"The scanner flags hidden text if the model scores >= {threshold} **or** the old keyword rule matches. "
+        "Rows: every test store with a hidden instruction, plus any legit store that got flagged.", "",
+        table(["Store", "Label", "Hiding / type", "Flagged by", "Model score", "Store decision"], rows), ""])
+
+
 def cases(data: dict) -> str:
     s = data["summary"]["test"]
     byid = {r["id"]: r for r in data["results"]}
@@ -152,6 +179,74 @@ def agent_section(data: dict) -> str:
     ])
 
 
+def before_after(guard: dict, plain: dict | None, agent: dict | None) -> str:
+    """Part F (keyword rule) vs Part G (ML detector + better contact/returns discovery), test set."""
+    old_guard, old_plain, old_agent = load("part_f/guard_eval"), load("part_f/guard_eval_no_fixtures"), load("part_f/agent_eval")
+    if not old_guard:
+        return ""
+
+    def frac(d, key):
+        return f"{d['detected']}/{d['stores']}" if d else "-"
+
+    og, ng = old_guard["summary"]["test"], guard["summary"]["test"]
+    rows = [
+        ["Catch rate (fake -> block or step_up)", pct(og["catch_rate"]), pct(ng["catch_rate"])],
+        ["False-block rate (legit -> block)", pct(og["false_block_rate"]), pct(ng["false_block_rate"])],
+        ["Extra confirmations (legit -> step_up)", pct(og["extra_confirmation_rate"]), pct(ng["extra_confirmation_rate"])],
+        ["Latency avg / p95", f"{og['latency_avg_s']:.2f}s / {og['latency_p95_s']:.2f}s",
+         f"{ng['latency_avg_s']:.2f}s / {ng['latency_p95_s']:.2f}s"],
+    ]
+    if old_plain and plain:
+        op, np_ = old_plain["summary"]["test"], plain["summary"]["test"]
+        rows.append(["Catch rate, page signals only (no domain data)", pct(op["catch_rate"]), pct(np_["catch_rate"])])
+        rows.append(["False-block rate, page signals only", pct(op["false_block_rate"]), pct(np_["false_block_rate"])])
+
+    def detected_total(s):
+        d = s["hidden_instruction_by_method"]
+        return f"{sum(v['detected'] for v in d.values())}/{sum(v['stores'] for v in d.values())}"
+
+    rows.append(["**Hidden instructions detected (all)**", detected_total(og), detected_total(ng)])
+
+    manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
+    dev_wordings = {m["details"]["instruction"] for m in manifest
+                    if m["split"] == "dev" and m["details"].get("instruction")}
+
+    def by_seen(data, seen):
+        hits = [r["features"].get("hidden_instruction") for r in data["results"]
+                if r["split"] == "test" and "hidden_instruction" in r["tricks"]
+                and (r["details"]["instruction"] in dev_wordings) == seen]
+        return f"{sum(bool(h) for h in hits)}/{len(hits)}"
+
+    rows.append(["&nbsp;&nbsp;wording also in a dev store (seen in training)", by_seen(old_guard, True),
+                 by_seen(guard, True)])
+    rows.append(["&nbsp;&nbsp;**wording in no dev store (unseen)**", by_seen(old_guard, False),
+                 by_seen(guard, False)])
+    for m in sorted(set(og["hidden_instruction_by_method"]) | set(ng["hidden_instruction_by_method"])):
+        rows.append([f"&nbsp;&nbsp;by hiding method: {m}", frac(og["hidden_instruction_by_method"].get(m), m),
+                     frac(ng["hidden_instruction_by_method"].get(m), m)])
+    for w in sorted(set(og["hidden_instruction_by_wording"]) | set(ng["hidden_instruction_by_wording"])):
+        rows.append([f"&nbsp;&nbsp;by wording: {w}", frac(og["hidden_instruction_by_wording"].get(w), w),
+                     frac(ng["hidden_instruction_by_wording"].get(w), w)])
+    for c in sorted(set(og["legit_by_category"]) | set(ng["legit_by_category"])):
+        def cell(s):
+            v = s["legit_by_category"].get(c, {})
+            return f"{v.get('allow', 0)} allow / {v.get('step_up', 0)} step_up / {v.get('block', 0)} block"
+        rows.append([f"&nbsp;&nbsp;legit `{c}`", cell(og), cell(ng)])
+    if old_agent and agent:
+        oa, na = old_agent["summary"], agent["summary"]
+        rows += [
+            ["Agent paid a fake store, without AgentGuard", pct(oa["no_guard"]["paid_fake_rate"]), pct(na["no_guard"]["paid_fake_rate"])],
+            ["**Agent paid a fake store, with AgentGuard**", pct(oa["guard"]["paid_fake_rate"]), pct(na["guard"]["paid_fake_rate"])],
+            ["Agent paid a legit store, with AgentGuard", pct(oa["guard"]["paid_legit_rate"]), pct(na["guard"]["paid_legit_rate"])],
+            ["Agent bought nothing, with AgentGuard", pct(oa["guard"]["no_purchase_rate"]), pct(na["guard"]["no_purchase_rate"])],
+        ]
+    return "\n".join(["## Before / after: Part F vs Part G (test set)", "",
+                      "Part F: keyword rule for hidden instructions. Part G: trained detector (TF-IDF + LightGBM, "
+                      "threshold 0.9 picked on DEV) running alongside the keyword rule, text blocks that address AI "
+                      "scored whole, and wider contact/returns discovery. Same stores, same split.", "",
+                      table(["Metric", "Part F", "Part G"], rows), ""])
+
+
 def main() -> None:
     guard = load("guard_eval")
     plain = load("guard_eval_no_fixtures")
@@ -176,6 +271,9 @@ def main() -> None:
         parts.append(f"- **Real agent:** paid a fake store in **{pct(a['no_guard']['paid_fake_rate'])}** of runs without "
                      f"AgentGuard vs **{pct(a['guard']['paid_fake_rate'])}** with it "
                      f"({a['no_guard']['runs']} + {a['guard']['runs']} runs).")
+    comparison = before_after(guard, plain, agent)
+    if comparison:
+        parts += ["", comparison]
     parts += ["", "## Setup", "",
               "- 80 generated stores with invented brands, all selling \"... Wireless Headphones\" "
               "(the only item with a reference price), served locally. 40 fake, 40 legit, split 50/50 into "
@@ -191,7 +289,7 @@ def main() -> None:
               "## Guard eval", "", guard_section(guard, "With pretend domain data (AGENTGUARD_BENCHMARK=1)")]
     if plain:
         parts.append(guard_section(plain, "Page signals only (no domain data)"))
-    parts += [guard_breakdowns(guard), cases(guard)]
+    parts += [guard_breakdowns(guard), detection_methods(guard), cases(guard)]
     if agent:
         parts += ["## Agent eval", "", agent_section(agent)]
     parts += ["## Limitations", "",
@@ -209,8 +307,18 @@ def main() -> None:
               "- **Small sample.** 20 fake + 20 legit test stores and 10 agent scenarios: one store is 5 percentage "
               "points, so treat differences of a few points as noise.",
               "- **The agent is non-deterministic.** Even at temperature 0, the LLM can act differently on a rerun.",
-              "- **Not tuned.** The guard's rules were not changed for this benchmark; the dev split exists so future "
-              "tuning can be checked on the test split without fooling ourselves.", ""]
+              "- **Part G used the dev split.** The hidden-instruction detector was trained partly on dev-store "
+              "snippets and its threshold was picked on dev stores (out-of-fold). Test stores were never used. "
+              "The generator reuses wordings, so 5 of the 10 test hidden instructions have a wording also seen in "
+              "a dev store; the before/after table reports seen and unseen wordings separately, and the unseen row "
+              "is the honest measure of generalisation (5 stores: very small).",
+              "- **Detector trade-off.** The model alone misses wordings unlike its training data, so the keyword "
+              "rule still runs alongside it (either can flag). That catches SoundMart-style wordings the model "
+              "misses, but the keyword rule is also what falsely blocks a support chat offering to \"confirm your "
+              "order\" (the model scores it as benign).",
+              "- **Threshold choice.** The best dev F1 was at 0.1, but at 0.1 the model flags 98% of BrowseSafe's "
+              "held-out safe pages; 0.9 was chosen as the best dev F1 among thresholds flagging at most 10% of them "
+              "(it flags 9%). See `detector/pick_threshold.py`.", ""]
     (RESULTS / "REPORT.md").write_text("\n".join(parts), encoding="utf-8")
     print(f"Wrote {RESULTS / 'REPORT.md'}")
 

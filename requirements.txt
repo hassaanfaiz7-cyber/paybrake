@@ -8,3 +8,9 @@ playwright
 pytest
 pyyaml
 openai
+scikit-learn
+lightgbm
+shap
+pandas
+pyarrow
+python-dotenv

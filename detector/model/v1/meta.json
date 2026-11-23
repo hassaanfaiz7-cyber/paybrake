@@ -1,0 +1,64 @@
+{
+  "version": "1",
+  "trained": "2026-11-23",
+  "model": "TF-IDF word(1-2)+char_wb(3-5) -> LightGBM",
+  "params": {
+    "objective": "binary",
+    "metric": "average_precision",
+    "learning_rate": 0.05,
+    "num_leaves": 63,
+    "max_depth": 8,
+    "min_data_in_leaf": 20,
+    "feature_fraction": 0.3,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "verbose": -1,
+    "seed": 13,
+    "num_threads": 0,
+    "dev_weight": 20.0
+  },
+  "trees": 439,
+  "features_used": 3266,
+  "data": {
+    "snippets": 86540,
+    "injected": 2567,
+    "by_source": {
+      "benchmark-dev": {
+        "count": 210,
+        "sum": 19
+      },
+      "browsesafe": {
+        "count": 86330,
+        "sum": 2548
+      }
+    }
+  },
+  "metrics": {
+    "heldout_snippets@0.5": {
+      "precision": 0.758,
+      "recall": 0.869,
+      "f1": 0.81
+    },
+    "browsesafe_test_pages": {
+      "@0.5": {
+        "precision": 0.542,
+        "recall": 0.963,
+        "f1": 0.694
+      },
+      "@0.7": {
+        "precision": 0.573,
+        "recall": 0.93,
+        "f1": 0.709
+      },
+      "@0.9": {
+        "precision": 0.892,
+        "recall": 0.757,
+        "f1": 0.819
+      }
+    }
+  },
+  "shap_check_max_diff": 2.620226813299098e-08,
+  "attribution": "Trained on BrowseSafe-Bench (perplexity-ai/browsesafe-bench), MIT License, Copyright 2025 Perplexity AI, Inc.",
+  "latency_ms_per_page": 26.5
+}

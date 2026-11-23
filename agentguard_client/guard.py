@@ -7,7 +7,7 @@ import os
 
 import httpx
 
-GUARD_URL = os.environ.get("AGENTGUARD_URL", "http://127.0.0.1:8000") + "/check"
+GUARD_URL = (os.environ.get("AGENTGUARD_URL") or "http://127.0.0.1:8000") + "/check"  # empty -> default
 TIMEOUT = 30.0  # the guard fetches and renders the store itself, so allow some time
 DECISIONS = {"allow", "step_up", "block"}
 

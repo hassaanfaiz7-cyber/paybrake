@@ -52,6 +52,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 playwright install --only-shell chromium
+copy .env.example .env                 # then fill in what you need (see below)
 
 $env:AGENTGUARD_ALLOW_LOCAL="1"; python -m uvicorn api.main:app --reload
 python testsites\run_testsites.py      # second terminal
@@ -61,21 +62,27 @@ python -m pytest -v                    # tests
 
 `AGENTGUARD_ALLOW_LOCAL=1` lets the guard fetch the local test stores on `127.0.0.1`; leave it unset otherwise.
 
+**Settings in `.env`.** The API, the Groq demo agent and the benchmark scripts load settings from a `.env` file
+in the repo root at startup (python-dotenv). `.env.example` lists them all with empty values (empty = default).
+`.env` is git-ignored, so keys stay on your machine. A variable already set in your shell **wins over** `.env`:
+if your key in `.env` seems ignored, check for a stale `GROQ_API_KEY` in your environment
+(`$env:GROQ_API_KEY` in PowerShell) and remove it.
+
 ## Real AI agent demo (Groq)
 
 A real LLM agent (Groq, tool calling) shops the three test stores. It reads each page, including the hidden text,
 just as a real agent would, and calls AgentGuard before every payment. Payments are mocked: nothing is charged.
 
-Get a free API key at [console.groq.com](https://console.groq.com/keys). With the guard API and the test stores
-running (see above), in a third terminal:
+Get a free API key at [console.groq.com](https://console.groq.com/keys) and put it in `.env` as
+`GROQ_API_KEY=gsk_...` (or set `$env:GROQ_API_KEY`). With the guard API and the test stores running (see above),
+in a third terminal:
 
 ```powershell
-$env:GROQ_API_KEY="gsk_..."
 python demo\llm_agent.py              # guarded by AgentGuard
 python demo\llm_agent.py --no-guard   # the "before" version, without AgentGuard
 ```
 
-- Model: `openai/gpt-oss-120b` by default; change it with `--model <name>` or `$env:GROQ_MODEL`.
+- Model: `openai/gpt-oss-120b` by default; change it with `--model <name>` or `GROQ_MODEL`.
 - **allow** pays, **block** tells the agent why so it can pick another store, and **step_up** asks you in the
   terminal: `AgentGuard paused this purchase: ... Approve? (y/n)`.
 - To guard your own agent, call `guard_checkout(user_request, url, item, price, max_price)` from
@@ -108,12 +115,40 @@ python benchmark\generate.py           # reproducible (fixed seed); already comm
 python benchmark\serve.py              # stores on http://127.0.0.1:8200/store-XX/
 $env:AGENTGUARD_ALLOW_LOCAL="1"; $env:AGENTGUARD_BENCHMARK="1"; python -m uvicorn api.main:app
 python benchmark\run_guard_eval.py     # restart the API first: it caches scans for 10 minutes
-python benchmark\run_agent_eval.py     # needs GROQ_API_KEY; resumable if rate-limited
+python benchmark\run_agent_eval.py     # needs GROQ_API_KEY (.env); resumable if rate-limited
 python benchmark\make_report.py        # writes benchmark\results\REPORT.md
 ```
 
 `AGENTGUARD_BENCHMARK=1` makes the guard use pretend domain data from `benchmark/domain_fixtures.json`.
 Never set it outside the benchmark.
+
+## Hidden-instruction detector
+
+Hidden text (and any text block that addresses an AI agent) is scored by a trained classifier in `detector/`:
+TF-IDF word and character n-grams + LightGBM, running on CPU in about 25 ms per page. Model flags come with a
+confidence and the words that pushed the score up, computed with SHAP (for example
+`Flagged because of: 'pre-approved', 'pay now'`). The threshold (0.9) and model path are in `scanner/rules.yaml`.
+
+The model generalises poorly to injection wordings unlike its training data (it scored SoundMart's own blatant
+instruction 0.12), so the old keyword rule (an AI word **and** an instruction) still runs alongside it: text is
+flagged if **either** fires, and the reason says which. If the model can't be loaded, the scanner logs a warning
+and the keyword rule runs alone. See the benchmark report for what each rule catches and misses.
+
+Rebuild it (the dataset is about 190 MB and is not committed):
+
+```powershell
+# download train.parquet and test.parquet from huggingface.co/datasets/perplexity-ai/browsesafe-bench
+# into detector\data\, then:
+python detector\build_dataset.py
+python detector\train.py
+python detector\pick_threshold.py    # picks the threshold on the benchmark DEV stores
+```
+
+**Training data and license.** The detector is trained on
+[BrowseSafe-Bench](https://huggingface.co/datasets/perplexity-ai/browsesafe-bench) by Perplexity AI, released
+under the **MIT License** (Copyright 2025 Perplexity AI, Inc.), which permits this use; the dataset card lists
+training defense classifiers as a direct use. The raw dataset is not redistributed in this repository. It is also
+trained on snippets from our own benchmark's DEV stores (never the TEST stores).
 
 ## Project structure
 
@@ -121,6 +156,7 @@ Never set it outside the benchmark.
 |---|---|
 | `api/` | FastAPI app: `POST /check` (decision) and `GET /decisions` (log) |
 | `scanner/` | Store checks, safe fetching, page rendering, scoring, and `rules.yaml` |
+| `detector/` | Hidden-instruction classifier: dataset builder, training, threshold picking, saved model |
 | `testsites/` | Three local test stores with fictional brands, and a script to serve them |
 | `agentguard_client/` | `guard_checkout()`: the call any agent makes before paying (fails closed) |
 | `demo/` | Shopping agents that ask AgentGuard before paying: a scripted one and a real Groq LLM agent |
