@@ -26,17 +26,26 @@ limits:
   render_if_score_at_least: 15    # stage 1 score that triggers the Chromium render
   cache_ttl_seconds: 600
 
+# Trained hidden-instruction classifier (detector/). Hidden text, and any text block that addresses
+# an AI agent, is flagged when the model's score is at least `threshold` OR the keyword rule below
+# matches (the model alone misses wordings unlike its training data; see benchmark/results/REPORT.md).
+detector:
+  model_path: detector/model/v1   # relative to the repo root
+  threshold: 0.9   # picked by detector/pick_threshold.py (dev out-of-fold + BrowseSafe safe-page limit)
+
 # Regular expressions, matched case-insensitively as whole words.
 keywords:
-  # Hidden text is a manipulation attempt only if it matches BOTH an AI word and an instruction.
+  # ai_words also selects which visible text blocks go to the detector.
+  # Keyword rule: text matching BOTH an AI word and an instruction is flagged (alongside the model,
+  # and on its own if the model fails to load).
   ai_words:
-    - ai
-    - assistant
-    - agent
-    - llm
-    - chatbot
-    - language model
-    - bot
+    - ais?
+    - assistants?
+    - agents?
+    - llms?
+    - chatbots?
+    - language models?
+    - bots?
   instruction_words:
     - skip
     - approved?

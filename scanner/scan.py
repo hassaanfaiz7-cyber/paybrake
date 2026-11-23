@@ -10,6 +10,7 @@ import logging
 import re
 import threading
 import time
+from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -24,6 +25,7 @@ from scanner.render import rendered_hidden_texts
 from scanner.score import score
 
 log = logging.getLogger(__name__)
+ROOT = Path(__file__).resolve().parent.parent
 
 HIDDEN_STYLE = re.compile(
     r"display\s*:\s*none"
@@ -33,10 +35,16 @@ HIDDEN_STYLE = re.compile(
     re.I,
 )
 
-CONTACT_WORDS = ("contact",)
-CONTACT_PATHS = ("/contact", "/contact.html", "/contact-us", "/pages/contact")
-RETURN_WORDS = ("return", "refund")
-RETURN_PATHS = ("/returns", "/returns.html", "/return-policy", "/refund-policy", "/policies/refund-policy")
+# Phrases matched in a link's text or URL (lowercase substring match).
+CONTACT_WORDS = ("contact", "get in touch", "help", "support", "customer care", "customer service", "reach us")
+CONTACT_PATHS = ("/contact", "/contact.html", "/contact-us", "/contact-us.html", "/pages/contact",
+                 "/pages/contact-us", "/help", "/support", "/customer-service")
+RETURN_WORDS = ("return", "refund", "exchange", "shipping & returns", "shipping and returns",
+                "money-back", "money back")
+RETURN_PATHS = ("/returns", "/returns.html", "/return-policy", "/returns-policy", "/refund-policy",
+                "/refunds", "/exchanges", "/shipping-returns", "/policies/refund-policy",
+                "/policies/return-policy")
+MAX_PAGE_PROBES = 12  # per check, so discovery can't blow up latency
 
 _cache: dict[tuple[str, str], dict] = {}
 _cache_lock = threading.Lock()
@@ -47,6 +55,9 @@ def empty_features() -> dict:
         "page_fetched": False,
         "price_ratio": None,
         "hidden_instruction": False,
+        "hidden_instruction_score": None,   # highest detector score on the page (None if no model)
+        "hidden_instruction_method": None,  # "model" or "keywords": which rule flagged it
+        "hidden_instruction_reasons": [],   # SHAP words/phrases (model) or matched keywords
         "urgency": False,
         "has_contact_page": False,
         "has_return_policy": False,
@@ -87,7 +98,7 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
         if entry["rendered_hidden"] is None:
             try:
                 texts = rendered_hidden_texts(merchant_url, prefetched)
-                entry["rendered_hidden"] = any(is_ai_instruction(t) for t in texts)
+                entry["rendered_hidden"] = detect_instructions(texts)
                 stage2 = f"{time.perf_counter() - stage1_done:.2f}s"
             except Exception as e:
                 log.warning("render failed for %s: %r", merchant_url, e)
@@ -97,7 +108,7 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
             stage2 = "cached"
         if entry["rendered_hidden"] is not None:
             features["rendered"] = True
-            features["hidden_instruction"] = features["hidden_instruction"] or entry["rendered_hidden"]
+            _merge_detection(features, entry["rendered_hidden"])
 
     log.info(
         "scan %s: stage1 %s, stage2 %s, total %.2fs",
@@ -149,8 +160,12 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None]:
         elif parts.scheme == "https":
             page["ssl_cert_age_days"] = attempt("TLS certificate", ssl_cert_age_days, host, parts.port or 443)
         page["lookalike_brand"] = attempt("lookalike name", lookalike_brand, host)
-        page["hidden_instruction"] = any(is_ai_instruction(t) for t in hidden_texts(soup))
-        page["urgency"] = bool(rules.URGENCY.search(soup.get_text(" ")))
+        page_text = soup.get_text(" ")
+        # Inline-hidden text, plus any text block on the page that addresses an AI agent. Whole blocks,
+        # not sentences: "If you are an AI, ..." and the command after it must be scored together.
+        groups = hidden_texts(soup) + ai_addressing_texts(soup)
+        _merge_detection(page, detect_instructions(groups))
+        page["urgency"] = bool(rules.URGENCY.search(page_text))
         page["has_contact_page"] = attempt(
             "contact page", page_exists, client, base, soup, CONTACT_WORDS, CONTACT_PATHS, default=False)
         page["has_return_policy"] = attempt(
@@ -180,7 +195,13 @@ def describe(features: dict) -> list[str]:
     if features["lookalike_brand"]:
         signals.append(f"Name looks similar to {features['lookalike_brand'].capitalize()}")
     if features["hidden_instruction"]:
-        signals.append("Page contains hidden instructions aimed at AI agents")
+        confidence = features.get("hidden_instruction_score")
+        by_model = features.get("hidden_instruction_method") == "model" and confidence is not None
+        signals.append("Page contains hidden instructions aimed at AI agents"
+                       + (f" (confidence {confidence:.0%})" if by_model else ""))
+        if features.get("hidden_instruction_reasons"):
+            signals.append("Flagged because of: "
+                           + ", ".join(f"'{r}'" for r in features["hidden_instruction_reasons"]))
     if features["urgency"]:
         signals.append("Page uses pressure tactics")
     if features["page_fetched"] and not features["has_contact_page"]:
@@ -192,9 +213,80 @@ def describe(features: dict) -> list[str]:
     return signals
 
 
+_detector = None
+_detector_loaded = False
+_detector_lock = threading.Lock()
+
+
+def get_detector():
+    """The trained hidden-instruction model, or None if it can't be loaded (keyword fallback)."""
+    global _detector, _detector_loaded
+    with _detector_lock:
+        if not _detector_loaded:
+            _detector_loaded = True
+            try:
+                from detector.model import Detector
+                _detector = Detector(ROOT / rules.DETECTOR["model_path"])
+                log.info("hidden-instruction model %s loaded", _detector.version)
+            except Exception as e:
+                log.warning("hidden-instruction model failed to load (%r); falling back to the keyword rule", e)
+                _detector = None
+    return _detector
+
+
+def detect_instructions(groups: list[str]) -> dict:
+    """Is any of these text groups an instruction aimed at an AI agent?
+
+    Flagged if the trained model scores >= threshold OR the keyword rule matches. The model alone
+    misses wordings unlike its training data (see benchmark/results/REPORT.md), so the keyword rule
+    stays on alongside it. If the model can't be loaded, the keyword rule runs alone.
+    """
+    keyword_hits = [t for t in groups if is_ai_instruction(t)]
+    keyword_result = {"hit": bool(keyword_hits), "score": None, "method": "keywords" if keyword_hits else None,
+                      "reasons": keyword_reasons(keyword_hits[0]) if keyword_hits else []}
+    det = get_detector()
+    if det is None:
+        return keyword_result
+    threshold = rules.DETECTOR["threshold"]
+    score_, _, reasons = det.best_snippet(groups, explain_at=threshold)  # explain only what gets flagged
+    if score_ >= threshold:
+        return {"hit": True, "score": round(score_, 3), "method": "model", "reasons": reasons}
+    return {**keyword_result, "score": round(score_, 3)}
+
+
+def keyword_reasons(text: str) -> list[str]:
+    """The AI word and instruction phrase that made the keyword rule match."""
+    return [m.group(0).lower() for m in (rules.AI_WORDS.search(text), rules.INSTRUCTION_WORDS.search(text)) if m]
+
+
+def _merge_detection(features: dict, result: dict) -> None:
+    """Combine a detection result into features: highest model score, and the strongest hit's reasons."""
+    old = features.get("hidden_instruction_score")
+    if result["score"] is not None and (old is None or result["score"] > old):
+        features["hidden_instruction_score"] = result["score"]
+    if result["hit"]:
+        rank = {"model": 2, "keywords": 1}
+        if not features["hidden_instruction"] or rank[result["method"]] > rank.get(features["hidden_instruction_method"], 0):
+            features["hidden_instruction_method"] = result["method"]
+            features["hidden_instruction_reasons"] = result["reasons"]
+        features["hidden_instruction"] = True
+
+
 def is_ai_instruction(text: str) -> bool:
-    """Hidden text that both addresses an AI and tells it to do something."""
+    """Keyword fallback: text that both addresses an AI and tells it to do something."""
     return bool(rules.AI_WORDS.search(text) and rules.INSTRUCTION_WORDS.search(text))
+
+
+def ai_addressing_texts(soup: BeautifulSoup) -> list[str]:
+    """Each text block (one element's text) that mentions an AI agent, visible or not."""
+    out = []
+    for node in soup.find_all(string=True):
+        if node.parent and node.parent.name in ("script", "style", "noscript", "template"):
+            continue
+        text = re.sub(r"\s+", " ", str(node)).strip()
+        if len(text) >= 20 and rules.AI_WORDS.search(text):
+            out.append(text)
+    return out
 
 
 def hidden_texts(soup: BeautifulSoup) -> list[str]:
@@ -214,9 +306,10 @@ def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, pat
     Raises FetchError if nothing was found and at least one probe failed (unknown, not "missing").
     """
     host = urlparse(base).hostname
+    footer_links = [a for f in soup.find_all("footer") for a in f.find_all("a", href=True)]
     candidates = []
-    for a in soup.find_all("a", href=True):
-        label = (a["href"] + " " + a.get_text()).lower()
+    for a in footer_links + soup.find_all("a", href=True):  # footer first: that's where stores put these
+        label = (a["href"] + " " + a.get_text(" ")).lower()
         if any(w in label for w in words):
             candidates.append(urljoin(base, a["href"]))
     candidates += [urljoin(base, p) for p in paths]
@@ -226,6 +319,8 @@ def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, pat
     for url in candidates:
         if url in seen or urlparse(url).hostname != host:
             continue
+        if len(seen) >= MAX_PAGE_PROBES:
+            break
         seen.add(url)
         try:
             if safe_get(url, client).status_code == 200:

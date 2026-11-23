@@ -18,8 +18,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")  # GROQ_API_KEY etc.; variables already set in the environment take precedence
 sys.path.insert(0, str(ROOT / "demo"))
 import llm_agent  # noqa: E402
 
