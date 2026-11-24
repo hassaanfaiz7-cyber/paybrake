@@ -1,5 +1,6 @@
 import os
 import tempfile
+import time
 from pathlib import Path
 
 # Keep test decisions out of the real guard.db. Must be set before api.main is imported.
@@ -27,12 +28,47 @@ def _no_live_judge_by_default(request, monkeypatch):
         monkeypatch.setattr(llm_judge, "available", lambda: False)
 
 
+# Judge errors caused by the environment (free-tier rate limits, slow network, no key), not by a wrong
+# verdict. A live test that hits one is skipped; a wrong verdict or an invalid reply still fails.
+ENVIRONMENT_ERRORS = ("RateLimitError", "timeout", "APITimeoutError", "APIConnectionError",
+                      "AuthenticationError", "no GROQ_API_KEY", "InternalServerError")
+
+
+class LiveJudge:
+    def __init__(self):
+        self.verdicts: list[dict] = []
+
+    def skip_if_unavailable(self):
+        """Call after the code under test ran: skip if any judge call failed for environmental reasons."""
+        hits = [v["reason"] for v in self.verdicts if v["status"] == "error" and v["reason"] in ENVIRONMENT_ERRORS]
+        if hits:
+            pytest.skip(f"Groq LLM judge unavailable mid-test ({', '.join(sorted(set(hits)))})")
+
+
 @pytest.fixture
-def live_judge():
-    """The real Groq judge; skips the test if no working key is available (e.g. offline or no .env)."""
-    if not llm_judge.warm_up():  # also opens the connection, like the API does at startup
-        pytest.skip("Groq LLM judge unavailable (no working GROQ_API_KEY, offline or rate-limited)")
-    return llm_judge
+def live_judge(monkeypatch):
+    """The real Groq judge. Skips (not fails) on rate limits/timeouts, at warm-up or mid-test via
+    live_judge.skip_if_unavailable(); wrong verdicts still fail."""
+    for _ in range(3):
+        probe = llm_judge.judge("Welcome to our store. Free shipping on orders over $25.")
+        if probe["status"] == "ok":
+            break
+        if probe["reason"] not in ENVIRONMENT_ERRORS:
+            pytest.fail(f"LLM judge returned an invalid reply at warm-up: {probe['reason']}")
+        time.sleep(5)
+    else:
+        pytest.skip(f"Groq LLM judge unavailable at warm-up ({probe['reason']})")
+
+    helper = LiveJudge()
+    real_judge = llm_judge.judge
+
+    def recording(snippet):
+        verdict = real_judge(snippet)
+        helper.verdicts.append(verdict)
+        return verdict
+
+    monkeypatch.setattr(llm_judge, "judge", recording)
+    return helper
 
 
 @pytest.fixture
