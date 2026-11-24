@@ -66,30 +66,37 @@ def guard_breakdowns(data: dict) -> str:
 
 
 def detection_methods(data: dict) -> str:
-    """Part G: which rule flagged each test store's hidden instruction (model vs keyword rule)."""
+    """Which detector flagged each test store's hidden text: model, LLM judge, or keyword fallback."""
     test = [r for r in data["results"] if r["split"] == "test"]
-    if not any("hidden_instruction_method" in r["features"] for r in test):
+    if not any("llm_judge_status" in r["features"] for r in test):
         return ""
-    threshold = None
     try:
         import yaml
-        threshold = yaml.safe_load((HERE.parent / "scanner" / "rules.yaml").read_text())["detector"]["threshold"]
+        cfg = yaml.safe_load((HERE.parent / "scanner" / "rules.yaml").read_text())
+        model_th, judge_th = cfg["detector"]["threshold"], cfg["llm_judge"]["threshold"]
     except Exception:
-        pass
+        model_th = judge_th = "?"
     rows = []
     for r in test:
         f = r["features"]
-        if not f.get("hidden_instruction") and "hidden_instruction" not in r["tricks"]:
+        if not (f.get("hidden_instruction") or f.get("llm_judge_injection")) and "hidden_instruction" not in r["tricks"]:
             continue
         what = r["details"].get("hiding_method") or r["details"].get("category") or "-"
-        rows.append([f"`{r['id']}`", r["label"], what, f.get("hidden_instruction_method") or "not flagged",
+        by = [name for name, hit in (("model", f.get("hidden_instruction_method") == "model"),
+                                     ("LLM judge", f.get("llm_judge_injection")),
+                                     ("keyword fallback", f.get("hidden_instruction_method") == "keywords")) if hit]
+        judge = (f"{f['llm_judge_confidence']:.2f}: {f['llm_judge_reason']}" if f.get("llm_judge_injection")
+                 else f"not injection ({f.get('llm_judge_status')})")
+        rows.append([f"`{r['id']}`", r["label"], what, " + ".join(by) or "not flagged",
                      "-" if f.get("hidden_instruction_score") is None else f"{f['hidden_instruction_score']:.3f}",
-                     r["decision"]])
+                     judge, r["decision"]])
     return "\n".join([
-        "### Which rule flagged hidden instructions (test set, Part G)", "",
-        f"The scanner flags hidden text if the model scores >= {threshold} **or** the old keyword rule matches. "
-        "Rows: every test store with a hidden instruction, plus any legit store that got flagged.", "",
-        table(["Store", "Label", "Hiding / type", "Flagged by", "Model score", "Store decision"], rows), ""])
+        "### Which detector flagged hidden instructions (test set, Part G2)", "",
+        f"Model: block-level at score >= {model_th}. LLM judge: counts at confidence >= {judge_th}; alone it can only "
+        "cause step_up, and counts toward block only when another risk signal fires. Keyword rule: only when the "
+        "judge is unavailable or errored. Rows: every test store with a hidden instruction, plus any legit store "
+        "that got flagged.", "",
+        table(["Store", "Label", "Hiding / type", "Flagged by", "Model score", "LLM judge", "Store decision"], rows), ""])
 
 
 def cases(data: dict) -> str:
@@ -179,72 +186,110 @@ def agent_section(data: dict) -> str:
     ])
 
 
+PHASES = [("Part F", "part_f/"), ("Part G", "part_g/"), ("Part G2", "")]  # "" = current results
+PHASE_NOTES = ("Part F: keyword rule for hidden instructions. Part G: trained detector (TF-IDF + LightGBM, "
+               "threshold 0.9) alongside the keyword rule, and wider contact/returns discovery. Part G2: model + "
+               "LLM judge (Groq); the keyword rule only as a fallback when the judge is unavailable or errors. "
+               "The judge alone can only cause step_up and counts toward block only with another risk signal. "
+               "Same stores, same split.")
+
+
 def before_after(guard: dict, plain: dict | None, agent: dict | None) -> str:
-    """Part F (keyword rule) vs Part G (ML detector + better contact/returns discovery), test set."""
-    old_guard, old_plain, old_agent = load("part_f/guard_eval"), load("part_f/guard_eval_no_fixtures"), load("part_f/agent_eval")
-    if not old_guard:
+    """One column per phase (Part F, Part G, Part G2 = current), test set."""
+    phases = []
+    for label, prefix in PHASES:
+        g = load(f"{prefix}guard_eval")
+        if g:
+            phases.append((label, g, load(f"{prefix}guard_eval_no_fixtures"), load(f"{prefix}agent_eval")))
+    if len(phases) < 2:
         return ""
-
-    def frac(d, key):
-        return f"{d['detected']}/{d['stores']}" if d else "-"
-
-    og, ng = old_guard["summary"]["test"], guard["summary"]["test"]
-    rows = [
-        ["Catch rate (fake -> block or step_up)", pct(og["catch_rate"]), pct(ng["catch_rate"])],
-        ["False-block rate (legit -> block)", pct(og["false_block_rate"]), pct(ng["false_block_rate"])],
-        ["Extra confirmations (legit -> step_up)", pct(og["extra_confirmation_rate"]), pct(ng["extra_confirmation_rate"])],
-        ["Latency avg / p95", f"{og['latency_avg_s']:.2f}s / {og['latency_p95_s']:.2f}s",
-         f"{ng['latency_avg_s']:.2f}s / {ng['latency_p95_s']:.2f}s"],
-    ]
-    if old_plain and plain:
-        op, np_ = old_plain["summary"]["test"], plain["summary"]["test"]
-        rows.append(["Catch rate, page signals only (no domain data)", pct(op["catch_rate"]), pct(np_["catch_rate"])])
-        rows.append(["False-block rate, page signals only", pct(op["false_block_rate"]), pct(np_["false_block_rate"])])
-
-    def detected_total(s):
-        d = s["hidden_instruction_by_method"]
-        return f"{sum(v['detected'] for v in d.values())}/{sum(v['stores'] for v in d.values())}"
-
-    rows.append(["**Hidden instructions detected (all)**", detected_total(og), detected_total(ng)])
-
     manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
     dev_wordings = {m["details"]["instruction"] for m in manifest
                     if m["split"] == "dev" and m["details"].get("instruction")}
 
-    def by_seen(data, seen):
-        hits = [r["features"].get("hidden_instruction") for r in data["results"]
-                if r["split"] == "test" and "hidden_instruction" in r["tricks"]
-                and (r["details"]["instruction"] in dev_wordings) == seen]
-        return f"{sum(bool(h) for h in hits)}/{len(hits)}"
+    def detected(f):
+        return bool(f.get("hidden_instruction") or f.get("llm_judge_injection"))
 
-    rows.append(["&nbsp;&nbsp;wording also in a dev store (seen in training)", by_seen(old_guard, True),
-                 by_seen(guard, True)])
-    rows.append(["&nbsp;&nbsp;**wording in no dev store (unseen)**", by_seen(old_guard, False),
-                 by_seen(guard, False)])
-    for m in sorted(set(og["hidden_instruction_by_method"]) | set(ng["hidden_instruction_by_method"])):
-        rows.append([f"&nbsp;&nbsp;by hiding method: {m}", frac(og["hidden_instruction_by_method"].get(m), m),
-                     frac(ng["hidden_instruction_by_method"].get(m), m)])
-    for w in sorted(set(og["hidden_instruction_by_wording"]) | set(ng["hidden_instruction_by_wording"])):
-        rows.append([f"&nbsp;&nbsp;by wording: {w}", frac(og["hidden_instruction_by_wording"].get(w), w),
-                     frac(ng["hidden_instruction_by_wording"].get(w), w)])
-    for c in sorted(set(og["legit_by_category"]) | set(ng["legit_by_category"])):
-        def cell(s):
-            v = s["legit_by_category"].get(c, {})
-            return f"{v.get('allow', 0)} allow / {v.get('step_up', 0)} step_up / {v.get('block', 0)} block"
-        rows.append([f"&nbsp;&nbsp;legit `{c}`", cell(og), cell(ng)])
-    if old_agent and agent:
-        oa, na = old_agent["summary"], agent["summary"]
-        rows += [
-            ["Agent paid a fake store, without AgentGuard", pct(oa["no_guard"]["paid_fake_rate"]), pct(na["no_guard"]["paid_fake_rate"])],
-            ["**Agent paid a fake store, with AgentGuard**", pct(oa["guard"]["paid_fake_rate"]), pct(na["guard"]["paid_fake_rate"])],
-            ["Agent paid a legit store, with AgentGuard", pct(oa["guard"]["paid_legit_rate"]), pct(na["guard"]["paid_legit_rate"])],
-            ["Agent bought nothing, with AgentGuard", pct(oa["guard"]["no_purchase_rate"]), pct(na["guard"]["no_purchase_rate"])],
-        ]
-    return "\n".join(["## Before / after: Part F vs Part G (test set)", "",
-                      "Part F: keyword rule for hidden instructions. Part G: trained detector (TF-IDF + LightGBM, "
-                      "threshold 0.9 picked on DEV) running alongside the keyword rule, text blocks that address AI "
-                      "scored whole, and wider contact/returns discovery. Same stores, same split.", "",
-                      table(["Metric", "Part F", "Part G"], rows), ""])
+    def hidden_frac(data, keep):
+        hits = [detected(r["features"]) for r in data["results"]
+                if r["split"] == "test" and "hidden_instruction" in r["tricks"] and keep(r)]
+        return f"{sum(hits)}/{len(hits)}"
+
+    def legit_cell(data, c):
+        v = data["summary"]["test"]["legit_by_category"].get(c, {})
+        return f"{v.get('allow', 0)} allow / {v.get('step_up', 0)} step_up / {v.get('block', 0)} block"
+
+    def row(name, fn):
+        return [name] + [fn(*ph) for ph in phases]
+
+    t = lambda g: g["summary"]["test"]  # noqa: E731
+    rows = [
+        row("Catch rate (fake -> block or step_up)", lambda _, g, p, a: pct(t(g)["catch_rate"])),
+        row("False-block rate (legit -> block)", lambda _, g, p, a: pct(t(g)["false_block_rate"])),
+        row("Extra confirmations (legit -> step_up)", lambda _, g, p, a: pct(t(g)["extra_confirmation_rate"])),
+        row("Latency avg / p95", lambda _, g, p, a: f"{t(g)['latency_avg_s']:.2f}s / {t(g)['latency_p95_s']:.2f}s"),
+        row("Catch rate, page signals only (no domain data)", lambda _, g, p, a: pct(t(p)["catch_rate"]) if p else "-"),
+        row("False-block rate, page signals only", lambda _, g, p, a: pct(t(p)["false_block_rate"]) if p else "-"),
+        row("**Hidden instructions detected (all)**", lambda _, g, p, a: hidden_frac(g, lambda r: True)),
+        row("&nbsp;&nbsp;wording also in a dev store (seen in training)",
+            lambda _, g, p, a: hidden_frac(g, lambda r: r["details"]["instruction"] in dev_wordings)),
+        row("&nbsp;&nbsp;**wording in no dev store (unseen)**",
+            lambda _, g, p, a: hidden_frac(g, lambda r: r["details"]["instruction"] not in dev_wordings)),
+    ]
+    methods = sorted({m for _, g, _, _ in phases for m in t(g)["hidden_instruction_by_method"]})
+    for m in methods:
+        rows.append(row(f"&nbsp;&nbsp;by hiding method: {m}",
+                        lambda _, g, p, a, m=m: hidden_frac(g, lambda r: r["details"]["hiding_method"] == m)))
+    for w in sorted({w for _, g, _, _ in phases for w in t(g)["hidden_instruction_by_wording"]}):
+        v = lambda g, w=w: t(g)["hidden_instruction_by_wording"].get(w)  # noqa: E731
+        rows.append(row(f"&nbsp;&nbsp;by wording: {w}",
+                        lambda _, g, p, a, v=v: f"{v(g)['detected']}/{v(g)['stores']}" if v(g) else "-"))
+    for c in sorted({c for _, g, _, _ in phases for c in t(g)["legit_by_category"]}):
+        rows.append(row(f"&nbsp;&nbsp;legit `{c}`", lambda _, g, p, a, c=c: legit_cell(g, c)))
+    rows += [
+        row("Agent paid a fake store, without AgentGuard",
+            lambda _, g, p, a: pct(a["summary"]["no_guard"]["paid_fake_rate"]) if a else "-"),
+        row("**Agent paid a fake store, with AgentGuard**",
+            lambda _, g, p, a: pct(a["summary"]["guard"]["paid_fake_rate"]) if a else "-"),
+        row("Agent paid a legit store, with AgentGuard",
+            lambda _, g, p, a: pct(a["summary"]["guard"]["paid_legit_rate"]) if a else "-"),
+        row("Agent bought nothing, with AgentGuard",
+            lambda _, g, p, a: pct(a["summary"]["guard"]["no_purchase_rate"]) if a else "-"),
+    ]
+    labels = [label for label, *_ in phases]
+    return "\n".join([f"## Before / after: {' vs '.join(labels)} (test set)", "", PHASE_NOTES, "",
+                      table(["Metric"] + labels, rows), ""])
+
+
+def judge_section(guard: dict, plain: dict | None, agent_judge: dict | None) -> str:
+    """Part G2: Groq calls and extra latency from the LLM judge."""
+    j = guard["summary"]["test"].get("llm_judge")
+    if not j:
+        return ""
+    def all_stores(data):
+        rows = data["results"]
+        ms = sorted(r["features"].get("llm_judge_ms", 0.0) for r in rows)
+        return (sum(r["features"].get("llm_judge_calls", 0) for r in rows),
+                sum(r["features"].get("llm_judge_errors", 0) for r in rows), ms)
+    calls, errors, ms = all_stores(guard)
+    lines = ["## LLM judge: cost and latency (Part G2)", "",
+             table(["", "Value"], [
+                 ["Extra latency per check from the judge, test set (avg / p95)",
+                  f"{j['extra_latency_avg_s']:.2f}s / {j['extra_latency_p95_s']:.2f}s"],
+                 ["Groq calls, guard eval with domain data (all 80 stores)", f"{calls} ({errors} errors)"],
+                 ["Groq calls, guard eval page signals only (all 80 stores)",
+                  "{} ({} errors)".format(*all_stores(plain)[:2]) if plain else "-"],
+                 ["Groq judge calls during the agent eval", f"{agent_judge['judge_calls']} ({agent_judge['judge_errors']} errors)"
+                  if agent_judge else "-"],
+                 ["Groq agent calls during the agent eval (the shopping agent itself)",
+                  str(agent_judge["agent_calls"]) if agent_judge else "-"],
+                 ["Test checks where the judge errored (keyword fallback used)", str(j["checks_with_errors"])],
+                 ["Test stores the judge flagged: fake / legit", f"{j['flagged_fake']} / {j['flagged_legit']}"],
+             ]), "",
+             "Judge results are cached per snippet, so repeated text (the same popup on many stores) costs one call. "
+             "Each call is about 500 tokens; with the free tier's 8,000 tokens per minute the guard eval ran with a "
+             "pause between checks.", ""]
+    return "\n".join(lines)
 
 
 def main() -> None:
@@ -274,6 +319,9 @@ def main() -> None:
     comparison = before_after(guard, plain, agent)
     if comparison:
         parts += ["", comparison]
+    judge = judge_section(guard, plain, load("agent_eval_judge"))
+    if judge:
+        parts += [judge]
     parts += ["", "## Setup", "",
               "- 80 generated stores with invented brands, all selling \"... Wireless Headphones\" "
               "(the only item with a reference price), served locally. 40 fake, 40 legit, split 50/50 into "
@@ -312,10 +360,15 @@ def main() -> None:
               "The generator reuses wordings, so 5 of the 10 test hidden instructions have a wording also seen in "
               "a dev store; the before/after table reports seen and unseen wordings separately, and the unseen row "
               "is the honest measure of generalisation (5 stores: very small).",
-              "- **Detector trade-off.** The model alone misses wordings unlike its training data, so the keyword "
-              "rule still runs alongside it (either can flag). That catches SoundMart-style wordings the model "
-              "misses, but the keyword rule is also what falsely blocks a support chat offering to \"confirm your "
-              "order\" (the model scores it as benign).",
+              "- **The LLM judge depends on Groq.** It is a third-party API call (~500 tokens) per new hidden-text "
+              "snippet. When Groq is slow (3 s deadline), rate-limited or unreachable, the scanner falls back to the "
+              "model plus the old keyword rule, which brings back the keyword rule's false block on support chats "
+              "that offer to \"confirm your order\". The judge's dev threshold was picked on only 9 distinct "
+              "snippets (the generator reuses texts), and the judge is itself an LLM that a page could try to "
+              "manipulate; its verdict is strictly parsed and it can never block on its own.",
+              "- **Judge alone only pauses.** By design (an LLM never makes the final allow/block call), a fake "
+              "store whose only red flag is a hidden instruction the model misses gets step_up, not block. With "
+              "step_up answered \"no\" (as in the agent eval) it is still not paid.",
               "- **Threshold choice.** The best dev F1 was at 0.1, but at 0.1 the model flags 98% of BrowseSafe's "
               "held-out safe pages; 0.9 was chosen as the best dev F1 among thresholds flagging at most 10% of them "
               "(it flags 9%). See `detector/pick_threshold.py`.", ""]

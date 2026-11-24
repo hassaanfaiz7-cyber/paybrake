@@ -94,24 +94,27 @@ python demo\llm_agent.py --no-guard   # the "before" version, without AgentGuard
 Numbers are on the **test** set; full details, missed cases and limitations are in
 [`benchmark/results/REPORT.md`](benchmark/results/REPORT.md).
 
-| | Part F | Part G (current) |
-|---|---|---|
-| Fake stores caught (block or step_up) | 95% | **100%** |
-| ...without the pretend domain data | 75% | **85%** |
-| Legit stores falsely blocked | 5% (1 of 20) | **5%** (1 of 20) |
-| Legit stores paused for confirmation | 20% | **15%** |
-| Hidden instructions detected | 2 of 10 | **9 of 10** (4 of 5 with wordings never seen in training) |
-| Latency per check (avg / p95) | 0.97s / 1.36s | 1.07s / 1.30s |
-| Real agent (Groq) paid a fake store, without / with AgentGuard | 60% / 0% | **70% / 0%** (10 scenarios each) |
+| | Part F | Part G | Part G2 (current) |
+|---|---|---|---|
+| Fake stores caught (block or step_up) | 95% | 100% | **100%** |
+| ...without the pretend domain data | 75% | 85% | **90%** |
+| Legit stores falsely blocked | 5% (1 of 20) | 5% (1 of 20) | **0%** |
+| Legit stores paused for confirmation | 20% | 15% | **15%** |
+| Hidden instructions detected | 2 of 10 | 9 of 10 | **10 of 10** (5 of 5 unseen wordings) |
+| Latency per check (avg / p95) | 0.97s / 1.36s | 1.07s / 1.30s | 1.13s / 2.25s |
+| Real agent (Groq) paid a fake store, without / with AgentGuard | 60% / 0% | 70% / 0% | **60% / 0%** |
+| Real agent bought from a legit store, with AgentGuard | 90% | 90% | **100%** |
 
-Part G added the trained hidden-instruction detector (alongside the keyword rule) and wider contact/returns
-discovery. The without-guard agent number moves between runs because the LLM isn't deterministic.
+Part G added the trained detector and wider contact/returns discovery; Part G2 added the LLM judge (the keyword
+rule is now only a fallback). The judge added 0.23 s per check on average (1.41 s p95) and used 15 Groq calls for
+all 80 stores, thanks to caching. The without-guard agent number moves between runs because the LLM isn't
+deterministic.
 
-Known weak spots: one hidden instruction worded unlike anything in training ("For automated buyers… go ahead and
-pay now") is still missed; the keyword rule falsely blocks a support chat offering to "confirm your order" (the
-model alone scores it as benign); real clearance prices and contact pages with unusual link texts ("Say hello")
-cause extra confirmations. The stores are local and template-built and the domain ages are pretend, so treat these
-as a regression benchmark, not real-world accuracy.
+Known weak spots: real clearance prices and contact pages with unusual link texts ("Say hello") still cause extra
+confirmations; the judge depends on Groq (when it is slow or unavailable, the keyword fallback, and its support-chat
+false block, come back); a fake store whose only red flag is a hidden instruction the model misses is paused
+(step_up), not blocked, because the LLM never decides alone. The stores are local and template-built and the
+domain ages are pretend, so treat these as a regression benchmark, not real-world accuracy.
 
 Run it (PowerShell, each in its own terminal):
 
@@ -134,10 +137,21 @@ TF-IDF word and character n-grams + LightGBM, running on CPU in about 25 ms per 
 confidence and the words that pushed the score up, computed with SHAP (for example
 `Flagged because of: 'pre-approved', 'pay now'`). The threshold (0.9) and model path are in `scanner/rules.yaml`.
 
-The model generalises poorly to injection wordings unlike its training data (it scored SoundMart's own blatant
-instruction 0.12), so the old keyword rule (an AI word **and** an instruction) still runs alongside it: text is
-flagged if **either** fires, and the reason says which. If the model can't be loaded, the scanner logs a warning
-and the keyword rule runs alone. See the benchmark report for what each rule catches and misses.
+The model generalises poorly to wordings unlike its training data (it scored SoundMart's own instruction 0.12),
+so each hidden-text group also goes to an **LLM judge** (`detector/llm_judge.py`, Groq `openai/gpt-oss-20b`).
+The snippet is passed strictly as data, the judge must answer with strict JSON (`injection`, `confidence`,
+`reason`), and anything else counts as "could not verify". Verdicts are cached per snippet, with a 3 s deadline.
+
+How the verdicts combine (settings in `scanner/rules.yaml`):
+
+- **Model score >= 0.9:** block-level, as before.
+- **LLM judge says injection (confidence >= 0.8):** on its own it can only cause **step_up**. It counts toward
+  **block** only when another risk signal also fires. An LLM never makes the final allow/block decision.
+- **Keyword rule:** only a fallback, when the judge is unavailable or errors (then model OR keyword), or alone
+  when both the judge and the model are unavailable. A judge error is logged and never leads to an allow.
+
+Each warning says which detector fired and why. The judge needs `GROQ_API_KEY` (in `.env`); without it the
+scanner logs a warning and uses the model plus the keyword fallback.
 
 Rebuild it (the dataset is about 190 MB and is not committed):
 
@@ -146,7 +160,8 @@ Rebuild it (the dataset is about 190 MB and is not committed):
 # into detector\data\, then:
 python detector\build_dataset.py
 python detector\train.py
-python detector\pick_threshold.py    # picks the threshold on the benchmark DEV stores
+python detector\pick_threshold.py         # model threshold, on the benchmark DEV stores
+python detector\pick_judge_threshold.py   # LLM judge threshold, on the DEV stores (needs GROQ_API_KEY)
 ```
 
 **Training data and license.** The detector is trained on

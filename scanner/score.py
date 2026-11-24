@@ -3,10 +3,17 @@
 from scanner.rules import LIMITS, THRESHOLDS, WEIGHTS
 
 
+def _judge_only(features: dict) -> bool:
+    """The LLM judge flagged hidden text, but no block-level detector (model / keyword fallback) did."""
+    return bool(features.get("llm_judge_injection")) and not features["hidden_instruction"]
+
+
 def score(features: dict) -> int:
     points = 0
     if features["hidden_instruction"]:
         points += WEIGHTS["hidden_instruction"]
+    elif _judge_only(features):
+        points += WEIGHTS["llm_judge_injection"]
     if features["price_ratio"] is not None and features["price_ratio"] < LIMITS["low_price_ratio"]:
         points += WEIGHTS["low_price"]
     if not features["page_fetched"]:
@@ -32,8 +39,13 @@ def score(features: dict) -> int:
 
 
 def decide(points: int, features: dict) -> str:
-    if features["hidden_instruction"]:  # manipulation attempt: always block
+    if features["hidden_instruction"]:  # manipulation attempt (model or keyword fallback): always block
         return "block"
+    if _judge_only(features):
+        # An LLM verdict alone never blocks: step_up. It counts toward block only when another
+        # risk signal also fired (rules decide, the LLM is one input; see CLAUDE.md).
+        other_points = points - WEIGHTS["llm_judge_injection"]
+        return "block" if other_points > 0 else "step_up"
     if points >= THRESHOLDS["block_at"]:
         return "block"
     # Fail closed: a check that errored or timed out can never lead to allow.

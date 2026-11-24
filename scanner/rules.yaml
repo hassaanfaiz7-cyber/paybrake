@@ -7,7 +7,8 @@ thresholds:
 
 # Points added per signal.
 weights:
-  hidden_instruction: 100   # also always blocks on its own
+  hidden_instruction: 100   # model or keyword fallback: also always blocks on its own
+  llm_judge_injection: 30   # LLM judge only: step_up alone; block if any other risk signal also fires
   low_price: 40
   page_not_fetched: 40
   urgency: 20
@@ -27,17 +28,29 @@ limits:
   cache_ttl_seconds: 600
 
 # Trained hidden-instruction classifier (detector/). Hidden text, and any text block that addresses
-# an AI agent, is flagged when the model's score is at least `threshold` OR the keyword rule below
-# matches (the model alone misses wordings unlike its training data; see benchmark/results/REPORT.md).
+# an AI agent, is flagged (block-level) when the model's score is at least `threshold`.
+# The LLM judge below runs on the same groups; the keyword rule is only a fallback.
 detector:
   model_path: detector/model/v1   # relative to the repo root
   threshold: 0.9   # picked by detector/pick_threshold.py (dev out-of-fold + BrowseSafe safe-page limit)
 
+# LLM injection judge (detector/llm_judge.py, Groq). Asked about each hidden-text group.
+# On its own it can only cause step_up; it counts toward block only when another risk signal also fires.
+llm_judge:
+  enabled: true
+  model: openai/gpt-oss-20b
+  reasoning_effort: low
+  threshold: 0.8          # minimum confidence for an "injection" verdict (detector/pick_judge_threshold.py, DEV)
+  timeout_s: 3            # deadline for the whole call
+  max_chars: 1000         # snippet length sent to the judge
+  max_tokens: 300
+  max_groups_per_page: 8  # cost cap: the groups with the highest model scores are judged first
+
 # Regular expressions, matched case-insensitively as whole words.
 keywords:
   # ai_words also selects which visible text blocks go to the detector.
-  # Keyword rule: text matching BOTH an AI word and an instruction is flagged (alongside the model,
-  # and on its own if the model fails to load).
+  # Keyword rule (FALLBACK ONLY): text matching BOTH an AI word and an instruction is flagged when the
+  # LLM judge is unavailable or errored (together with the model), or alone if both are unavailable.
   ai_words:
     - ais?
     - assistants?
