@@ -1,0 +1,12 @@
+{
+  "_note": "Invented 'famous' brands for the benchmark's lookalike tests. Loaded only when AGENTGUARD_BENCHMARK=1.",
+  "veltrix": ["veltrix.com"],
+  "aurelo": ["aurelo.com"],
+  "kordana": ["kordana.com"],
+  "zephyra": ["zephyra.com"],
+  "lumivo": ["lumivo.com"],
+  "brixen": ["brixen.com"],
+  "solvane": ["solvane.com"],
+  "qorvex": ["qorvex.com"],
+  "tessaro": ["tessaro.com"]
+}

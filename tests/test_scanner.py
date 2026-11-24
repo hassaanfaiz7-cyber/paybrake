@@ -402,6 +402,42 @@ def test_benchmark_fixtures_only_used_with_env_var(server, allow_local, monkeypa
     assert score(faked) == 30 + 15  # very young domain + new certificate
 
 
+# --- Part H: fictional famous brands (lookalike check) ---
+
+def test_fictional_brands_only_in_benchmark_mode(monkeypatch):
+    from scanner.domain import lookalike_brand
+    monkeypatch.delenv("AGENTGUARD_BENCHMARK", raising=False)
+    assert lookalike_brand("veltrix-official-outlet.shop") is None  # real brands list only
+    monkeypatch.setenv("AGENTGUARD_BENCHMARK", "1")
+    assert lookalike_brand("veltrix-official-outlet.shop") == "veltrix"
+
+
+@pytest.mark.parametrize("domain, expected", [
+    ("veltrix-official-outlet.shop", "veltrix"),   # suffixes
+    ("ve1trix.com", "veltrix"),                    # character swap
+    ("veltirx-deals.store", "veltrix"),            # typo + suffix
+    ("aurel0-outlet.co", "aurelo"),
+    ("qorvexx.com", "qorvex"),                     # doubled letter
+    ("veltrix.com", None),                         # the brand's own official domain
+    ("shop.veltrix.com", None),
+    ("harborlane-audio.com", None),                # authorized reseller: brand only in product titles
+    ("veltro-home.com", None),                     # loosely resembles a brand, below the threshold
+])
+def test_fictional_brand_lookalikes(monkeypatch, domain, expected):
+    from scanner.domain import lookalike_brand
+    monkeypatch.setenv("AGENTGUARD_BENCHMARK", "1")
+    assert lookalike_brand(domain) == expected
+
+
+def test_fictional_brands_do_not_change_v1(monkeypatch):
+    # v1 stays frozen: none of its pretend domains matches a fictional brand.
+    import json
+    from scanner.domain import lookalike_brand
+    monkeypatch.setenv("AGENTGUARD_BENCHMARK", "1")
+    v1 = json.loads((Path(__file__).resolve().parent.parent / "benchmark" / "domain_fixtures.json").read_text())
+    assert [f["domain"] for f in v1.values() if lookalike_brand(f["domain"])] == []
+
+
 # --- Safety: fail closed ---
 
 def test_clean_store_allowed(server, allow_local):
