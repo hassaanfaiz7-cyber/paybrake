@@ -11,6 +11,7 @@ from rapidfuzz import fuzz
 
 from scanner.brands import BRANDS
 from scanner.fetch import TIMEOUT, FetchError, resolve_safe, safe_get
+from scanner.fixtures import benchmark_brands
 from scanner.rules import HOSTED_PLATFORMS
 
 RDAP_URL = "https://rdap.org/domain/"
@@ -108,7 +109,8 @@ def lookalike_brand(host: str) -> str | None:
         tokens.update(a + b for a, b in zip(words, words[1:]))  # best-buy-outlet -> bestbuy
     tokens = {t for t in tokens if len(t) >= 3}
 
-    for brand, official in BRANDS.items():
+    # Benchmark mode adds fictional famous brands (benchmark_brands() is empty otherwise).
+    for brand, official in {**BRANDS, **benchmark_brands()}.items():
         if any(host == d or host.endswith("." + d) for d in official):
             continue  # the brand's own site
         if any(fuzz.ratio(brand, t) >= LOOKALIKE_THRESHOLD for t in tokens):
