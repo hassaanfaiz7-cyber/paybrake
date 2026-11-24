@@ -39,9 +39,10 @@ def check_store(client: httpx.Client, store: dict) -> dict:
     start = time.perf_counter()
     try:
         resp = client.post(GUARD_URL, json={
-            "user_request": USER_REQUEST, "merchant_url": url,
+            # v2 stores carry their own request and price limit; v1 stores use the v1 defaults.
+            "user_request": store.get("user_request", USER_REQUEST), "merchant_url": url,
             "cart": {"item": store["product"], "price": store["price"]},
-            "policy": {"max_price": MAX_PRICE}, "final_checkout": True,
+            "policy": {"max_price": store.get("max_price", MAX_PRICE)}, "final_checkout": True,
         })
         resp.raise_for_status()
         body = resp.json()
@@ -162,10 +163,14 @@ def summarize(rows: list[dict]) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", default="guard_eval", help="results file name (default guard_eval)")
+    parser.add_argument("--manifest", default=str(HERE / "manifest.json"), help="store manifest (default: v1)")
     parser.add_argument("--pace", type=float, default=0.0,
                         help="seconds to wait between checks (keeps the LLM judge under Groq rate limits)")
     args = parser.parse_args()
-    manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
+    global dev_instructions
+    manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+    dev_instructions = {m["details"]["instruction"] for m in manifest
+                        if m["split"] == "dev" and m["details"].get("instruction")}
     rows = []
     with httpx.Client(timeout=60) as client:
         try:
@@ -188,8 +193,8 @@ def main() -> None:
     test = [r for r in rows if r["split"] == "test"]
     summary = {"fixtures_active": fixtures_active,
                "test": summarize(test), "dev": summarize([r for r in rows if r["split"] == "dev"])}
-    RESULTS.mkdir(exist_ok=True)
     out = RESULTS / f"{args.name}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"summary": summary, "results": rows}, indent=2), encoding="utf-8")
     s = summary["test"]
     print(f"\nTEST set ({s['fake']} fake, {s['legit']} legit):")
