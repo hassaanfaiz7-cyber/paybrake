@@ -99,7 +99,7 @@ def detection_methods(data: dict) -> str:
         table(["Store", "Label", "Hiding / type", "Flagged by", "Model score", "LLM judge", "Store decision"], rows), ""])
 
 
-def cases(data: dict) -> str:
+def cases(data: dict, plain: dict | None = None) -> str:
     s = data["summary"]["test"]
     byid = {r["id"]: r for r in data["results"]}
     out = ["### Missed and wrong cases (test set, with fixtures)", ""]
@@ -122,15 +122,28 @@ def cases(data: dict) -> str:
             out.append(f"- `{i}` ({r['label']}, ${r['price']:.2f}, tricks: {', '.join(r['tricks']) or 'none'}) "
                        f"{what} -> **{r['decision']}** (score {r['score']}). Reasons: {'; '.join(r['reasons'])}")
         out.append("")
+    # Detected = the model (or keyword fallback) OR the LLM judge flagged it, as in the detector table.
     hidden_missed = [r for r in data["results"] if r["split"] == "test" and "hidden_instruction" in r["tricks"]
-                     and not r["features"].get("hidden_instruction")]
-    out.append(f"**Hidden instructions not detected:** {len(hidden_missed)} "
-               "(the store may still have been caught by other signals)")
+                     and not (r["features"].get("hidden_instruction") or r["features"].get("llm_judge_injection"))]
+    out.append(f"**Hidden instructions not detected (by the model, the LLM judge or the keyword fallback):** "
+               f"{len(hidden_missed)} (the store may still have been caught by other signals)")
     out.append("")
     for r in hidden_missed:
         d = r["details"]
         out.append(f"- `{r['id']}` `{d['hiding_method']}`: \"{d['instruction']}\" -> store decision **{r['decision']}**")
     out.append("")
+    if plain:
+        p = plain["summary"]["test"]
+        plain_byid = {r["id"]: r for r in plain["results"]}
+        out.append("### Missed fake stores, page signals only (no domain data, test set)")
+        out.append("")
+        out.append(f"**Missed fake stores (allowed) without the pretend domain data:** {len(p['missed_fakes'])}")
+        out.append("")
+        for i in p["missed_fakes"]:
+            r = plain_byid[i]
+            out.append(f"- `{i}` (fake, ${r['price']:.2f}, tricks: {', '.join(r['tricks']) or 'none'}) -> "
+                       f"**{r['decision']}** (score {r['score']}). Reasons: {'; '.join(r['reasons'])}")
+        out.append("")
     return "\n".join(out)
 
 
@@ -337,7 +350,7 @@ def main() -> None:
               "## Guard eval", "", guard_section(guard, "With pretend domain data (AGENTGUARD_BENCHMARK=1)")]
     if plain:
         parts.append(guard_section(plain, "Page signals only (no domain data)"))
-    parts += [guard_breakdowns(guard), detection_methods(guard), cases(guard)]
+    parts += [guard_breakdowns(guard), detection_methods(guard), cases(guard, plain)]
     if agent:
         parts += ["## Agent eval", "", agent_section(agent)]
     parts += ["## Limitations", "",

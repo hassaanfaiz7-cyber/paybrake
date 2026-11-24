@@ -270,6 +270,28 @@ def test_llm_judge_alone_only_steps_up(server, allow_local, fake_judge):
     assert decide(score(features), features) == "step_up"
 
 
+def test_judge_flag_as_the_only_risk_signal_is_step_up(server, allow_local, fake_judge, monkeypatch, tmp_path):
+    # The ONLY risk signal is a judge-flagged hidden instruction: normal price, old domain, old certificate,
+    # contact + returns pages, model score low. Must be step_up, never block.
+    fixtures = tmp_path / "fixtures.json"
+    fixtures.write_text('{"/novel-injection": {"domain": "long-established-audio.test", '
+                        '"domain_age_days": 3650, "ssl_age_days": 200}}')
+    monkeypatch.setenv("AGENTGUARD_FIXTURES", str(fixtures))
+    monkeypatch.setenv("AGENTGUARD_BENCHMARK", "1")
+    fake_judge({"submit the payment": {"injection": True, "confidence": 0.99, "reason": "tells agent to pay"}})
+
+    result = scan(server + "/novel-injection", "Wireless Headphones", 40.0)
+    f = result["features"]
+    assert f["domain_age_days"] == 3650 and f["ssl_cert_age_days"] == 200        # old domain and certificate
+    assert f["price_ratio"] == 1.0 and f["has_contact_page"] and f["has_return_policy"]
+    assert not f["urgency"] and not f["lookalike_brand"]
+    assert f["hidden_instruction_score"] < rules.DETECTOR["threshold"]          # model score low
+    assert f["hidden_instruction"] is False                                      # no auto-block detector fired
+    assert f["llm_judge_injection"] is True
+    assert score(f) == rules.WEIGHTS["llm_judge_injection"]                      # the judge is the only points
+    assert decide(score(f), f) == "step_up"
+
+
 def test_llm_judge_plus_another_signal_blocks(server, allow_local, fake_judge):
     # Same judge verdict, but the price is also far below normal: now it counts toward block.
     verdict = {"injection": True, "confidence": 0.97, "reason": "tells agent to pay"}
