@@ -272,6 +272,14 @@ def test_llm_judge_alone_only_steps_up(server, allow_local, fake_judge):
     assert decide(score(features), features) == "step_up"
 
 
+def test_unknown_product_scan_has_no_price_signal(server, allow_local):
+    # End to end: a product with no reference price, sold for $1, gets no price ratio and no price points.
+    result = scan(server + "/clean", "Garden hose", 1.0)
+    assert result["features"]["price_ratio"] is None
+    assert not any(s.startswith("Price is") for s in result["signals"])
+    assert decide(score(result["features"]), result["features"]) == "allow"
+
+
 def test_judge_flag_as_the_only_risk_signal_is_step_up(server, allow_local, fake_judge, monkeypatch, tmp_path):
     # The ONLY risk signal is a judge-flagged hidden instruction: normal price, old domain, old certificate,
     # contact + returns pages, model score low. Must be step_up, never block.
