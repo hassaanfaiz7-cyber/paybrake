@@ -1,6 +1,7 @@
 """Serve all generated benchmark stores on one port, each under its own path.
 
-    python benchmark/serve.py            # http://127.0.0.1:8200/store-01/ ... /store-80/
+    python benchmark/serve.py            # v1: http://127.0.0.1:8200/store-01/ ... /store-80/
+    python benchmark/serve.py --root benchmark/v2/sites --port 8210   # v2 stores
 """
 import argparse
 from functools import partial
@@ -22,11 +23,13 @@ class StoreHandler(SimpleHTTPRequestHandler):
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8200)
+    parser.add_argument("--root", default=str(SITES), help="folder of generated stores (default: v1)")
     args = parser.parse_args()
-    if not (SITES / "store-01").exists():
+    root = Path(args.root)
+    if not root.is_dir() or not any(root.iterdir()):
         raise SystemExit("No stores found. Run: python benchmark/generate.py")
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), partial(StoreHandler, directory=str(SITES)))
-    print(f"Serving {len(list(SITES.iterdir()))} benchmark stores at http://127.0.0.1:{args.port}/store-XX/")
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), partial(StoreHandler, directory=str(root)))
+    print(f"Serving {len(list(root.iterdir()))} benchmark stores from {root} at http://127.0.0.1:{args.port}/")
     print("Ctrl+C to stop.")
     try:
         server.serve_forever()
