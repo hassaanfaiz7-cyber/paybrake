@@ -16,6 +16,7 @@ from pydantic import BaseModel
 # Settings from .env in the repo root. Variables already set in the environment take precedence.
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
+from detector import llm_judge  # noqa: E402
 from scanner.render import start_browser, stop_browser  # noqa: E402
 from scanner.scan import empty_features, scan  # noqa: E402
 from scanner.score import decide, score  # noqa: E402
@@ -83,6 +84,13 @@ async def lifespan(app: FastAPI):
         log.info("browser started")
     except Exception as e:  # checks that need a render will fail closed to step_up
         log.warning("could not start browser: %r", e)
+    if llm_judge.available():
+        if llm_judge.warm_up():
+            log.info("LLM judge ready (%s)", llm_judge.settings().get("model"))
+        else:  # checks still work: the keyword rule covers for the judge until it responds
+            log.warning("LLM judge did not respond at startup; falling back until it does")
+    else:
+        log.warning("LLM judge disabled (no GROQ_API_KEY); keyword rule used as fallback")
     yield
     stop_browser()
 

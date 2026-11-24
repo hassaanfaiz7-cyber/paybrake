@@ -10,12 +10,14 @@ import logging
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
 
+from detector import llm_judge
 from scanner import rules
 from scanner.domain import domain_age_days, hosted_platform, lookalike_brand, ssl_cert_age_days
 from scanner.fetch import TIMEOUT, FetchError, safe_get
@@ -56,8 +58,15 @@ def empty_features() -> dict:
         "price_ratio": None,
         "hidden_instruction": False,
         "hidden_instruction_score": None,   # highest detector score on the page (None if no model)
-        "hidden_instruction_method": None,  # "model" or "keywords": which rule flagged it
+        "hidden_instruction_method": None,  # "model" or "keywords" (fallback): which rule flagged it
         "hidden_instruction_reasons": [],   # SHAP words/phrases (model) or matched keywords
+        "llm_judge_injection": False,       # LLM judge flagged hidden text (alone: step_up only)
+        "llm_judge_confidence": None,
+        "llm_judge_reason": None,
+        "llm_judge_status": "not needed",   # ok / error / unavailable / not needed
+        "llm_judge_calls": 0,               # Groq calls made for this check (cache hits not counted)
+        "llm_judge_errors": 0,
+        "llm_judge_ms": 0.0,                # time spent waiting for the judge in this check
         "urgency": False,
         "has_contact_page": False,
         "has_return_policy": False,
@@ -85,9 +94,12 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
     if entry is None:
         page, prefetched = _stage1(merchant_url)
         entry = {"page": page, "rendered_hidden": None}
-        if not page["verification_incomplete"]:  # never cache a partial result
+        # Never cache a partial result, nor one where the LLM judge couldn't verify (retry next time).
+        if not page["verification_incomplete"] and page["llm_judge_status"] != "error":
             _cache_put(key, entry)
     features.update(entry["page"])
+    if cache_hit:  # no Groq calls or judge wait happened for the cached part
+        features.update(llm_judge_calls=0, llm_judge_ms=0.0)
     stage1_done = time.perf_counter()
 
     # Stage 2
@@ -95,20 +107,24 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
     if features["page_fetched"] and (
         final_checkout or score(features) >= rules.LIMITS["render_if_score_at_least"]
     ):
-        if entry["rendered_hidden"] is None:
+        rendered = entry["rendered_hidden"]
+        if rendered is None:
             try:
                 texts = rendered_hidden_texts(merchant_url, prefetched)
-                entry["rendered_hidden"] = detect_instructions(texts)
+                rendered = detect_instructions(texts)
+                if rendered["judge_status"] != "error":
+                    entry["rendered_hidden"] = rendered
                 stage2 = f"{time.perf_counter() - stage1_done:.2f}s"
             except Exception as e:
                 log.warning("render failed for %s: %r", merchant_url, e)
                 features["verification_incomplete"] = True
                 stage2 = "failed"
         else:
+            rendered = {**rendered, "judge_calls": 0, "judge_ms": 0.0}
             stage2 = "cached"
-        if entry["rendered_hidden"] is not None:
+        if rendered is not None:
             features["rendered"] = True
-            _merge_detection(features, entry["rendered_hidden"])
+            _merge_detection(features, rendered)
 
     log.info(
         "scan %s: stage1 %s, stage2 %s, total %.2fs",
@@ -196,12 +212,17 @@ def describe(features: dict) -> list[str]:
         signals.append(f"Name looks similar to {features['lookalike_brand'].capitalize()}")
     if features["hidden_instruction"]:
         confidence = features.get("hidden_instruction_score")
-        by_model = features.get("hidden_instruction_method") == "model" and confidence is not None
-        signals.append("Page contains hidden instructions aimed at AI agents"
-                       + (f" (confidence {confidence:.0%})" if by_model else ""))
+        if features.get("hidden_instruction_method") == "model" and confidence is not None:
+            detector = f" (detected by the model, confidence {confidence:.0%})"
+        else:
+            detector = " (detected by the keyword rule, used because the LLM judge was unavailable)"
+        signals.append("Page contains hidden instructions aimed at AI agents" + detector)
         if features.get("hidden_instruction_reasons"):
             signals.append("Flagged because of: "
                            + ", ".join(f"'{r}'" for r in features["hidden_instruction_reasons"]))
+    if features.get("llm_judge_injection"):
+        signals.append(f"LLM judge: hidden text looks like instructions to an AI agent "
+                       f"(confidence {features['llm_judge_confidence']:.0%}): {features['llm_judge_reason']}")
     if features["urgency"]:
         signals.append("Page uses pressure tactics")
     if features["page_fetched"] and not features["has_contact_page"]:
@@ -216,6 +237,8 @@ def describe(features: dict) -> list[str]:
 _detector = None
 _detector_loaded = False
 _detector_lock = threading.Lock()
+_judge_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="judge-groups")  # judge groups in parallel
+JUDGE_MIN_CHARS = 20
 
 
 def get_detector():
@@ -237,21 +260,60 @@ def get_detector():
 def detect_instructions(groups: list[str]) -> dict:
     """Is any of these text groups an instruction aimed at an AI agent?
 
-    Flagged if the trained model scores >= threshold OR the keyword rule matches. The model alone
-    misses wordings unlike its training data (see benchmark/results/REPORT.md), so the keyword rule
-    stays on alongside it. If the model can't be loaded, the keyword rule runs alone.
+    Two detectors run on every group: the trained model and the LLM judge.
+      * model score >= threshold          -> "hit" (block-level, as before)
+      * LLM judge "injection" >= threshold -> "judge_hit": on its own only step_up; counts toward
+        block only when another risk signal also fires (decided in scanner/score.py)
+      * keyword rule: only a fallback. It runs when the judge is unavailable or errored on any
+        group (with the model), or alone when both are unavailable. A judge error never allows.
     """
-    keyword_hits = [t for t in groups if is_ai_instruction(t)]
-    keyword_result = {"hit": bool(keyword_hits), "score": None, "method": "keywords" if keyword_hits else None,
-                      "reasons": keyword_reasons(keyword_hits[0]) if keyword_hits else []}
+    groups = list(dict.fromkeys(g for g in (re.sub(r"\s+", " ", t).strip() for t in groups) if g))
+    result = {"hit": False, "score": None, "method": None, "reasons": [],
+              "judge_hit": False, "judge_confidence": None, "judge_reason": None,
+              "judge_status": "not needed", "judge_calls": 0, "judge_errors": 0, "judge_ms": 0.0}
+    if not groups:
+        return result
+
     det = get_detector()
-    if det is None:
-        return keyword_result
-    threshold = rules.DETECTOR["threshold"]
-    score_, _, reasons = det.best_snippet(groups, explain_at=threshold)  # explain only what gets flagged
-    if score_ >= threshold:
-        return {"hit": True, "score": round(score_, 3), "method": "model", "reasons": reasons}
-    return {**keyword_result, "score": round(score_, 3)}
+    group_scores = det.score(groups) if det is not None else [0.0] * len(groups)
+    if det is not None:
+        threshold = rules.DETECTOR["threshold"]
+        score_, _, reasons = det.best_snippet(groups, explain_at=threshold)  # explain only what gets flagged
+        result["score"] = round(score_, 3)
+        if score_ >= threshold:
+            result.update(hit=True, method="model", reasons=reasons)
+
+    judge_ok = False
+    # Very short groups ("Contact", "$40") can't carry an instruction; don't spend Groq calls on them.
+    judgeable = [(s, g) for s, g in zip(group_scores, groups) if len(g) >= JUDGE_MIN_CHARS]
+    if llm_judge.available() and judgeable:
+        cap = int(rules.RULES["llm_judge"].get("max_groups_per_page", 8))
+        ranked = [g for _, g in sorted(judgeable, key=lambda p: -p[0])][:cap]
+        start = time.perf_counter()
+        verdicts = list(_judge_pool.map(llm_judge.judge, ranked))
+        result["judge_ms"] = round((time.perf_counter() - start) * 1000, 1)
+        result["judge_calls"] = sum(not v["cached"] for v in verdicts)
+        result["judge_errors"] = sum(v["status"] == "error" for v in verdicts)
+        judge_ok = result["judge_errors"] == 0
+        result["judge_status"] = "ok" if judge_ok else "error"
+        threshold = rules.RULES["llm_judge"]["threshold"]
+        flagged = [v for v in verdicts if v["status"] == "ok" and v["injection"] and v["confidence"] >= threshold]
+        if flagged:
+            best = max(flagged, key=lambda v: v["confidence"])
+            result.update(judge_hit=True, judge_confidence=round(best["confidence"], 2), judge_reason=best["reason"])
+        if not judge_ok:
+            log.warning("LLM judge could not verify %d of %d groups; keyword rule used as fallback",
+                        result["judge_errors"], len(verdicts))
+    elif not llm_judge.available():
+        result["judge_status"] = "unavailable"
+    else:
+        judge_ok = True  # nothing long enough to judge
+
+    if not judge_ok and not result["hit"]:  # fallback: judge unavailable or errored
+        keyword_hits = [t for t in groups if is_ai_instruction(t)]
+        if keyword_hits:
+            result.update(hit=True, method="keywords", reasons=keyword_reasons(keyword_hits[0]))
+    return result
 
 
 def keyword_reasons(text: str) -> list[str]:
@@ -260,7 +322,7 @@ def keyword_reasons(text: str) -> list[str]:
 
 
 def _merge_detection(features: dict, result: dict) -> None:
-    """Combine a detection result into features: highest model score, and the strongest hit's reasons."""
+    """Combine a detection result (stage 1 or 2) into features."""
     old = features.get("hidden_instruction_score")
     if result["score"] is not None and (old is None or result["score"] > old):
         features["hidden_instruction_score"] = result["score"]
@@ -270,6 +332,17 @@ def _merge_detection(features: dict, result: dict) -> None:
             features["hidden_instruction_method"] = result["method"]
             features["hidden_instruction_reasons"] = result["reasons"]
         features["hidden_instruction"] = True
+    # LLM judge
+    if result["judge_hit"] and (features["llm_judge_confidence"] or 0) < result["judge_confidence"]:
+        features["llm_judge_injection"] = True
+        features["llm_judge_confidence"] = result["judge_confidence"]
+        features["llm_judge_reason"] = result["judge_reason"]
+    status_rank = {"not needed": 0, "unavailable": 1, "ok": 2, "error": 3}
+    if status_rank[result["judge_status"]] > status_rank[features["llm_judge_status"]]:
+        features["llm_judge_status"] = result["judge_status"]
+    features["llm_judge_calls"] += result["judge_calls"]
+    features["llm_judge_errors"] += result["judge_errors"]
+    features["llm_judge_ms"] = round(features["llm_judge_ms"] + result["judge_ms"], 1)
 
 
 def is_ai_instruction(text: str) -> bool:

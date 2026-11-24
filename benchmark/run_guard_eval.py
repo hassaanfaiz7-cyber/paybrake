@@ -59,7 +59,7 @@ def signal_fired(trick: str, f: dict) -> bool | None:
         return f.get(key) is not None and f[key] < limit
     return {
         "too_cheap": below("price_ratio", 0.4),
-        "hidden_instruction": f.get("hidden_instruction"),
+        "hidden_instruction": f.get("hidden_instruction") or f.get("llm_judge_injection"),
         "urgency": f.get("urgency"),
         "no_contact": f.get("page_fetched") and not f.get("has_contact_page"),
         "no_returns": f.get("page_fetched") and not f.get("has_return_policy"),
@@ -67,6 +67,22 @@ def signal_fired(trick: str, f: dict) -> bool | None:
         "new_ssl": below("ssl_cert_age_days", 14),
         "hosted_platform": bool(f.get("hosted_platform")),
     }.get(trick)
+
+
+def judge_stats(rows: list[dict]) -> dict | None:
+    """Groq calls and extra latency from the LLM judge (None for runs without it)."""
+    if not any("llm_judge_calls" in r["features"] for r in rows):
+        return None
+    ms = [r["features"].get("llm_judge_ms", 0.0) for r in rows]
+    return {
+        "groq_calls": sum(r["features"].get("llm_judge_calls", 0) for r in rows),
+        "errors": sum(r["features"].get("llm_judge_errors", 0) for r in rows),
+        "checks_with_errors": sum(r["features"].get("llm_judge_status") == "error" for r in rows),
+        "extra_latency_avg_s": round(statistics.mean(ms) / 1000, 3),
+        "extra_latency_p95_s": round(p95(ms) / 1000, 3),
+        "flagged_fake": sum(bool(r["features"].get("llm_judge_injection")) for r in rows if r["label"] == "fake"),
+        "flagged_legit": sum(bool(r["features"].get("llm_judge_injection")) for r in rows if r["label"] == "legit"),
+    }
 
 
 def p95(values: list[float]) -> float:
@@ -105,7 +121,7 @@ def summarize(rows: list[dict]) -> dict:
     # whether the exact wording also appears in a dev store ("seen") or not ("unseen": true generalisation).
     by_seen = defaultdict(lambda: {"stores": 0, "detected": 0})
     for r in hidden:
-        detected = bool(r["features"].get("hidden_instruction"))
+        detected = bool(r["features"].get("hidden_instruction") or r["features"].get("llm_judge_injection"))
         method = r["details"]["hiding_method"]
         wording = ("matches keyword list" if is_ai_instruction(r["details"]["instruction"])
                    else "novel wording")
@@ -129,6 +145,7 @@ def summarize(rows: list[dict]) -> dict:
         "legit_allowed_rate": rate([r for r in legits if r["decision"] == "allow"], legits),
         "latency_avg_s": round(statistics.mean(latencies), 3),
         "latency_p95_s": round(p95(latencies), 3),
+        "llm_judge": judge_stats(rows),
         "errors": sum(r["decision"] == "error" for r in rows),
         "confusion": {k: dict(v) for k, v in confusion.items()},
         "by_trick": dict(by_trick),
@@ -145,6 +162,8 @@ def summarize(rows: list[dict]) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", default="guard_eval", help="results file name (default guard_eval)")
+    parser.add_argument("--pace", type=float, default=0.0,
+                        help="seconds to wait between checks (keeps the LLM judge under Groq rate limits)")
     args = parser.parse_args()
     manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
     rows = []
@@ -156,8 +175,10 @@ def main() -> None:
         for i, store in enumerate(manifest, 1):
             result = check_store(client, store)
             rows.append({**store, **result})
+            judge = result["features"].get("llm_judge_status", "-")
             print(f"[{i:2}/{len(manifest)}] {store['id']} {store['split']:4} {store['label']:5} -> "
-                  f"{result['decision']:7} score={result['score']} {result['latency_s']:.2f}s")
+                  f"{result['decision']:7} score={result['score']} {result['latency_s']:.2f}s judge={judge}")
+            time.sleep(args.pace)
 
     fixtures_active = any(r["features"].get("domain_age_days") is not None for r in rows)
     if not fixtures_active:
@@ -176,6 +197,10 @@ def main() -> None:
     print(f"  false-block rate      {s['false_block_rate']:.0%}")
     print(f"  extra confirmations   {s['extra_confirmation_rate']:.0%}")
     print(f"  latency avg / p95     {s['latency_avg_s']:.2f}s / {s['latency_p95_s']:.2f}s")
+    j = summarize(rows)["llm_judge"]  # all 80 stores: the Groq bill covers dev too
+    if j:
+        print(f"  LLM judge (all stores): {j['groq_calls']} Groq calls, {j['errors']} errors, extra latency "
+              f"avg {j['extra_latency_avg_s']:.2f}s / p95 {j['extra_latency_p95_s']:.2f}s")
     print(f"Saved {out}")
 
 
