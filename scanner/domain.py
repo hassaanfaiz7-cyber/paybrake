@@ -115,4 +115,8 @@ def lookalike_brand(host: str) -> str | None:
             continue  # the brand's own site
         if any(fuzz.ratio(brand, t) >= LOOKALIKE_THRESHOLD for t in tokens):
             return brand
+        # A brand glued straight onto another word ("veltrixshop", "zephyradeals"): fuzzy ratio misses
+        # these because the extra word dilutes it. Only brands of 5+ characters, to limit accidents.
+        if len(brand) >= 5 and any(t != brand and (t.startswith(brand) or t.endswith(brand)) for t in tokens):
+            return brand
     return None
