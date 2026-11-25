@@ -1,0 +1,10 @@
+{
+  "guard_checks": 20,
+  "judge_calls": 10,
+  "judge_errors": 6,
+  "judge_retries": 0,
+  "judge_cache_hits": 18,
+  "checks_with_judge_errors": 3,
+  "checks_unverified": 3,
+  "agent_calls": 94
+}
