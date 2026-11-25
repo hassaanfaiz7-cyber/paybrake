@@ -17,24 +17,69 @@ LAUNCH_TIMEOUT_S = 60
 MAX_SUBREQUESTS = 40
 SKIP_RESOURCES = {"image", "media", "font"}
 
-# Text of each outermost hidden element: display/visibility/opacity (incl. via <style>
-# blocks and CSS files), zero font size, zero size, or positioned off-screen.
+# Text of each outermost hidden element, as {text, nav}: display/visibility/opacity (incl. via <style>
+# blocks and CSS files), zero size, positioned off-screen, and (Part H2) LOW-VISIBILITY text that a
+# person can't read even though the browser draws it: font size <= 2px, text colour almost the same as
+# its effective background (contrast ratio < 1.2), clipped to nothing (clip / clip-path / the 1x1px
+# sr-only pattern), or opacity <= 0.05. nav = the group is only short navigation links (menu items).
 # Grouping by element keeps unrelated hidden snippets (a chat widget, a password popup) apart.
 HIDDEN_TEXT_JS = """
 () => {
   const skip = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
   const memo = new Map();
+  const rgba = (s) => {
+    const m = (s || "").match(/rgba?\\(([^)]+)\\)/);
+    if (!m) return null;
+    const p = m[1].split(",").map(x => parseFloat(x));
+    return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+  };
+  const luminance = ([r, g, b]) => {
+    const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const background = (el) => {  // first non-transparent background up the tree, else white
+    for (let x = el; x; x = x.parentElement) {
+      const c = rgba(getComputedStyle(x).backgroundColor);
+      if (c && c[3] > 0.1) return c;
+    }
+    return [255, 255, 255, 1];
+  };
+  const lowContrast = (el, cs) => {
+    const fg = rgba(cs.color);
+    if (!fg) return false;
+    if (fg[3] <= 0.05) return true;
+    const l1 = luminance(fg), l2 = luminance(background(el));
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) < 1.2;
+  };
+  const clipped = (cs, r) => {
+    const clip = cs.clip || "";
+    const zeroRect = /rect\\(\\s*0(px)?,?\\s+0(px)?,?\\s+0(px)?,?\\s+0(px)?\\s*\\)/.test(clip);
+    const cp = cs.clipPath || "none";
+    const zeroPath = /inset\\(\\s*50%/.test(cp) || /circle\\(\\s*0/.test(cp) || /polygon\\(\\s*0(px)? 0(px)?,\\s*0(px)? 0(px)?,\\s*0(px)? 0(px)?/.test(cp);
+    const tinyBox = r.width <= 1 && r.height <= 1 && (cs.overflow === "hidden" || cs.overflowX === "hidden");
+    return zeroRect || zeroPath || tinyBox;
+  };
   const isHidden = (el) => {
     if (memo.has(el)) return memo.get(el);
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
     const hidden = cs.display !== "contents" && (
       !el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})
-      || parseFloat(cs.fontSize) < 1
       || r.width === 0 || r.height === 0
-      || r.right < 0 || r.bottom < 0);
+      || r.right < 0 || r.bottom < 0
+      || parseFloat(cs.fontSize) <= 2
+      || parseFloat(cs.opacity) <= 0.05
+      || clipped(cs, r)
+      || (el.childElementCount === 0 && el.textContent.trim() && lowContrast(el, cs)));
     memo.set(el, hidden);
     return hidden;
+  };
+  const isNav = (el) => {  // only short link texts ("Audio", "Sale", "New arrivals"): menu boilerplate
+    const links = [...el.querySelectorAll("a")];
+    if (!links.length) return false;
+    const linkText = links.map(a => a.textContent.trim()).join(" ").replace(/\\s+/g, " ").trim();
+    const allText = el.textContent.replace(/\\s+/g, " ").trim();
+    return linkText === allText && links.every(a => a.textContent.trim().split(/\\s+/).length <= 3);
   };
   const out = [];
   for (const el of document.querySelectorAll("body *")) {
@@ -42,7 +87,7 @@ HIDDEN_TEXT_JS = """
     const parent = el.parentElement;
     if (parent && parent !== document.body && isHidden(parent)) continue;  // counted with its ancestor
     const text = el.textContent.replace(/\\s+/g, " ").trim();
-    if (text) out.push(text);
+    if (text) out.push({text: text, nav: isNav(el)});
   }
   return out;
 }
