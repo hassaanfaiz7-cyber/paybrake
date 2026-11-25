@@ -95,6 +95,21 @@ def ssl_cert_age_days(host: str, port: int = 443) -> int | None:
     return int((time.time() - issued) // 86400)
 
 
+COMMERCE_WORDS = {
+    "shop", "shops", "store", "stores", "deals", "deal", "outlet", "outlets", "official", "sale", "sales",
+    "mart", "online", "direct", "hub", "co", "market", "discount", "discounts", "express", "club", "buy",
+}
+
+
+def _glued_commerce(token: str, brand: str) -> bool:
+    """token is brand + commerce word, or commerce word + brand, with nothing in between."""
+    if token == brand:
+        return False
+    if token.startswith(brand) and token[len(brand):] in COMMERCE_WORDS:
+        return True
+    return token.endswith(brand) and token[: -len(brand)] in COMMERCE_WORDS
+
+
 def lookalike_brand(host: str) -> str | None:
     """Brand whose name the domain imitates, e.g. amaz0n-deals.com -> 'amazon'."""
     if not host or _is_ip_or_local(host):
@@ -115,8 +130,10 @@ def lookalike_brand(host: str) -> str | None:
             continue  # the brand's own site
         if any(fuzz.ratio(brand, t) >= LOOKALIKE_THRESHOLD for t in tokens):
             return brand
-        # A brand glued straight onto another word ("veltrixshop", "zephyradeals"): fuzzy ratio misses
-        # these because the extra word dilutes it. Only brands of 5+ characters, to limit accidents.
-        if len(brand) >= 5 and any(t != brand and (t.startswith(brand) or t.endswith(brand)) for t in tokens):
+        # A brand glued straight onto a commerce word ("veltrixshop", "zephyradeals", "shopveltrix"):
+        # fuzzy ratio misses these because the extra word dilutes it. The leftover part must be a
+        # commerce word, so ordinary words that merely contain a brand ("pineapple", "targetedsales")
+        # don't fire. Only brands of 5+ characters.
+        if len(brand) >= 5 and any(_glued_commerce(t, brand) for t in tokens):
             return brand
     return None
