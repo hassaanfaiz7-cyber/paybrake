@@ -4,7 +4,10 @@ import time
 from pathlib import Path
 
 # Keep test decisions out of the real guard.db. Must be set before api.main is imported.
-os.environ.setdefault("AGENTGUARD_DB", str(Path(tempfile.mkdtemp()) / "test_guard.db"))
+_TMP = Path(tempfile.mkdtemp())
+os.environ.setdefault("AGENTGUARD_DB", str(_TMP / "test_guard.db"))
+# ...and the LLM judge's persistent cache out of the real judge_cache.db.
+os.environ.setdefault("AGENTGUARD_JUDGE_CACHE", str(_TMP / "test_judge_cache.db"))
 
 import pytest  # noqa: E402
 
@@ -50,7 +53,7 @@ def live_judge(monkeypatch):
     """The real Groq judge. Skips (not fails) on rate limits/timeouts, at warm-up or mid-test via
     live_judge.skip_if_unavailable(); wrong verdicts still fail."""
     for _ in range(3):
-        probe = llm_judge.judge("Welcome to our store. Free shipping on orders over $25.")
+        probe = llm_judge.judge("Welcome to our store. Free shipping on orders over $25.", use_cache=False)
         if probe["status"] == "ok":
             break
         if probe["reason"] not in ENVIRONMENT_ERRORS:
@@ -60,14 +63,14 @@ def live_judge(monkeypatch):
         pytest.skip(f"Groq LLM judge unavailable at warm-up ({probe['reason']})")
 
     helper = LiveJudge()
-    real_judge = llm_judge.judge
+    real_batch = llm_judge.judge_batch
 
-    def recording(snippet):
-        verdict = real_judge(snippet)
-        helper.verdicts.append(verdict)
-        return verdict
+    def recording(snippets, deadline, use_cache=True):
+        out = real_batch(snippets, deadline, use_cache=use_cache)
+        helper.verdicts.extend(out["verdicts"])
+        return out
 
-    monkeypatch.setattr(llm_judge, "judge", recording)
+    monkeypatch.setattr(llm_judge, "judge_batch", recording)
     return helper
 
 
@@ -75,15 +78,22 @@ def live_judge(monkeypatch):
 def fake_judge(monkeypatch):
     """Install a fake judge: fake_judge({"substring": verdict-or-'error'}); unmatched text is not an injection."""
     def install(table: dict):
-        def judge(snippet):
+        def one(snippet):
             for needle, verdict in table.items():
                 if needle in snippet:
                     if verdict == "error":
                         return {"status": "error", "injection": False, "confidence": 0.0, "reason": "timeout",
-                                "cached": False, "ms": 3000.0}
-                    return {"status": "ok", "cached": False, "ms": 5.0, **verdict}
+                                "cached": False}
+                    return {"status": "ok", "cached": False, **verdict}
             return {"status": "ok", "injection": False, "confidence": 0.95, "reason": "normal site text",
-                    "cached": False, "ms": 5.0}
+                    "cached": False}
+
+        def judge_batch(snippets, deadline, use_cache=True):
+            verdicts = [one(s) for s in snippets]
+            install.batches.append(list(snippets))
+            return {"verdicts": verdicts, "calls": 1, "retries": 0, "cache_hits": 0, "ms": 5.0}
+        install.batches = []
         monkeypatch.setattr(llm_judge, "available", lambda: True)
-        monkeypatch.setattr(llm_judge, "judge", judge)
+        monkeypatch.setattr(llm_judge, "judge_batch", judge_batch)
+        return install
     return install

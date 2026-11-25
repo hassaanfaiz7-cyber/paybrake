@@ -48,7 +48,9 @@ def decide(points: int, features: dict) -> str:
         return "block" if other_points > 0 else "step_up"
     if points >= THRESHOLDS["block_at"]:
         return "block"
-    # Fail closed: a check that errored or timed out can never lead to allow.
-    if points >= THRESHOLDS["allow_below"] or features.get("verification_incomplete"):
+    # Fail closed: a check that errored or timed out can never lead to allow. The same floor applies when
+    # hidden text sent to the LLM judge got no verdict; it adds no points, so it never blocks on its own.
+    if (points >= THRESHOLDS["allow_below"] or features.get("verification_incomplete")
+            or features.get("hidden_text_unverified")):
         return "step_up"
     return "allow"

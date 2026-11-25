@@ -108,7 +108,13 @@ def stop_browser() -> None:
         _call(_stop_browser, timeout=15)
 
 
-def rendered_hidden_texts(url: str, prefetched: dict[str, FetchResult] | None = None) -> list[str]:
+def rendered_hidden_groups(url: str, prefetched: dict[str, FetchResult] | None = None) -> list[dict]:
+    """Hidden text groups as {"text", "nav"}; nav = pure navigation links (never sent to the judge)."""
+    return [g if isinstance(g, dict) else {"text": g, "nav": False}
+            for g in rendered_hidden_texts(url, prefetched, raw=True)]
+
+
+def rendered_hidden_texts(url: str, prefetched: dict[str, FetchResult] | None = None, raw: bool = False) -> list:
     """Raises on any failure (Playwright missing, browser error, timeout).
 
     prefetched maps URL -> already-fetched response, so the main page isn't downloaded twice.
@@ -116,7 +122,10 @@ def rendered_hidden_texts(url: str, prefetched: dict[str, FetchResult] | None = 
     # Launching the browser can take several seconds on a busy machine; give it its own limit so the
     # render limit below only covers rendering the page.
     _call(_ensure_browser, timeout=LAUNCH_TIMEOUT_S)
-    return _call(_render, url, dict(prefetched or {}), timeout=RENDER_TIMEOUT_MS / 1000 + 5)
+    groups = _call(_render, url, dict(prefetched or {}), timeout=RENDER_TIMEOUT_MS / 1000 + 5)
+    if raw:
+        return groups
+    return [g["text"] if isinstance(g, dict) else g for g in groups]  # plain texts for older callers
 
 
 def _render(url: str, cache: dict[str, FetchResult]) -> list[str]:

@@ -6,3 +6,4 @@ guard.db
 
 detector/data/
 .env
+judge_cache.db
