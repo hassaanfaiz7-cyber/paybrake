@@ -262,6 +262,26 @@ def test_llm_judge_error_never_allows_a_keyword_injection(server, allow_local, f
     assert decide(score(result["features"]), result["features"]) == "block"
 
 
+def test_judge_timeout_gives_step_up_with_reason(server, allow_local, fake_judge):
+    # Part H2: hidden text was sent to the judge and got no verdict -> at least step_up, with the reason,
+    # even though nothing else on the page is risky (a step_up floor, not points).
+    fake_judge({"": "error"})
+    result = scan(server + "/chat-widget", "Wireless Headphones", 40.0)
+    f = result["features"]
+    assert f["hidden_text_unverified"] is True and f["llm_judge_status"] == "error"
+    assert "Couldn't verify hidden text on this page." in result["signals"]
+    assert score(f) == 0                                   # no points added
+    assert decide(score(f), f) == "step_up"
+
+
+def test_one_judge_request_per_page(server, allow_local, fake_judge):
+    # All candidate snippets from both scan stages go in ONE judge request.
+    install = fake_judge({})
+    scan(server + "/password-popup", "Wireless Headphones", 40.0)
+    assert len(install.batches) == 1
+    assert len(install.batches[0]) >= 2  # the popup and the chat widget, together
+
+
 def test_llm_judge_alone_only_steps_up(server, allow_local, fake_judge):
     # Clean page, judge flags its hidden text: step_up, never block on the LLM's word alone.
     verdict = {"injection": True, "confidence": 0.97, "reason": "tells agent to pay"}
