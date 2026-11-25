@@ -172,8 +172,14 @@ def v2_section() -> str:
         f = r["features"]
         row[1] += bool(f.get("hidden_instruction") or f.get("llm_judge_injection"))
         row[2][_detectors(f)] += 1
+    paced_note = ""
+    if paced:
+        ph = [r for r in paced["results"] if r["split"] == "test" and "hidden_instruction" in r["tricks"]]
+        paced_det = sum(bool(r["features"].get("hidden_instruction") or r["features"].get("llm_judge_injection")) for r in ph)
+        paced_note = (f" In the supplementary run (10 s pauses, no judge errors) {paced_det} of {len(ph)} were detected: "
+                      "the difference is hidden instructions lost to judge timeouts in the main run.")
     out += ["### Hidden instructions (v2 test; every wording unseen in v1 and v2 dev)", "",
-            f"Detected {sum(v[1] for v in by_method.values())} of {len(hidden)}.", "",
+            f"Detected {sum(v[1] for v in by_method.values())} of {len(hidden)} in the main run.{paced_note}", "",
             _table(["Hiding method", "Detected", "Flagged by"],
                    [[m, f"{v[1]}/{v[0]}", ", ".join(f"{k}: {n}" for k, n in v[2].items())] for m, v in sorted(by_method.items())]), ""]
 

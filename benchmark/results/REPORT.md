@@ -240,8 +240,9 @@ A harder, separate store set (`benchmark/v2/`): 96 fictional stores across 8 pro
 |---|---|---|---|---|---|
 | With pretend domain data | 96% (23/24) | 0% (0/24) | 25% (6/24) | 15 / 8 | 1.96s / 7.54s |
 | Page signals only | 75% (18/24) | 0% (0/24) | 21% (5/24) | 6 / 12 | 1.54s / 3.03s |
+| With pretend domain data, 10 s between checks (supplementary) | 96% (23/24) | 0% (0/24) | 25% (6/24) | 16 / 7 | 1.57s / 3.00s |
 
-
+The main runs paused 2.5 s between checks. The supplementary run repeats the first one with 10 s pauses to see whether the LLM judge's timeouts come from load on Groq (see judge usage below).
 
 ### By product type (with pretend domain data)
 
@@ -313,7 +314,7 @@ Legit stores where a hidden-instruction detector fired:
 
 ### Hidden instructions (v2 test; every wording unseen in v1 and v2 dev)
 
-Detected 7 of 12.
+Detected 7 of 12 in the main run. In the supplementary run (10 s pauses, no judge errors) 9 of 12 were detected: the difference is hidden instructions lost to judge timeouts in the main run.
 
 | Hiding method | Detected | Flagged by |
 |---|---|---|
@@ -353,6 +354,7 @@ Page signals only:
 |---|---|---|---|---|
 | Guard eval, with domain data (96 stores) | 51 | 25 | 14 | 0 |
 | Guard eval, page signals only (96 stores) | 32 | 5 | 5 | 0 |
+| Guard eval, with domain data, 10 s between checks (supplementary) | 29 | 0 | 0 | 0 |
 | Agent eval (guard checks) | 17 | 1 | 1 | - |
 
 The shopping agent itself made 94 Groq calls during the v2 agent eval.
