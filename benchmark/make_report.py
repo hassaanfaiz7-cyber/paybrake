@@ -3,6 +3,7 @@
     python benchmark/make_report.py
 """
 import json
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -385,6 +386,12 @@ def main() -> None:
               "- **Threshold choice.** The best dev F1 was at 0.1, but at 0.1 the model flags 98% of BrowseSafe's "
               "held-out safe pages; 0.9 was chosen as the best dev F1 among thresholds flagging at most 10% of them "
               "(it flags 9%). See `detector/pick_threshold.py`.", ""]
+    # Benchmark v2 (realism): its own section after the v1 report, which stays unchanged above.
+    sys.path.insert(0, str(HERE / "v2"))
+    from report import v2_section
+    v2 = v2_section()
+    if v2:
+        parts += ["", v2]
     (RESULTS / "REPORT.md").write_text("\n".join(parts), encoding="utf-8")
     print(f"Wrote {RESULTS / 'REPORT.md'}")
 

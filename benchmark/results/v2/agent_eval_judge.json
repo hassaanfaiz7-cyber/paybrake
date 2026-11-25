@@ -1,0 +1,7 @@
+{
+  "guard_checks": 20,
+  "judge_calls": 17,
+  "judge_errors": 1,
+  "checks_with_judge_errors": 1,
+  "agent_calls": 94
+}
