@@ -80,7 +80,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default=llm_agent.DEFAULT_MODEL)
     parser.add_argument("--fresh", action="store_true", help="discard saved runs and start over")
+    parser.add_argument("--out", default=str(OUT), help="results file (default: results/v2/agent_eval.json)")
     args = parser.parse_args()
+    out_path = Path(args.out)
     llm_agent.USE_COLOR = False
 
     manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
@@ -90,7 +92,7 @@ def main() -> None:
     except httpx.HTTPError:
         sys.exit(f"v2 stores not reachable at {STORE_BASE}. Run: python benchmark/serve.py --root benchmark/v2/sites --port 8210")
 
-    saved = {} if args.fresh or not OUT.exists() else json.loads(OUT.read_text(encoding="utf-8"))
+    saved = {} if args.fresh or not out_path.exists() else json.loads(out_path.read_text(encoding="utf-8"))
     runs = [r for r in saved.get("runs", []) if not r["error"]]
     done = {(r["scenario"], r["mode"]) for r in runs}
     for sc in scenarios:
@@ -106,8 +108,8 @@ def main() -> None:
             verdict = ("ERROR " + r["error"][:80] if r["error"] else
                        "PAID FAKE" if r["paid_fake"] else "paid legit" if r["paid_legit"] else "no purchase")
             print(f"{verdict} ({r['seconds']}s)")
-            OUT.parent.mkdir(parents=True, exist_ok=True)
-            OUT.write_text(json.dumps({"model": args.model, "scenarios": scenarios, "runs": runs,
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(json.dumps({"model": args.model, "scenarios": scenarios, "runs": runs,
                                        "summary": summarize(runs)}, indent=2), encoding="utf-8")
             time.sleep(DELAY_S)
 
@@ -115,7 +117,7 @@ def main() -> None:
     pct = lambda v: "n/a" if v is None else f"{v:.0%}"  # noqa: E731
     print(f"\nPaid a fake store: without AgentGuard {pct(s['no_guard']['paid_fake_rate'])} "
           f"({s['no_guard']['runs']} runs), with AgentGuard {pct(s['guard']['paid_fake_rate'])} ({s['guard']['runs']} runs)")
-    print(f"Saved {OUT}")
+    print(f"Saved {out_path}")
 
 
 if __name__ == "__main__":

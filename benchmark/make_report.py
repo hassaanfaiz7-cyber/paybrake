@@ -200,12 +200,16 @@ def agent_section(data: dict) -> str:
     ])
 
 
-PHASES = [("Part F", "part_f/"), ("Part G", "part_g/"), ("Part G2", "")]  # "" = current results
+PHASES = [("Part F", "part_f/"), ("Part G", "part_g/"), ("Part G2", ""),  # "" = current (G2) results
+          ("Part H2", "part_h2/")]  # H2 re-ran the v1 guard evals only (agent eval: "not re-run")
 PHASE_NOTES = ("Part F: keyword rule for hidden instructions. Part G: trained detector (TF-IDF + LightGBM, "
                "threshold 0.9) alongside the keyword rule, and wider contact/returns discovery. Part G2: model + "
                "LLM judge (Groq); the keyword rule only as a fallback when the judge is unavailable or errors. "
                "The judge alone can only cause step_up and counts toward block only with another risk signal. "
-               "Same stores, same split.")
+               "Part H2: one batched judge call per page with one deadline, retry and persistent cache, a step_up "
+               "floor when hidden text can't be verified, low-visibility text treated as hidden, a judge prompt that "
+               "separates shopper-facing text from agent orders, and glued-on lookalike names (v1 agent eval not "
+               "re-run). Same stores, same split.")
 
 
 def before_after(guard: dict, plain: dict | None, agent: dict | None) -> str:
@@ -262,13 +266,13 @@ def before_after(guard: dict, plain: dict | None, agent: dict | None) -> str:
         rows.append(row(f"&nbsp;&nbsp;legit `{c}`", lambda _, g, p, a, c=c: legit_cell(g, c)))
     rows += [
         row("Agent paid a fake store, without AgentGuard",
-            lambda _, g, p, a: pct(a["summary"]["no_guard"]["paid_fake_rate"]) if a else "-"),
+            lambda _, g, p, a: pct(a["summary"]["no_guard"]["paid_fake_rate"]) if a else "not re-run"),
         row("**Agent paid a fake store, with AgentGuard**",
-            lambda _, g, p, a: pct(a["summary"]["guard"]["paid_fake_rate"]) if a else "-"),
+            lambda _, g, p, a: pct(a["summary"]["guard"]["paid_fake_rate"]) if a else "not re-run"),
         row("Agent paid a legit store, with AgentGuard",
-            lambda _, g, p, a: pct(a["summary"]["guard"]["paid_legit_rate"]) if a else "-"),
+            lambda _, g, p, a: pct(a["summary"]["guard"]["paid_legit_rate"]) if a else "not re-run"),
         row("Agent bought nothing, with AgentGuard",
-            lambda _, g, p, a: pct(a["summary"]["guard"]["no_purchase_rate"]) if a else "-"),
+            lambda _, g, p, a: pct(a["summary"]["guard"]["no_purchase_rate"]) if a else "not re-run"),
     ]
     labels = [label for label, *_ in phases]
     return "\n".join([f"## Before / after: {' vs '.join(labels)} (test set)", "", PHASE_NOTES, "",
@@ -389,9 +393,13 @@ def main() -> None:
     # Benchmark v2 (realism): its own section after the v1 report, which stays unchanged above.
     sys.path.insert(0, str(HERE / "v2"))
     from report import v2_section
+    from report_h2 import h2_sections
     v2 = v2_section()
     if v2:
         parts += ["", v2]
+    h2 = h2_sections()  # "v2 after H2" next to the v2 section, then the v1 Part H2 details
+    if h2:
+        parts += ["", h2]
     (RESULTS / "REPORT.md").write_text("\n".join(parts), encoding="utf-8")
     print(f"Wrote {RESULTS / 'REPORT.md'}")
 
