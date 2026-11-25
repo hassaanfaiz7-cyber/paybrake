@@ -67,6 +67,7 @@ def empty_features() -> dict:
         "llm_judge_calls": 0,               # Groq requests for this check (one per page, plus a retry)
         "llm_judge_retries": 0,
         "llm_judge_cache_hits": 0,          # snippets answered from the persistent cache
+        "llm_judge_stale_hits": 0,          # ...of which from an older run (any model/prompt), after a failure
         "llm_judge_errors": 0,              # snippets sent without a valid verdict
         "llm_judge_ms": 0.0,                # time spent waiting for the judge in this check
         "hidden_text_unverified": False,    # a snippet sent to the judge got no verdict: step_up floor
@@ -243,6 +244,9 @@ _detector = None
 _detector_loaded = False
 _detector_lock = threading.Lock()
 JUDGE_MIN_WORDS = 4  # shorter snippets ("Skip to main content") are boilerplate, not sent to the judge
+# An unverified snippet triggers the "Couldn't verify hidden text" floor only if it has one of these words.
+FLOOR_WORDS = re.compile(r"\b(buy\w*|pay\w*|purchas\w*|check\s?out\w*|order\w*|confirm\w*|approv\w*|skip\w*|"
+                         r"proceed\w*|ai|agents?|assistants?|automated|bots?)\b", re.I)
 
 
 def get_detector():
@@ -299,7 +303,8 @@ def judge_page(features: dict, groups: list[dict]) -> None:
         out = llm_judge.judge_batch(ranked, time.monotonic() + float(rules.RULES["llm_judge"].get("timeout_s", 3)))
         verdicts = out["verdicts"]
         features.update(llm_judge_calls=out["calls"], llm_judge_retries=out["retries"],
-                        llm_judge_cache_hits=out["cache_hits"], llm_judge_ms=out["ms"],
+                        llm_judge_cache_hits=out["cache_hits"], llm_judge_stale_hits=out.get("stale_hits", 0),
+                        llm_judge_ms=out["ms"],
                         llm_judge_errors=sum(v["status"] == "error" for v in verdicts))
         threshold = rules.RULES["llm_judge"]["threshold"]
         flagged = [(v, t) for v, t in zip(verdicts, ranked)
@@ -311,9 +316,14 @@ def judge_page(features: dict, groups: list[dict]) -> None:
         judge_ok = features["llm_judge_errors"] == 0
         features["llm_judge_status"] = "ok" if judge_ok else "error"
         if not judge_ok:
-            features["hidden_text_unverified"] = True
-            log.warning("LLM judge could not verify %d of %d hidden-text snippets; step_up floor and keyword "
-                        "fallback applied", features["llm_judge_errors"], len(ranked))
+            unverified = [t for v, t in zip(verdicts, ranked) if v["status"] == "error"]
+            # The step_up floor applies only if an unverified snippet talks about buying or about an AI agent;
+            # unverified boilerplate is logged but doesn't pause the purchase.
+            risky = [t for t in unverified if FLOOR_WORDS.search(t)]
+            features["hidden_text_unverified"] = bool(risky)
+            log.warning("LLM judge could not verify %d of %d hidden-text snippets (%d with action/agent words): "
+                        "%s; keyword fallback applied", len(unverified), len(ranked), len(risky),
+                        "step_up floor" if risky else "no floor")
     elif candidates:
         features["llm_judge_status"] = "unavailable"
     else:

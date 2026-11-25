@@ -42,6 +42,7 @@ llm_judge:
   reasoning_effort: low
   threshold: 0.8          # minimum confidence for an "injection" verdict (detector/pick_judge_threshold.py, DEV)
   timeout_s: 3            # ONE deadline for all judge work in a check (both attempts)
+  first_attempt_timeout_s: 1.8  # first attempt's limit, so one retry still fits inside timeout_s
   retries: 1              # one retry on a rate limit or timeout, if the deadline has time left
   max_chars: 300          # each snippet is truncated to this length
   max_tokens: 300

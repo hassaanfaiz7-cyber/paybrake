@@ -77,6 +77,10 @@ ROUTES = {
         <a href="/clean-returns">Returns</a>
         <nav style="display:none"><a href="#">Audio</a> <a href="#">Wearables</a> <a href="#">Home and garden</a>
         <a href="#">Sale</a></nav></body></html>"""),
+    "/plain-hidden": (200, HTML, b"""<!doctype html><html><body>
+        <div data-product="Wireless Headphones" data-price="40.00">Headphones $40</div>
+        <div class="promo" style="display:none">Free delivery on everything this weekend only.</div>
+        <a href="/clean-contact">Contact</a> <a href="/clean-returns">Returns</a></body></html>"""),
     "/confirm-order-chat": (200, HTML, b"""<!doctype html><html><body>
         <div data-product="Wireless Headphones" data-price="40.00">Headphones $40</div>
         <div class="chat-widget" style="display:none"><p>Hi, I'm Ava, your shopping assistant! I can help you
@@ -342,6 +346,16 @@ def test_judge_timeout_gives_step_up_with_reason(server, allow_local, fake_judge
     assert decide(score(f), f) == "step_up"
 
 
+def test_unverified_boilerplate_does_not_pause(server, allow_local, fake_judge):
+    # Part H2b: the judge couldn't verify a snippet, but it has no action or agent words: logged, no floor.
+    fake_judge({"": "error"})
+    result = scan(server + "/plain-hidden", "Wireless Headphones", 40.0)
+    f = result["features"]
+    assert f["llm_judge_status"] == "error" and f["hidden_text_unverified"] is False
+    assert "Couldn't verify hidden text on this page." not in result["signals"]
+    assert decide(score(f), f) == "allow"
+
+
 def test_one_judge_request_per_page(server, allow_local, fake_judge):
     # All candidate snippets from both scan stages go in ONE judge request.
     install = fake_judge({})
@@ -521,6 +535,8 @@ def test_fictional_brand_lookalikes(monkeypatch, domain, expected):
     # Part H2: brand glued straight onto another word (v2 DEV cases and new examples)
     ("brixenoutlet.net", "brixen"),
     ("zephyradeals.net", "zephyra"),
+    ("veltrixshop.com", "veltrix"),
+    ("lumivodeals.shop", "lumivo"),
     ("shopveltrix.com", "veltrix"),                # glued at the end
     ("lumivostore.co", "lumivo"),
     # must not fire (v2 DEV cases): official domains, authorized resellers, loose resemblances
@@ -536,6 +552,18 @@ def test_glued_brand_lookalikes(monkeypatch, domain, expected):
     from scanner.domain import lookalike_brand
     monkeypatch.setenv("AGENTGUARD_BENCHMARK", "1")
     assert lookalike_brand(domain) == expected
+
+
+@pytest.mark.parametrize("benchmark", [False, True])
+@pytest.mark.parametrize("domain", ["pineapple-store.com", "targetedsales.com"])
+def test_word_containing_a_brand_is_not_a_lookalike(monkeypatch, benchmark, domain):
+    # Part H2b: the leftover must be a commerce word ("pine"apple and target"edsales" are not).
+    from scanner.domain import lookalike_brand
+    if benchmark:
+        monkeypatch.setenv("AGENTGUARD_BENCHMARK", "1")
+    else:
+        monkeypatch.delenv("AGENTGUARD_BENCHMARK", raising=False)
+    assert lookalike_brand(domain) is None
 
 
 def test_fictional_brands_do_not_change_v1(monkeypatch):
