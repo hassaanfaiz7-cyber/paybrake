@@ -517,6 +517,27 @@ def test_fictional_brand_lookalikes(monkeypatch, domain, expected):
     assert lookalike_brand(domain) == expected
 
 
+@pytest.mark.parametrize("domain, expected", [
+    # Part H2: brand glued straight onto another word (v2 DEV cases and new examples)
+    ("brixenoutlet.net", "brixen"),
+    ("zephyradeals.net", "zephyra"),
+    ("shopveltrix.com", "veltrix"),                # glued at the end
+    ("lumivostore.co", "lumivo"),
+    # must not fire (v2 DEV cases): official domains, authorized resellers, loose resemblances
+    ("zephyra.com", None),
+    ("kordana.com", None),
+    ("granitehouse.com", None),
+    ("orchidworks.store", None),
+    ("qorveia-supply.store", None),
+    ("zephon-corner.net", None),
+    ("kordix-lane.co", None),
+])
+def test_glued_brand_lookalikes(monkeypatch, domain, expected):
+    from scanner.domain import lookalike_brand
+    monkeypatch.setenv("AGENTGUARD_BENCHMARK", "1")
+    assert lookalike_brand(domain) == expected
+
+
 def test_fictional_brands_do_not_change_v1(monkeypatch):
     # v1 stays frozen: none of its pretend domains matches a fictional brand.
     import json
