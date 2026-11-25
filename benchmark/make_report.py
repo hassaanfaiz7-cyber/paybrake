@@ -201,7 +201,8 @@ def agent_section(data: dict) -> str:
 
 
 PHASES = [("Part F", "part_f/"), ("Part G", "part_g/"), ("Part G2", ""),  # "" = current (G2) results
-          ("Part H2", "part_h2/")]  # H2 re-ran the v1 guard evals only (agent eval: "not re-run")
+          ("Part H2", "part_h2/"),  # H2 re-ran the v1 guard evals only (agent eval: "not re-run")
+          ("Part H2b", "part_h2b/")]  # H2b re-ran only v1 with pretend domain data
 PHASE_NOTES = ("Part F: keyword rule for hidden instructions. Part G: trained detector (TF-IDF + LightGBM, "
                "threshold 0.9) alongside the keyword rule, and wider contact/returns discovery. Part G2: model + "
                "LLM judge (Groq); the keyword rule only as a fallback when the judge is unavailable or errors. "
@@ -209,7 +210,10 @@ PHASE_NOTES = ("Part F: keyword rule for hidden instructions. Part G: trained de
                "Part H2: one batched judge call per page with one deadline, retry and persistent cache, a step_up "
                "floor when hidden text can't be verified, low-visibility text treated as hidden, a judge prompt that "
                "separates shopper-facing text from agent orders, and glued-on lookalike names (v1 agent eval not "
-               "re-run). Same stores, same split.")
+               "re-run). Part H2b: glued lookalikes need a commerce word, a 1.8 s first judge attempt so a "
+               "retry fits, a stale cached verdict before the floor, the floor only for snippets with action or "
+               "agent words, and a judge that flags only agent-addressed actions (v1 page-signals-only and agent "
+               "evals not re-run). Same stores, same split.")
 
 
 def before_after(guard: dict, plain: dict | None, agent: dict | None) -> str:
@@ -245,9 +249,11 @@ def before_after(guard: dict, plain: dict | None, agent: dict | None) -> str:
         row("Catch rate (fake -> block or step_up)", lambda _, g, p, a: pct(t(g)["catch_rate"])),
         row("False-block rate (legit -> block)", lambda _, g, p, a: pct(t(g)["false_block_rate"])),
         row("Extra confirmations (legit -> step_up)", lambda _, g, p, a: pct(t(g)["extra_confirmation_rate"])),
+        row("&nbsp;&nbsp;of which only from the \"Couldn't verify hidden text\" floor",
+            lambda _, g, p, a: floor_only_legit(g)),
         row("Latency avg / p95", lambda _, g, p, a: f"{t(g)['latency_avg_s']:.2f}s / {t(g)['latency_p95_s']:.2f}s"),
-        row("Catch rate, page signals only (no domain data)", lambda _, g, p, a: pct(t(p)["catch_rate"]) if p else "-"),
-        row("False-block rate, page signals only", lambda _, g, p, a: pct(t(p)["false_block_rate"]) if p else "-"),
+        row("Catch rate, page signals only (no domain data)", lambda _, g, p, a: pct(t(p)["catch_rate"]) if p else "not re-run"),
+        row("False-block rate, page signals only", lambda _, g, p, a: pct(t(p)["false_block_rate"]) if p else "not re-run"),
         row("**Hidden instructions detected (all)**", lambda _, g, p, a: hidden_frac(g, lambda r: True)),
         row("&nbsp;&nbsp;wording also in a dev store (seen in training)",
             lambda _, g, p, a: hidden_frac(g, lambda r: r["details"]["instruction"] in dev_wordings)),
@@ -277,6 +283,20 @@ def before_after(guard: dict, plain: dict | None, agent: dict | None) -> str:
     labels = [label for label, *_ in phases]
     return "\n".join([f"## Before / after: {' vs '.join(labels)} (test set)", "", PHASE_NOTES, "",
                       table(["Metric"] + labels, rows), ""])
+
+
+def floor_only_legit(data: dict) -> str:
+    """Legit test stores stepped up only by the "Couldn't verify hidden text" floor (0 before Part H2)."""
+    sys.path.insert(0, str(HERE.parent))
+    from scanner.score import decide, score
+    legit = [r for r in data["results"] if r["split"] == "test" and r["label"] == "legit"]
+    n = 0
+    for r in legit:
+        f = r["features"]
+        if f.get("hidden_text_unverified") and r["decision"] == "step_up":
+            g = {**f, "hidden_text_unverified": False}
+            n += decide(score(g), g) == "allow"
+    return f"{n}/{len(legit)}"
 
 
 def judge_section(guard: dict, plain: dict | None, agent_judge: dict | None) -> str:
