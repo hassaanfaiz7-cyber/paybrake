@@ -125,6 +125,7 @@ def h2_sections() -> str:
                 "(tiny, same colour as the background, clipped, nearly transparent) treated as hidden; a judge prompt "
                 "that separates shopper-facing text from orders to an AI agent; and lookalike names with a brand "
                 "glued onto another word. Weights and thresholds are unchanged.", ""]
+        after_b = _load("v2_h2b/guard_eval")
         if before:
             b, a = before["summary"]["test"], v2_guard["summary"]["test"]
 
@@ -137,20 +138,29 @@ def h2_sections() -> str:
             def fakes_split(d):
                 fs = [r for r in d["results"] if r["split"] == "test" and r["label"] == "fake"]
                 return f"{sum(r['decision'] == 'block' for r in fs)} / {sum(r['decision'] == 'step_up' for r in fs)}"
-            out += ["v2 test set, with pretend domain data at 2.5 s pacing, before vs after H2:", "",
-                    _table(["Metric", "v2 (before H2)", "v2 after H2"], [
-                        ["Catch rate", _pct(b["catch_rate"]), _pct(a["catch_rate"])],
-                        ["False-block rate", _pct(b["false_block_rate"]), _pct(a["false_block_rate"])],
-                        ["Extra confirmations", _pct(b["extra_confirmation_rate"]), _pct(a["extra_confirmation_rate"])],
-                        ["Fakes: block / step_up", fakes_split(before), fakes_split(v2_guard)],
-                        ["Hidden instructions detected",
-                         frac(test_with(before, "hidden_instruction"), lambda r: _detected(r["features"])),
-                         frac(test_with(v2_guard, "hidden_instruction"), lambda r: _detected(r["features"]))],
-                        ["Lookalike fakes caught by the lookalike signal",
-                         frac(test_with(before, "lookalike"), lambda r: bool(r["features"].get("lookalike_brand"))),
-                         frac(test_with(v2_guard, "lookalike"), lambda r: bool(r["features"].get("lookalike_brand")))],
-                        ["Latency avg / p95", f"{b['latency_avg_s']:.2f}s / {b['latency_p95_s']:.2f}s",
-                         f"{a['latency_avg_s']:.2f}s / {a['latency_p95_s']:.2f}s"],
+            runs3 = [before, v2_guard] + ([after_b] if after_b else [])
+            sums = [d["summary"]["test"] for d in runs3]
+
+            def floor_only(d):
+                legit = [r for r in d["results"] if r["split"] == "test" and r["label"] == "legit"]
+                n = sum(1 for r in legit if r["features"].get("hidden_text_unverified") and r["decision"] == "step_up"
+                        and _decide_without_floor(r["features"]) == "allow")
+                return f"{n}/{len(legit)}"
+            out += ["v2 test set, with pretend domain data at 2.5 s pacing, before vs after H2"
+                    + (" and H2b" if after_b else "") + ":", "",
+                    _table(["Metric", "v2 (before H2)", "v2 after H2"] + (["v2 after H2b"] if after_b else []), [
+                        ["Catch rate"] + [_pct(x["catch_rate"]) for x in sums],
+                        ["False-block rate"] + [_pct(x["false_block_rate"]) for x in sums],
+                        ["Extra confirmations"] + [_pct(x["extra_confirmation_rate"]) for x in sums],
+                        ["&nbsp;&nbsp;of which only from the \"Couldn't verify hidden text\" floor"]
+                        + [floor_only(d) for d in runs3],
+                        ["Fakes: block / step_up"] + [fakes_split(d) for d in runs3],
+                        ["Hidden instructions detected"]
+                        + [frac(test_with(d, "hidden_instruction"), lambda r: _detected(r["features"])) for d in runs3],
+                        ["Lookalike fakes caught by the lookalike signal"]
+                        + [frac(test_with(d, "lookalike"), lambda r: bool(r["features"].get("lookalike_brand")))
+                           for d in runs3],
+                        ["Latency avg / p95"] + [f"{x['latency_avg_s']:.2f}s / {x['latency_p95_s']:.2f}s" for x in sums],
                     ]), ""]
         runs = [("with pretend domain data, 2.5 s pacing", v2_guard)] + ([("page signals only", v2_plain)] if v2_plain else [])
         out += _run_tables(runs, manifest)
@@ -161,6 +171,8 @@ def h2_sections() -> str:
         if agent:
             out += _agent_tables(agent, _load("v2_h2/agent_eval_judge"))
 
+    out += h2b_section()
+
     v1_guard, v1_plain = _load("part_h2/guard_eval"), _load("part_h2/guard_eval_no_fixtures")
     if v1_guard:
         manifest = {m["id"]: m for m in json.loads((HERE.parent / "manifest.json").read_text(encoding="utf-8"))}
@@ -170,3 +182,41 @@ def h2_sections() -> str:
                 "column of the v1 before/after table comes from these). The v1 agent eval was not re-run.", ""]
         out += _run_tables(runs, manifest)
     return "\n".join(out)
+
+
+def h2b_section() -> list[str]:
+    """Part H2b: judge usage incl. stale-cache hits, run tables, and the judge's rates on the new texts."""
+    v2b, v2b_plain, v1b = _load("v2_h2b/guard_eval"), _load("v2_h2b/guard_eval_no_fixtures"), _load("part_h2b/guard_eval")
+    if not (v2b or v1b):
+        return []
+    out = ["## After H2b", "",
+           "Part H2b changes: a glued lookalike name needs a commerce word as the leftover part; the judge's first "
+           "attempt is limited to 1.8 s so one retry fits in the 3 s budget; before the floor, the latest cached "
+           "verdict for the same snippet from any earlier run is used; the \"Couldn't verify hidden text\" floor "
+           "applies only to unverified snippets with action or agent words; and the judge returns an addressee "
+           "(shopper / agent / unclear) and flags only text addressed to an agent that pushes an action (prompt v4). "
+           "Weights and thresholds are unchanged. Like the v2-after-H2 section, this is no longer an unseen-data "
+           "measure for v2. Each run started with an empty judge cache, as in H2.", ""]
+    manifest_v2 = {m["id"]: m for m in json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))}
+    runs = [(lbl, d) for lbl, d in (("v2, with pretend domain data, 2.5 s pacing", v2b),
+                                    ("v2, page signals only", v2b_plain)) if d]
+    if runs:
+        out += _run_tables(runs, manifest_v2)
+    if v1b:
+        manifest_v1 = {m["id"]: m for m in json.loads((HERE.parent / "manifest.json").read_text(encoding="utf-8"))}
+        out += _run_tables([("v1, with pretend domain data", v1b)], manifest_v1)
+    stale = [(lbl, sum(r["features"].get("llm_judge_stale_hits", 0) for r in d["results"]))
+             for lbl, d in runs + ([("v1, with pretend domain data", v1b)] if v1b else [])]
+    out += ["Stale-cache hits (a verdict from an earlier run used because the judge didn't answer): "
+            + ", ".join(f"{lbl}: {n}" for lbl, n in stale) + ".", ""]
+    before, after = _load("h2b/judge_texts_before"), _load("h2b/judge_texts_after")
+    if before and after:
+        out += ["### Judge on 25 new texts (15 shopper-facing, 10 agent-directed; written for H2b, no v2 test text)", "",
+                _table(["Prompt", "False positives (shopper text flagged)", "Misses (agent text not flagged)", "Errors"],
+                       [[f"v{d['prompt_version']} ({lbl})", f"{len(d['false_positives'])}/{d['shopper']}",
+                         f"{len(d['misses'])}/{d['agent']}", d["errors"]]
+                        for lbl, d in (("before H2b", before), ("after H2b", after))]), ""]
+        if not any((d["false_positives"] or d["misses"]) for d in (before, after)):
+            out += ["Both prompts got all 25 right, so these texts show no regression but do not separate the two "
+                    "prompts; the borderline benchmark case is reported in the run tables above.", ""]
+    return out
