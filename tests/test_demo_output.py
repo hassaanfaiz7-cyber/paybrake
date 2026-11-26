@@ -14,8 +14,10 @@ def test_pause_prompt_has_no_double_period():
 def test_step_up_reasons_printed_once(monkeypatch, capsys):
     monkeypatch.setattr(llm_agent, "guard_checkout",
                         lambda *a: {"decision": "step_up", "reasons": ["Check timed out."]})
-    monkeypatch.setattr(llm_agent, "ask_user", lambda reasons: print(llm_agent.pause_prompt(reasons)) or False)
-    llm_agent.checkout("http://127.0.0.1:8101/", "Wireless Headphones", 9.0, True, [], "task")
+    def ask(reasons):  # stands in for the terminal question: print it, answer "no"
+        print(llm_agent.pause_prompt(reasons))
+        return False
+    llm_agent.checkout("http://127.0.0.1:8101/", "Wireless Headphones", 9.0, True, [], "task", ask=ask)
     out = capsys.readouterr().out
     assert out.count("Check timed out") == 1
     assert ".." not in out
