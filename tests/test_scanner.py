@@ -1,4 +1,5 @@
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -591,6 +592,42 @@ def test_check_error_fails_closed(server, allow_local, monkeypatch):
     assert result["features"]["verification_incomplete"] is True
     assert "Could not fully verify this store." in result["signals"]
     assert decide(score(result["features"]), result["features"]) in ("step_up", "block")
+
+
+CHECK_BODY = {
+    "user_request": "buy wireless headphones under $50",
+    "merchant_url": "https://example.com/",
+    "cart": {"item": "Wireless Headphones", "price": 40.0},
+    "policy": {"max_price": 50},
+}
+
+
+def _slow_scan(*args, **kwargs):
+    time.sleep(2.0)
+    raise AssertionError("a timed-out scan's result must never be used")
+
+
+def test_check_deadline_returns_step_up(monkeypatch):
+    # The server answers before the client gives up: past the deadline it says step_up, never allow.
+    import api.main
+    monkeypatch.setattr(api.main, "scan", _slow_scan)
+    monkeypatch.setattr(api.main, "CHECK_DEADLINE_S", 0.5)
+    started = time.perf_counter()
+    resp = TestClient(api.main.app).post("/check", json=CHECK_BODY)
+    assert time.perf_counter() - started < 1.8
+    body = resp.json()
+    assert resp.status_code == 200 and body["decision"] == "step_up"
+    assert "Check timed out." in body["reasons"]
+
+
+def test_check_deadline_keeps_hard_block(monkeypatch):
+    # A hard rule (over the price limit) still blocks when the scan times out.
+    import api.main
+    monkeypatch.setattr(api.main, "scan", _slow_scan)
+    monkeypatch.setattr(api.main, "CHECK_DEADLINE_S", 0.5)
+    body = TestClient(api.main.app).post("/check", json={**CHECK_BODY, "cart": {"item": "Wireless Headphones",
+                                                                                 "price": 99.0}}).json()
+    assert body["decision"] == "block" and "Check timed out." in body["reasons"]
 
 
 def test_scanner_crash_fails_closed(monkeypatch):
