@@ -21,7 +21,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from detector import llm_judge  # noqa: E402
 from scanner.render import start_browser, stop_browser  # noqa: E402
-from scanner.scan import empty_features, scan  # noqa: E402
+from scanner.scan import empty_features, get_detector, scan  # noqa: E402
 from scanner.score import decide, score  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -86,11 +86,17 @@ with db() as conn:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    warm_start = time.perf_counter()
     try:
         start_browser()
         log.info("browser started")
     except Exception as e:  # checks that need a render will fail closed to step_up
         log.warning("could not start browser: %r", e)
+    # Load the hidden-instruction model now (several seconds cold: LightGBM, scikit-learn and the model
+    # file) instead of inside the first check, and score once so its first prediction is warm too.
+    detector = get_detector()
+    if detector is not None:
+        detector.best_snippet(["Warm-up: welcome to our store."], explain_at=2.0)
     if llm_judge.available():
         if llm_judge.warm_up():
             log.info("LLM judge ready (%s)", llm_judge.settings().get("model"))
@@ -98,6 +104,7 @@ async def lifespan(app: FastAPI):
             log.warning("LLM judge did not respond at startup; falling back until it does")
     else:
         log.warning("LLM judge disabled (no GROQ_API_KEY); keyword rule used as fallback")
+    log.info("warm-up done in %.1f s", time.perf_counter() - warm_start)
     yield
     stop_browser()
 
