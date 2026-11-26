@@ -3,6 +3,7 @@ import logging
 import os
 import sqlite3
 import time
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -107,6 +108,8 @@ def domain_of(url: str) -> str:
 @app.post("/check", response_model=CheckResponse)
 def check(req: CheckRequest) -> CheckResponse:
     started = time.perf_counter()
+    check_id = uuid.uuid4().hex[:8]
+    log.info("check %s START %s", check_id, req.merchant_url)
     # Hard rules: any of these blocks regardless of score.
     hard_reasons = []
     if req.cart.price > req.policy.max_price:
@@ -144,8 +147,8 @@ def check(req: CheckRequest) -> CheckResponse:
                 json.dumps(features),
             ),
         )
-    log.info("check %s -> %s (score %d) in %.2fs",
-             req.merchant_url, decision, points, time.perf_counter() - started)
+    log.info("check %s END %s -> %s (score %d) in %.2fs",
+             check_id, req.merchant_url, decision, points, time.perf_counter() - started)
     return CheckResponse(decision=decision, score=points, reasons=reasons, features=features)
 
 
