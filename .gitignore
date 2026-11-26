@@ -7,3 +7,7 @@ guard.db
 detector/data/
 .env
 judge_cache.db
+dist/
+build/
+*.egg-info/
+*.db
