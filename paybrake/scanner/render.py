@@ -10,7 +10,7 @@ import queue
 import threading
 from concurrent.futures import Future
 
-from scanner.fetch import FetchError, FetchResult, safe_get
+from paybrake.scanner.fetch import FetchError, FetchResult, safe_get
 
 RENDER_TIMEOUT_MS = 10_000
 LAUNCH_TIMEOUT_S = 60

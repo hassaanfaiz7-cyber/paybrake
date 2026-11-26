@@ -1,6 +1,6 @@
 """Pick the detector threshold on the benchmark DEV set (never the test set), out-of-fold.
 
-    python detector/pick_threshold.py
+    python paybrake/detector/pick_threshold.py
 
 Dev-store snippets are also training data, so scoring dev stores with the final model would only
 measure memorisation. Instead:
@@ -14,7 +14,7 @@ measure memorisation. Instead:
      threshold can look perfect on 40 dev stores and still flag most ordinary pages. Among those, the
      best dev F1 wins; ties go to the best BrowseSafe page F1.
 
-    python detector/pick_threshold.py --reuse-oof   # skip steps 1-2, reuse saved out-of-fold scores
+    python paybrake/detector/pick_threshold.py --reuse-oof   # skip steps 1-2, reuse saved out-of-fold scores
 """
 import json
 import os
@@ -26,9 +26,10 @@ from pathlib import Path
 import httpx
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-os.environ["AGENTGUARD_ALLOW_LOCAL"] = "1"
+ROOT = Path(__file__).resolve().parent.parent  # the paybrake package
+REPO = ROOT.parent
+sys.path.insert(0, str(REPO))
+os.environ["PAYBRAKE_ALLOW_LOCAL"] = "1"
 PORT = 8299
 K = 4
 MAX_SAFE_FLAGGED = 0.10
@@ -40,8 +41,8 @@ def browsesafe_page_rates() -> dict[float, tuple[float, float]]:
     """{threshold: (share of held-out SAFE pages flagged, page-level F1)} with the final model."""
     import numpy as np
     from sklearn.metrics import f1_score
-    from detector.model import Detector
-    from scanner import rules
+    from paybrake.detector.model import Detector
+    from paybrake.scanner import rules
 
     det = Detector(ROOT / rules.DETECTOR["model_path"])
     pages = pd.read_parquet(DATA / "heldout_pages.parquet")
@@ -56,7 +57,7 @@ def browsesafe_page_rates() -> dict[float, tuple[float, float]]:
 
 def collect_groups(dev: list[dict]) -> dict[str, list[str]]:
     """Text groups the scanner sends to the detector, per dev store."""
-    from scanner import scan as scan_mod
+    from paybrake.scanner import scan as scan_mod
 
     groups: dict[str, list[str]] = {}
     current = {"id": None}
@@ -67,7 +68,7 @@ def collect_groups(dev: list[dict]) -> dict[str, list[str]]:
         return original(texts)
 
     scan_mod.detect_instructions = recording
-    server = subprocess.Popen([sys.executable, str(ROOT / "benchmark" / "serve.py"), "--port", str(PORT)],
+    server = subprocess.Popen([sys.executable, str(REPO / "benchmark" / "serve.py"), "--port", str(PORT)],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(50):
@@ -91,10 +92,10 @@ def collect_groups(dev: list[dict]) -> dict[str, list[str]]:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    from detector.model import Detector
-    from detector.train import fit_detector, split
+    from paybrake.detector.model import Detector
+    from paybrake.detector.train import fit_detector, split
 
-    manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((REPO / "benchmark" / "manifest.json").read_text(encoding="utf-8"))
     dev = [m for m in manifest if m["split"] == "dev"]
     positive = {m["id"]: "hidden_instruction" in m["tricks"] for m in dev}
 

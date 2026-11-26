@@ -1,6 +1,6 @@
 """Measure the LLM judge on the Part H2b evaluation texts (tests/judge_eval_texts.py).
 
-    python detector/eval_judge_texts.py --name before   # or --name after
+    python paybrake/detector/eval_judge_texts.py --name before   # or --name after
 
 Sends all 25 texts in one batch (uncached, generous deadline, retried on Groq errors) and reports the
 false-positive rate (shopper text flagged) and miss rate (agent text not flagged) at the judge threshold.
@@ -12,9 +12,10 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tests"))
+ROOT = Path(__file__).resolve().parent.parent  # the paybrake package
+REPO = ROOT.parent
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "tests"))
 
 
 def main() -> None:
@@ -24,7 +25,7 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     from judge_eval_texts import AGENT, SHOPPER
 
-    from detector import llm_judge
+    from paybrake.detector import llm_judge
 
     texts = SHOPPER + AGENT
     threshold = llm_judge.settings()["threshold"]
@@ -45,7 +46,7 @@ def main() -> None:
         "false_positives": fp, "misses": miss,
         "verdicts": [{"text": t, **v} for t, v in zip(texts, out["verdicts"])],
     }
-    out_path = ROOT / "benchmark" / "results" / "h2b" / f"judge_texts_{args.name}.json"
+    out_path = REPO / "benchmark" / "results" / "h2b" / f"judge_texts_{args.name}.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(f"prompt v{result['prompt_version']}: false positives {len(fp)}/{len(SHOPPER)}, misses {len(miss)}/{len(AGENT)}, "

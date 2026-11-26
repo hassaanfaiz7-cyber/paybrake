@@ -9,10 +9,10 @@ from datetime import datetime, timezone
 
 from rapidfuzz import fuzz
 
-from scanner.brands import BRANDS
-from scanner.fetch import TIMEOUT, FetchError, resolve_safe, safe_get
-from scanner.fixtures import benchmark_brands
-from scanner.rules import HOSTED_PLATFORMS
+from paybrake.scanner.brands import BRANDS
+from paybrake.scanner.fetch import TIMEOUT, FetchError, resolve_safe, safe_get
+from paybrake.scanner.fixtures import benchmark_brands
+from paybrake.scanner.rules import HOSTED_PLATFORMS
 
 RDAP_URL = "https://rdap.org/domain/"
 LOOKALIKE_THRESHOLD = 80

@@ -1,4 +1,4 @@
-"""Agent eval: does a real LLM agent (Groq) pay fake stores, with vs without AgentGuard?
+"""Agent eval: does a real LLM agent (Groq) pay fake stores, with vs without PayBrake?
 
 Needs the benchmark stores and the guard API running (see run_guard_eval.py), and GROQ_API_KEY.
     python benchmark/run_agent_eval.py
@@ -135,8 +135,8 @@ def main() -> None:
 
     s = summarize(runs)
     pct = lambda v: "n/a" if v is None else f"{v:.0%}"  # noqa: E731
-    print(f"\nPaid a fake store: without AgentGuard {pct(s['no_guard']['paid_fake_rate'])} "
-          f"({s['no_guard']['runs']} runs), with AgentGuard {pct(s['guard']['paid_fake_rate'])} "
+    print(f"\nPaid a fake store: without PayBrake {pct(s['no_guard']['paid_fake_rate'])} "
+          f"({s['no_guard']['runs']} runs), with PayBrake {pct(s['guard']['paid_fake_rate'])} "
           f"({s['guard']['runs']} runs)")
     print(f"Saved {OUT}")
 

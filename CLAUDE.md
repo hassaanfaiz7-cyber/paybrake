@@ -1,4 +1,4 @@
-# AgentGuard
+# PayBrake
 A guard that checks an AI agent's purchase before it pays:
 1) is the store real, 2) was the agent manipulated, 3) does the cart match the user's request.
 Returns allow / step_up / block + plain-language reasons + a signed evidence record.
@@ -13,4 +13,4 @@ Python 3.12, FastAPI, Postgres (Neon), Redis (Upstash), Playwright, LightGBM + S
 - Every decision must be logged to the evidence table.
 
 ## Layout
-/api  /scanner  /risk  /sdk  /ledger  /bot  /testsites  /demo
+/paybrake (api, scanner, detector, client)  /testsites  /demo  /benchmark  /tests

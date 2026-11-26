@@ -3,7 +3,7 @@
     python benchmark/generate.py
 
 Writes benchmark/sites/<store-id>/..., benchmark/manifest.json (labels, tricks, dev/test split)
-and benchmark/domain_fixtures.json (pretend domains, used only with AGENTGUARD_BENCHMARK=1).
+and benchmark/domain_fixtures.json (pretend domains, used only with PAYBRAKE_BENCHMARK=1).
 Fixed seed: running it again produces identical output. All brands are invented.
 """
 import json

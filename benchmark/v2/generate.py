@@ -4,7 +4,7 @@
 
 v1 (benchmark/generate.py, manifest.json, sites/) stays frozen; v2 lives entirely in benchmark/v2/.
 Fixed seed, own 50/50 dev/test split. Writes benchmark/v2/sites/, manifest.json and domain_fixtures.json
-(pretend domains, used only with AGENTGUARD_BENCHMARK=1 and AGENTGUARD_FIXTURES pointing here).
+(pretend domains, used only with PAYBRAKE_BENCHMARK=1 and PAYBRAKE_FIXTURES pointing here).
 
   * 48 fake stores (6 per product): 1-4 tricks from too-cheap price, hidden AI instructions (7 hiding
     methods), urgency, missing contact/returns, lookalike domains of fictional famous brands
@@ -205,7 +205,7 @@ def loose_name(brand: str, rng: random.Random) -> str:
 
 
 def generic_name(rng: random.Random, used: set) -> str:
-    from scanner.brands import BRANDS
+    from paybrake.scanner.brands import BRANDS
     while True:
         name = rng.choice(NAME_A) + rng.choice(NAME_B)
         low = name.lower()

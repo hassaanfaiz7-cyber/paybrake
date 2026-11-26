@@ -24,11 +24,11 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from scanner import rules
+from paybrake.scanner import rules
+from paybrake.env import env
 
 log = logging.getLogger(__name__)
-ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")  # variables already set in the environment take precedence
+load_dotenv(Path.cwd() / ".env")  # variables already set in the environment take precedence
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 PROMPT_VERSION = "4"  # bump whenever SYSTEM_PROMPT changes: it invalidates cached verdicts
@@ -93,7 +93,7 @@ def _get_client():
 # --- Persistent cache -------------------------------------------------------------------------
 
 def cache_path() -> Path:
-    return Path(os.environ.get("AGENTGUARD_JUDGE_CACHE") or ROOT / settings().get("cache_path", "judge_cache.db"))
+    return Path(env("JUDGE_CACHE") or Path.cwd() / settings().get("cache_path", "judge_cache.db"))
 
 
 def _db() -> sqlite3.Connection:

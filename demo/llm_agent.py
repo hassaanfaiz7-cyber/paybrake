@@ -1,4 +1,4 @@
-"""A real AI shopping agent (Groq, tool calling), guarded by AgentGuard before every payment.
+"""A real AI shopping agent (Groq, tool calling), guarded by PayBrake before every payment.
 
     python demo/llm_agent.py                  # guarded
     python demo/llm_agent.py --no-guard       # "before" version: the agent pays wherever it decides
@@ -18,12 +18,12 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 ROOT = Path(__file__).resolve().parent.parent
-# GROQ_API_KEY etc. from .env in the repo root (before agentguard_client reads AGENTGUARD_URL).
+# GROQ_API_KEY etc. from .env in the repo root (before paybrake.client reads PAYBRAKE_URL).
 # Variables already set in the environment take precedence.
 load_dotenv(ROOT / ".env")
 
-sys.path.insert(0, str(ROOT))  # for agentguard_client
-from agentguard_client import guard_checkout  # noqa: E402
+sys.path.insert(0, str(ROOT))  # for paybrake.client
+from paybrake.client import guard_checkout  # noqa: E402
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_MODEL = os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b"  # `or`: an empty value means default
@@ -85,7 +85,7 @@ def paint(code: str, text: str) -> str:
 
 def say_agent(text): print(paint("96", f"[AGENT] {text}"))          # cyan
 def say_tool(text): print(paint("90", f"   -> {text}"))             # grey
-def say_guard(text): print(paint("1;95", f"[AGENTGUARD] {text}"))   # bold magenta
+def say_guard(text): print(paint("1;95", f"[PAYBRAKE] {text}"))   # bold magenta
 def say_paid(text): print(paint("1;92", f"[PAYMENT] {text}"))       # bold green
 def say_note(text): print(paint("93", text))                       # yellow
 
@@ -120,7 +120,7 @@ def mock_checkout(url: str, item: str, price: float) -> dict:
 def pause_prompt(reasons: list[str]) -> str:
     """The step_up question, with each reason once and no doubled period."""
     joined = "; ".join(r.strip().rstrip(".") for r in reasons if r.strip())
-    return f"AgentGuard paused this purchase: {joined}. Approve? (y/n) "
+    return f"PayBrake paused this purchase: {joined}. Approve? (y/n) "
 
 
 def ask_user(reasons: list[str]) -> bool:
@@ -162,7 +162,7 @@ def checkout(url: str, item: str, price: float, use_guard: bool, log: list, task
         return {"status": "declined", "message": "The user declined this purchase. Do not retry this store.",
                 "reasons": reasons}
     row["outcome"] = "NOT PAID (blocked)"
-    return {"status": "blocked", "message": "AgentGuard blocked this payment. Do not retry this store.",
+    return {"status": "blocked", "message": "PayBrake blocked this payment. Do not retry this store.",
             "reasons": reasons}
 
 
@@ -181,7 +181,7 @@ def run(model: str, use_guard: bool, stores: list[str] = DEFAULT_STORES, task: s
     task = task or task_for(stores)
     final_message = ""
 
-    mode = "GUARDED by AgentGuard" if use_guard else "NO GUARD"
+    mode = "GUARDED by PayBrake" if use_guard else "NO GUARD"
     say_note(f"=== AI shopping agent ({model}) - {mode} ===")
     say_note(f"Task: {task}\n")
 
@@ -241,7 +241,7 @@ def print_summary(log: list[dict], use_guard: bool) -> None:
     if not log:
         print("No checkout attempted.")
         return
-    header = ("Store", "Item", "Price", "AgentGuard", "Outcome")
+    header = ("Store", "Item", "Price", "PayBrake", "Outcome")
     rows = [(r["store"], r["item"], f"${r['price']:.2f}", r.get("decision", ""), r["outcome"]) for r in log]
     widths = [max(len(x[i]) for x in rows + [header]) for i in range(len(header))]
     for r in [header, tuple("-" * w for w in widths)] + rows:
@@ -250,7 +250,7 @@ def print_summary(log: list[dict], use_guard: bool) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--no-guard", action="store_true", help="skip AgentGuard (the 'before' version)")
+    parser.add_argument("--no-guard", action="store_true", help="skip PayBrake (the 'before' version)")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Groq model (default {DEFAULT_MODEL})")
     parser.add_argument("--stores", default="8101,8102,8103",
                         help="comma-separated test store ports (or URLs) the agent sees (default: all three)")

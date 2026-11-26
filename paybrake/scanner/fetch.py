@@ -1,12 +1,12 @@
 """SSRF-safe page fetching. Every page the scanner loads must go through safe_get()."""
 import ipaddress
-import os
 import socket
 import time
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
+from paybrake.env import env
 
 TIMEOUT = 5.0
 MAX_REDIRECTS = 3
@@ -35,7 +35,7 @@ def ip_allowed(ip: str) -> bool:
         addr = addr.ipv4_mapped
     if addr.is_loopback:
         # Only for our local test stores.
-        return os.environ.get("AGENTGUARD_ALLOW_LOCAL") == "1"
+        return env("ALLOW_LOCAL") == "1"
     # is_global excludes private, link-local (incl. 169.254.169.254 metadata),
     # shared/CGNAT (incl. 100.100.100.200 metadata), reserved and unspecified ranges.
     return addr.is_global and not addr.is_multicast

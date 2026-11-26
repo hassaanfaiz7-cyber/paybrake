@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from detector import llm_judge
+from paybrake.detector import llm_judge
 
 
 class FakeClient:

@@ -5,14 +5,14 @@ from pathlib import Path
 
 # Keep test decisions out of the real guard.db. Must be set before api.main is imported.
 _TMP = Path(tempfile.mkdtemp())
-os.environ.setdefault("AGENTGUARD_DB", str(_TMP / "test_guard.db"))
+os.environ.setdefault("PAYBRAKE_DB", str(_TMP / "test_guard.db"))
 # ...and the LLM judge's persistent cache out of the real judge_cache.db.
-os.environ.setdefault("AGENTGUARD_JUDGE_CACHE", str(_TMP / "test_judge_cache.db"))
+os.environ.setdefault("PAYBRAKE_JUDGE_CACHE", str(_TMP / "test_judge_cache.db"))
 
 import pytest  # noqa: E402
 
-from detector import llm_judge  # noqa: E402
-from scanner.scan import clear_cache  # noqa: E402
+from paybrake.detector import llm_judge  # noqa: E402
+from paybrake.scanner.scan import clear_cache  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
