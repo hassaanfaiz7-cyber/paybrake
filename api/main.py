@@ -4,6 +4,8 @@ import os
 import sqlite3
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +27,10 @@ from scanner.score import decide, score  # noqa: E402
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("agentguard")
+
+# Each check must answer within this many seconds (the agent client waits 30 s).
+CHECK_DEADLINE_S = float(os.environ.get("AGENTGUARD_CHECK_DEADLINE_S") or 20)
+_scan_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="scan")
 
 DB_PATH = Path(os.environ.get("AGENTGUARD_DB") or Path(__file__).resolve().parent.parent / "guard.db")
 
@@ -120,15 +126,25 @@ def check(req: CheckRequest) -> CheckResponse:
     if domain in BLOCKLIST:
         hard_reasons.append(f"Store '{domain}' is on the blocklist.")
 
+    timed_out = False
     try:
-        result = scan(req.merchant_url, req.cart.item, req.cart.price, req.final_checkout)
+        # Server-side deadline (under the client's 30 s), counted from when the check arrived, so the
+        # guard always answers before the agent gives up. A scan that overruns keeps going in the
+        # background (threads can't be killed); its late result is discarded.
+        future = _scan_pool.submit(scan, req.merchant_url, req.cart.item, req.cart.price, req.final_checkout)
+        result = future.result(timeout=max(0.0, CHECK_DEADLINE_S - (time.perf_counter() - started)))
+    except FutureTimeout:  # fail closed: a timed-out check must never allow
+        timed_out = True
+        log.warning("check %s TIMED OUT after %.0f s on %s; answering step_up (the scan continues in the "
+                    "background)", check_id, CHECK_DEADLINE_S, req.merchant_url)
+        result = {"features": empty_features() | {"verification_incomplete": True}, "signals": ["Check timed out."]}
     except Exception:  # fail closed: a scanner crash must never allow
         log.exception("scanner error for %s", req.merchant_url)
         features = empty_features() | {"verification_incomplete": True}
         result = {"features": features, "signals": ["Could not fully verify this store."]}
     features = result["features"]
     points = score(features)
-    decision = "block" if hard_reasons else decide(points, features)
+    decision = "block" if hard_reasons else ("step_up" if timed_out else decide(points, features))
 
     reasons = hard_reasons + result["signals"]
     if not reasons:
