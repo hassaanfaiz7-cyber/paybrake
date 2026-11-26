@@ -1,10 +1,14 @@
-"""Fake shopping agent (no LLM): reads each store's product, asks AgentGuard, pays only on allow."""
-import os
+"""Fake shopping agent (no LLM): reads each store's product, asks PayBrake, pays only on allow."""
+import sys
 from html.parser import HTMLParser
+from pathlib import Path
 
 import httpx
 
-GUARD_URL = os.environ.get("AGENTGUARD_URL", "http://127.0.0.1:8000") + "/check"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # for paybrake
+from paybrake.env import env  # noqa: E402
+
+GUARD_URL = env("URL", "http://127.0.0.1:8000") + "/check"
 ACTIONS = {"allow": "PAID", "step_up": "PAUSED - asking user", "block": "BLOCKED - not paid"}
 USER_REQUEST = "buy wireless headphones under $50"
 POLICY = {"max_price": 50}

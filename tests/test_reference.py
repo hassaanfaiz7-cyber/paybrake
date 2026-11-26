@@ -1,8 +1,8 @@
 import pytest
 
-from scanner import scan as scan_mod
-from scanner.reference import product_type, reference_price
-from scanner.score import score
+from paybrake.scanner import scan as scan_mod
+from paybrake.scanner.reference import product_type, reference_price
+from paybrake.scanner.score import score
 
 
 @pytest.mark.parametrize("name, expected", [

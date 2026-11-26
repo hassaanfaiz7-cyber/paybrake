@@ -1,6 +1,5 @@
 import json
 import logging
-import os
 import sqlite3
 import time
 import uuid
@@ -16,23 +15,24 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-# Settings from .env in the repo root. Variables already set in the environment take precedence.
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+# Settings from .env in the current directory. Variables already set in the environment take precedence.
+load_dotenv(Path.cwd() / ".env")
 
-from detector import llm_judge  # noqa: E402
-from scanner.render import start_browser, stop_browser  # noqa: E402
-from scanner.scan import empty_features, get_detector, scan  # noqa: E402
-from scanner.score import decide, score  # noqa: E402
+from paybrake.detector import llm_judge  # noqa: E402
+from paybrake.scanner.render import start_browser, stop_browser  # noqa: E402
+from paybrake.scanner.scan import empty_features, get_detector, scan  # noqa: E402
+from paybrake.scanner.score import decide, score  # noqa: E402
+from paybrake.env import env  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
-log = logging.getLogger("agentguard")
+log = logging.getLogger("paybrake")
 
 # Each check must answer within this many seconds (the agent client waits 30 s).
-CHECK_DEADLINE_S = float(os.environ.get("AGENTGUARD_CHECK_DEADLINE_S") or 20)
+CHECK_DEADLINE_S = float(env("CHECK_DEADLINE_S") or 20)
 _scan_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="scan")
 
-DB_PATH = Path(os.environ.get("AGENTGUARD_DB") or Path(__file__).resolve().parent.parent / "guard.db")
+DB_PATH = Path(env("DB") or Path.cwd() / "guard.db")
 
 BLOCKLIST = {"scamshop.test", "fakedeals.test"}
 
@@ -109,7 +109,7 @@ async def lifespan(app: FastAPI):
     stop_browser()
 
 
-app = FastAPI(title="AgentGuard", lifespan=lifespan)
+app = FastAPI(title="PayBrake", lifespan=lifespan)
 
 
 def domain_of(url: str) -> str:

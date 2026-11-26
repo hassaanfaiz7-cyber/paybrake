@@ -4,7 +4,7 @@ __pycache__/
 guard.db
 .pytest_cache/
 
-detector/data/
+paybrake/detector/data/
 .env
 judge_cache.db
 dist/

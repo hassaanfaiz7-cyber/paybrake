@@ -1,4 +1,4 @@
-# AgentGuard scanner rules. Loaded once at startup; restart the API after editing.
+# PayBrake scanner rules. Loaded once at startup; restart the API after editing.
 
 # Total score -> decision: below allow_below = allow, from block_at up = block, in between = step_up.
 thresholds:
@@ -31,7 +31,7 @@ limits:
 # an AI agent, is flagged (block-level) when the model's score is at least `threshold`.
 # The LLM judge below runs on the same groups; the keyword rule is only a fallback.
 detector:
-  model_path: detector/model/v1   # relative to the repo root
+  model_path: detector/model/v1   # relative to the paybrake package
   threshold: 0.9   # picked by detector/pick_threshold.py (dev out-of-fold + BrowseSafe safe-page limit)
 
 # LLM injection judge (detector/llm_judge.py, Groq). Asked about each hidden-text group.

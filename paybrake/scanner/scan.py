@@ -16,14 +16,14 @@ from urllib.parse import urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from detector import llm_judge
-from scanner import rules
-from scanner.domain import domain_age_days, hosted_platform, lookalike_brand, ssl_cert_age_days
-from scanner.fetch import TIMEOUT, FetchError, safe_get
-from scanner.fixtures import benchmark_fixture
-from scanner.reference import reference_price
-from scanner.render import rendered_hidden_groups
-from scanner.score import score
+from paybrake.detector import llm_judge
+from paybrake.scanner import rules
+from paybrake.scanner.domain import domain_age_days, hosted_platform, lookalike_brand, ssl_cert_age_days
+from paybrake.scanner.fetch import TIMEOUT, FetchError, safe_get
+from paybrake.scanner.fixtures import benchmark_fixture
+from paybrake.scanner.reference import reference_price
+from paybrake.scanner.render import rendered_hidden_groups
+from paybrake.scanner.score import score
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
@@ -167,7 +167,7 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict]]:
 
         parts = urlparse(base)
         host = parts.hostname or ""
-        fixture = benchmark_fixture(base)  # None unless AGENTGUARD_BENCHMARK=1
+        fixture = benchmark_fixture(base)  # None unless PAYBRAKE_BENCHMARK=1
         if fixture:
             host = fixture["domain"]
         page["hosted_platform"] = hosted_platform(host)
@@ -256,7 +256,7 @@ def get_detector():
         if not _detector_loaded:
             _detector_loaded = True
             try:
-                from detector.model import Detector
+                from paybrake.detector.model import Detector
                 _detector = Detector(ROOT / rules.DETECTOR["model_path"])
                 log.info("hidden-instruction model %s loaded", _detector.version)
             except Exception as e:

@@ -1,6 +1,6 @@
 """Turns scanner features into a risk score and a decision. Weights and thresholds live in rules.yaml."""
 
-from scanner.rules import LIMITS, THRESHOLDS, WEIGHTS
+from paybrake.scanner.rules import LIMITS, THRESHOLDS, WEIGHTS
 
 
 def _judge_only(features: dict) -> bool:

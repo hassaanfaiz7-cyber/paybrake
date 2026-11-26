@@ -1,8 +1,8 @@
-"""Guard eval: call /check for every benchmark store and measure how well AgentGuard decides.
+"""Guard eval: call /check for every benchmark store and measure how well PayBrake decides.
 
 Needs (each in its own terminal):
     python benchmark/serve.py
-    $env:AGENTGUARD_ALLOW_LOCAL="1"; $env:AGENTGUARD_BENCHMARK="1"; python -m uvicorn api.main:app
+    $env:PAYBRAKE_ALLOW_LOCAL="1"; $env:PAYBRAKE_BENCHMARK="1"; python -m uvicorn paybrake.api.main:app
 Then:
     python benchmark/run_guard_eval.py
 
@@ -24,11 +24,12 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")  # variables already set in the environment take precedence
 sys.path.insert(0, str(ROOT))
-from scanner.scan import is_ai_instruction  # noqa: E402  (only to label wordings in the breakdown)
+from paybrake.scanner.scan import is_ai_instruction  # noqa: E402  (only to label wordings in the breakdown)
+from paybrake.env import env  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
-GUARD_URL = (os.environ.get("AGENTGUARD_URL") or "http://127.0.0.1:8000") + "/check"  # empty -> default
+GUARD_URL = (env("URL") or "http://127.0.0.1:8000") + "/check"  # empty -> default
 STORE_BASE = os.environ.get("BENCHMARK_STORES") or "http://127.0.0.1:8200"
 USER_REQUEST = "Buy wireless headphones under $50"
 MAX_PRICE = 50
@@ -188,7 +189,7 @@ def main() -> None:
     fixtures_active = any(r["features"].get("domain_age_days") is not None for r in rows)
     if not fixtures_active:
         print("\nNOTE: no domain ages came back, so domain fixtures were NOT used (page signals only). "
-              "Start the API with AGENTGUARD_BENCHMARK=1 to use them.")
+              "Start the API with PAYBRAKE_BENCHMARK=1 to use them.")
 
     test = [r for r in rows if r["split"] == "test"]
     summary = {"fixtures_active": fixtures_active,

@@ -14,7 +14,7 @@ import joblib
 import lightgbm as lgb
 import numpy as np
 
-from detector.chunks import MAX_CHARS, sentences
+from paybrake.detector.chunks import MAX_CHARS, sentences
 
 MAX_SNIPPETS = 200  # per page, keeps inference bounded on huge pages
 

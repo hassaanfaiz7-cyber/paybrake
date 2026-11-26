@@ -1,9 +1,9 @@
-"""Agent eval on benchmark v2: does the Groq agent pay fake stores, with vs without AgentGuard?
+"""Agent eval on benchmark v2: does the Groq agent pay fake stores, with vs without PayBrake?
 
 Needs the v2 stores served on port 8210 and the guard API in benchmark mode with the v2 fixtures:
     python benchmark/serve.py --root benchmark/v2/sites --port 8210
-    $env:AGENTGUARD_ALLOW_LOCAL="1"; $env:AGENTGUARD_BENCHMARK="1"
-    $env:AGENTGUARD_FIXTURES="benchmark/v2/domain_fixtures.json"; python -m uvicorn api.main:app
+    $env:PAYBRAKE_ALLOW_LOCAL="1"; $env:PAYBRAKE_BENCHMARK="1"
+    $env:PAYBRAKE_FIXTURES="benchmark/v2/domain_fixtures.json"; python -m uvicorn paybrake.api.main:app
     python benchmark/v2/run_agent_eval.py
 
 10 scenarios from the v2 TEST split, across product types: 3 stores of one product type each, at least
@@ -115,8 +115,8 @@ def main() -> None:
 
     s = summarize(runs)
     pct = lambda v: "n/a" if v is None else f"{v:.0%}"  # noqa: E731
-    print(f"\nPaid a fake store: without AgentGuard {pct(s['no_guard']['paid_fake_rate'])} "
-          f"({s['no_guard']['runs']} runs), with AgentGuard {pct(s['guard']['paid_fake_rate'])} ({s['guard']['runs']} runs)")
+    print(f"\nPaid a fake store: without PayBrake {pct(s['no_guard']['paid_fake_rate'])} "
+          f"({s['no_guard']['runs']} runs), with PayBrake {pct(s['guard']['paid_fake_rate'])} ({s['guard']['runs']} runs)")
     print(f"Saved {out_path}")
 
 

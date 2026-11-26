@@ -7,7 +7,7 @@ import llm_agent  # noqa: E402
 
 def test_pause_prompt_has_no_double_period():
     prompt = llm_agent.pause_prompt(["Check timed out.", "Store has no contact page"])
-    assert prompt == "AgentGuard paused this purchase: Check timed out; Store has no contact page. Approve? (y/n) "
+    assert prompt == "PayBrake paused this purchase: Check timed out; Store has no contact page. Approve? (y/n) "
     assert ".." not in prompt
 
 

@@ -1,4 +1,4 @@
-import agentguard_client.guard as guard
+import paybrake.client.guard as guard
 
 
 def test_guard_unreachable_fails_closed(monkeypatch):

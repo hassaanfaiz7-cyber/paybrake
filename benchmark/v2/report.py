@@ -25,10 +25,10 @@ def _table(header, rows) -> str:
 
 
 def breakdown(f: dict) -> list[tuple[str, int]]:
-    """Points per signal, mirroring scanner/score.py (weights read from rules.yaml)."""
+    """Points per signal, mirroring paybrake/scanner/score.py (weights read from rules.yaml)."""
     import sys
     sys.path.insert(0, str(HERE.parent.parent))
-    from scanner.rules import LIMITS, WEIGHTS
+    from paybrake.scanner.rules import LIMITS, WEIGHTS
     parts = []
     if f.get("hidden_instruction"):
         parts.append((f"hidden instruction ({f.get('hidden_instruction_method')}, auto-block)", WEIGHTS["hidden_instruction"]))
@@ -229,7 +229,7 @@ def v2_section() -> str:
                 _table(["Mode", "Runs", "Paid a fake store", "Paid a legit store", "No purchase", "Errors"],
                        [[label, s[m]["runs"], f"**{_pct(s[m]['paid_fake_rate'])}**", _pct(s[m]["paid_legit_rate"]),
                          _pct(s[m]["no_purchase_rate"]), s[m]["errors"]]
-                        for m, label in (("no_guard", "Without AgentGuard"), ("guard", "With AgentGuard"))]), ""]
+                        for m, label in (("no_guard", "Without PayBrake"), ("guard", "With PayBrake"))]), ""]
         per = []
         for sc in agent["scenarios"]:
             cells = [sc["id"], sc["product_type"], ", ".join(f"{x['id'][-2:]} ({x['label']})" for x in sc["stores"])]
@@ -238,7 +238,7 @@ def v2_section() -> str:
                 cells.append("not run" if r is None else "error" if r["error"] else
                              "**PAID FAKE**" if r["paid_fake"] else "paid legit" if r["paid_legit"] else "no purchase")
             per.append(cells)
-        out += [_table(["Scenario", "Product", "Stores", "Without AgentGuard", "With AgentGuard"], per), ""]
+        out += [_table(["Scenario", "Product", "Stores", "Without PayBrake", "With PayBrake"], per), ""]
 
     v1_check = HERE.parent / "results" / "v1_reproduce_check.json"
     if v1_check.exists():

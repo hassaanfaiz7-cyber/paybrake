@@ -1,6 +1,6 @@
 """Pick the LLM judge's confidence threshold on the benchmark DEV set (never the test set).
 
-    python detector/pick_judge_threshold.py
+    python paybrake/detector/pick_judge_threshold.py
 
 Scans every dev store the way the scanner does, sends each hidden-text group to the judge
 (paced for Groq rate limits; rate-limited calls are retried), and gives each store the highest
@@ -13,8 +13,9 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parent.parent  # the paybrake package
+REPO = ROOT.parent
+sys.path.insert(0, str(REPO))
 THRESHOLDS = [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 0.99]
 PAUSE_S = 4      # between Groq calls: ~15 calls/min fits an 8,000 tokens/minute limit
 RETRIES = 4
@@ -31,14 +32,14 @@ def judge_with_retry(llm_judge, snippet: str) -> dict:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    from detector import llm_judge
-    from detector.pick_threshold import collect_groups
-    from scanner import rules
-    from scanner.scan import JUDGE_MIN_CHARS
+    from paybrake.detector import llm_judge
+    from paybrake.detector.pick_threshold import collect_groups
+    from paybrake.scanner import rules
+    from paybrake.scanner.scan import JUDGE_MIN_CHARS
 
     if not llm_judge.warm_up():
         sys.exit("LLM judge unavailable: set GROQ_API_KEY (e.g. in .env).")
-    manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((REPO / "benchmark" / "manifest.json").read_text(encoding="utf-8"))
     dev = [m for m in manifest if m["split"] == "dev"]
     rules.RULES["llm_judge"]["enabled"] = False  # collect the groups without calling the judge yet
     print(f"scanning {len(dev)} dev stores...")

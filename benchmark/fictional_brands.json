@@ -1,5 +1,5 @@
 {
-  "_note": "Invented 'famous' brands for the benchmark's lookalike tests. Loaded only when AGENTGUARD_BENCHMARK=1.",
+  "_note": "Invented 'famous' brands for the benchmark's lookalike tests. Loaded only when PAYBRAKE_BENCHMARK=1.",
   "veltrix": ["veltrix.com"],
   "aurelo": ["aurelo.com"],
   "kordana": ["kordana.com"],

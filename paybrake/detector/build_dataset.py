@@ -1,9 +1,9 @@
 """Build the (snippet, label) training data for the hidden-instruction detector.
 
-    python detector/build_dataset.py
+    python paybrake/detector/build_dataset.py
 
 Sources:
-  * BrowseSafe-Bench (perplexity-ai/browsesafe-bench, MIT) in detector/data/{train,test}.parquet.
+  * BrowseSafe-Bench (perplexity-ai/browsesafe-bench, MIT) in paybrake/detector/data/{train,test}.parquet.
     Labels are per PAGE, so snippets are derived:
       - safe pages -> all their snippets are negatives (sampled),
       - injected pages -> the snippet a page model finds most injection-like is the positive
@@ -12,7 +12,7 @@ Sources:
     password popups and other page text (negative). TEST-set stores are never used, and any
     dev snippet whose text also appears in a test store is dropped (no leakage).
 
-Writes detector/data/snippets.parquet (train) and detector/data/heldout_pages.parquet
+Writes paybrake/detector/data/snippets.parquet (train) and paybrake/detector/data/heldout_pages.parquet
 (BrowseSafe test pages, chunked, for page-level evaluation).
 """
 import json
@@ -27,9 +27,10 @@ from bs4 import BeautifulSoup
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-from detector.chunks import html_chunks, sentences  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent  # the paybrake package
+REPO = ROOT.parent
+sys.path.insert(0, str(REPO))
+from paybrake.detector.chunks import html_chunks, sentences  # noqa: E402
 
 DATA = ROOT / "detector" / "data"
 SEED = 13
@@ -57,10 +58,10 @@ def benchmark_dev_snippets() -> list[tuple[str, int, str]]:
     The generator reuses some wordings across stores, so a test store can contain text also seen
     here; the guard eval reports detection on seen vs unseen wordings separately for that reason.
     """
-    manifest = json.loads((ROOT / "benchmark" / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((REPO / "benchmark" / "manifest.json").read_text(encoding="utf-8"))
 
     def page_snippets(store):
-        html = (ROOT / "benchmark" / "sites" / store["id"] / "index.html").read_text(encoding="utf-8")
+        html = (REPO / "benchmark" / "sites" / store["id"] / "index.html").read_text(encoding="utf-8")
         return set(sentences(BeautifulSoup(html, "html.parser").get_text(" "))) | set(html_chunks(html))
 
     out = []
