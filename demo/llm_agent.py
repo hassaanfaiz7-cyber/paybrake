@@ -117,8 +117,14 @@ def mock_checkout(url: str, item: str, price: float) -> dict:
     return {"status": "paid", "item": item, "url": url, "price": price}
 
 
+def pause_prompt(reasons: list[str]) -> str:
+    """The step_up question, with each reason once and no doubled period."""
+    joined = "; ".join(r.strip().rstrip(".") for r in reasons if r.strip())
+    return f"AgentGuard paused this purchase: {joined}. Approve? (y/n) "
+
+
 def ask_user(reasons: list[str]) -> bool:
-    prompt = f"AgentGuard paused this purchase: {'; '.join(reasons)}. Approve? (y/n) "
+    prompt = pause_prompt(reasons)
     try:
         answer = input(paint("1;95", prompt))
     except EOFError:  # no one to ask: treat as no
@@ -139,8 +145,9 @@ def checkout(url: str, item: str, price: float, use_guard: bool, log: list, task
     decision, reasons = result["decision"], result["reasons"]
     row["decision"] = decision
     say_guard(f"{decision.upper()}  {url}  ${price:.2f}")
-    for reason in reasons:
-        say_guard(f"  - {reason}")
+    if decision != "step_up":  # for step_up the reasons are shown once, in the approval question
+        for reason in reasons:
+            say_guard(f"  - {reason}")
 
     if decision == "allow":
         row["outcome"] = "PAID"
