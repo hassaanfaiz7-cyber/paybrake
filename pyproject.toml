@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Brakes for AI agent payments: checks a store right before an AI agent pays."
 readme = "README.md"
 requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Muhammad Hassan" }]
 keywords = ["ai-agents", "payments", "prompt-injection", "fraud", "agentic-commerce"]
 classifiers = [

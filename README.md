@@ -104,7 +104,7 @@ See [NOTICE](NOTICE).
 
 ## License
 
-To be decided before the first public release.
+[Apache License 2.0](LICENSE). Third-party notices are in [NOTICE](NOTICE).
 
 ## For contributors
 
