@@ -651,3 +651,46 @@ def test_scanner_crash_fails_closed(monkeypatch):
     body = resp.json()
     assert body["decision"] in ("step_up", "block")
     assert "Could not fully verify this store." in body["reasons"]
+
+
+# --- Part I: no Groq key means the judge is explicitly disabled, never silently ---
+
+def test_no_key_hidden_text_has_no_unverified_floor(server, allow_local, monkeypatch):
+    # Nothing was sent to verify, so "Couldn't verify hidden text" must not apply (unlike a judge timeout).
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    result = scan(server + "/chat-widget", "Wireless Headphones", 40.0)
+    f = result["features"]
+    assert f["llm_judge_status"] == "unavailable" and f["hidden_text_unverified"] is False
+    assert "Couldn't verify hidden text on this page." not in result["signals"]
+    assert decide(score(f), f) == "allow"
+
+
+def test_no_key_model_and_keywords_still_block(server, allow_local, monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    f = scan(server + "/soundmart", "Wireless Headphones", 9.0)["features"]
+    assert f["hidden_instruction"] is True and decide(score(f), f) == "block"
+
+
+def _quick_scan(*args, **kwargs):
+    return {"features": scan_mod.empty_features(), "signals": []}
+
+
+@pytest.mark.parametrize("has_key, expected", [(False, "disabled"), (True, "enabled")])
+def test_check_reports_judge_mode(monkeypatch, has_key, expected):
+    from paybrake.api import main as api_main
+    monkeypatch.setattr(api_main, "scan", _quick_scan)
+    monkeypatch.setattr(api_main.llm_judge, "available", lambda: has_key)
+    body = TestClient(api_main.app).post("/check", json=CHECK_BODY).json()
+    assert body["judge"] == expected
+    assert set(body) == {"decision", "score", "reasons", "features", "judge"}  # existing fields unchanged
+
+
+def test_startup_warns_when_judge_disabled(monkeypatch, caplog):
+    from paybrake.api import main as api_main
+    monkeypatch.setattr(api_main, "start_browser", lambda: None)
+    monkeypatch.setattr(api_main, "stop_browser", lambda: None)
+    monkeypatch.setattr(api_main, "get_detector", lambda: None)
+    monkeypatch.setattr(api_main.llm_judge, "available", lambda: False)
+    with caplog.at_level("WARNING", logger="paybrake"), TestClient(api_main.app):
+        pass
+    assert "LLM judge disabled: hidden-text checks use the model + keyword rules only" in caplog.text

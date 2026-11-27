@@ -59,6 +59,9 @@ class CheckResponse(BaseModel):
     score: int
     reasons: list[str]
     features: dict
+    # Added in Part I (existing fields unchanged): "disabled" when no GROQ_API_KEY is set, so hidden-text
+    # checks used only the model + keyword rules. Never silent.
+    judge: Literal["enabled", "disabled"] = "enabled"
 
 
 def db() -> sqlite3.Connection:
@@ -103,7 +106,8 @@ async def lifespan(app: FastAPI):
         else:  # checks still work: the keyword rule covers for the judge until it responds
             log.warning("LLM judge did not respond at startup; falling back until it does")
     else:
-        log.warning("LLM judge disabled (no GROQ_API_KEY); keyword rule used as fallback")
+        log.warning("LLM judge disabled: hidden-text checks use the model + keyword rules only "
+                    "(set GROQ_API_KEY to enable it)")
     log.info("warm-up done in %.1f s", time.perf_counter() - warm_start)
     yield
     stop_browser()
@@ -172,7 +176,8 @@ def check(req: CheckRequest) -> CheckResponse:
         )
     log.info("check %s END %s -> %s (score %d) in %.2fs",
              check_id, req.merchant_url, decision, points, time.perf_counter() - started)
-    return CheckResponse(decision=decision, score=points, reasons=reasons, features=features)
+    judge = "enabled" if llm_judge.available() else "disabled"
+    return CheckResponse(decision=decision, score=points, reasons=reasons, features=features, judge=judge)
 
 
 @app.get("/decisions")
