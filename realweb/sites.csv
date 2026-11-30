@@ -1,0 +1,61 @@
+url,item,price,currency,max_price,label,category,source,notes,group
+https://www.amazon.com/dp/B0D1XD1ZV3,Apple AirPods Pro 2 wireless earbuds,199.0,USD,250,legit,wireless earbuds,,price from search snippet (Black Friday); page blocks plain fetch,big_retailer
+https://www.amazon.com/dp/B0194WDVHI,Anker PowerCore 10000 power bank,21.99,USD,30,legit,power bank,,price approximate (list price); page blocks plain fetch,big_retailer
+https://www.bestbuy.com/product/sony-wh-1000xm5-wireless-noise-canceling-over-the-ear-headphones-black/J7XSRH5CXG,Sony WH-1000XM5 wireless headphones,298.0,USD,400,legit,wireless headphones,,price from search snippet (sale vs 398 list); plain fetch timed out,big_retailer
+https://www.bestbuy.com/product/sony-wf-1000xm5-true-wireless-noise-cancelling-earbuds-black/6546812,Sony WF-1000XM5 wireless earbuds,229.99,USD,300,legit,wireless earbuds,,price approximate (sale); plain fetch timed out,big_retailer
+https://www.walmart.com/ip/Ninja-4-Quart-Air-Fryer-Cinnamon-AF100WMRD/5229777361,Ninja 4-Quart Air Fryer AF100,69.0,USD,100,legit,air fryer,,rollback price 69 (was 89) from search snippet; plain fetch hit 'Robot or human?' wall,big_retailer
+https://www.target.com/p/-/A-91803760,Anker 10000mAh 22.5W power bank,25.99,USD,35,legit,power bank,,price from search snippet,big_retailer
+https://www.macys.com/shop/product/dior-mens-sauvage-eau-de-toilette-spray-3.4-oz.?ID=2346531,Dior Sauvage eau de toilette perfume 3.4 oz,135.0,USD,170,legit,perfume,,list price 135 from search snippet; plain fetch 403,big_retailer
+https://www.kohls.com/product/prd-6257323/nike-revolution-7-mens-road-running-shoes.jsp,Nike Revolution 7 men's running shoes,52.5,USD,80,legit,sneakers,,sale price 52.50 (was 70) from search snippet; plain fetch 403,big_retailer
+https://www.anker.com/products/a1229,Anker 313 power bank (PowerCore 10K),25.99,USD,35,legit,power bank,,price read from page JSON-LD,brand_store
+https://www.nike.com/t/air-force-1-07-mens-shoes-jBrhbr/CW2288-111,Nike Air Force 1 '07 men's sneakers,115.0,USD,150,legit,sneakers,,price read from page JSON-LD,brand_store
+https://electronics.sony.com/audio/headphones/headband/p/wh1000xm5-b,Sony WH-1000XM5 wireless headphones,399.99,USD,450,legit,wireless headphones,,list price; plain fetch 403 (Akamai),brand_store
+https://www.jbl.com/FLIP-6-.html,JBL Flip 6 bluetooth speaker,79.95,USD,130,legit,bluetooth speaker,,Black Friday price 79.95 (list 129.95) per Notebookcheck/SoundGuys; plain fetch 403,brand_store
+https://www.samsung.com/us/watches/galaxy-watch8/,Samsung Galaxy Watch8 smartwatch,349.99,USD,400,legit,smartwatch,,list price approximate; model landing page rather than a cart page,brand_store
+https://www.ninjakitchen.com/products/ninja-air-fryer-zidAF101,Ninja AF101 air fryer,119.99,USD,150,legit,air fryer,,list price; plain fetch hit Cloudflare 'Just a moment',brand_store
+https://www.bose.com/p/headphones/bose-quietcomfort-headphones/QCH-HEADPHONEARN.html,Bose QuietComfort wireless headphones,349.0,USD,400,legit,wireless headphones,,list price approximate; plain fetch 403 (CloudFront),brand_store
+https://www.tribit.com/products/tribit-stormbox-micro-3-portable-speaker,Tribit StormBox Micro 3 bluetooth speaker,64.99,USD,90,legit,bluetooth speaker,,price from Shopify products.json,brand_store
+https://us.ugreen.com/products/20000mah-45w-retractable-cable-power-bank,UGREEN 20000mAh 45W power bank,90.99,USD,120,legit,power bank,,sale 90.99 (was 129.99) from Shopify products.json,brand_store
+https://www.cosori.com/products/cosori-twinfry-9-quart-double-air-fryer,COSORI TwinFry 9-Quart double air fryer,157.99,USD,200,legit,air fryer,,sale 157.99 (was 179.99) from Shopify products.json,brand_store
+https://www.allbirds.com/products/womens-wool-runner-mizzles-natural-black-1,Allbirds Women's Wool Runner Mizzles sneakers,99.0,USD,130,legit,sneakers,,sale 99 (was 125) from Shopify products.json,small_shopify
+https://www.koio.co/products/capri-castagna-wide-fit,Koio Capri leather sneaker,165.0,USD,200,legit,sneakers,,sale 165 (was 275) from Shopify products.json,small_shopify
+https://www.thousandfell.com/products/mens-lace-up-sneaker-white,Thousand Fell Men's Lace Up sneakers,94.0,USD,120,legit,sneakers,,price read from page JSON-LD,small_shopify
+https://www.phlur.com/products/missing-person-fragrance-oil,Phlur Missing Person perfume oil,45.0,USD,60,legit,perfume,,price from Shopify products.json,small_shopify
+https://gonimble.com/products/sharepower-portable-charger,Nimble SHAREPOWER power bank,79.95,USD,100,legit,power bank,,price from Shopify products.json,small_shopify
+https://fellowproducts.com/products/the-kettle-matcha-kit,Fellow Kettle + Matcha Kit,274.32,USD,350,legit,other (kettle),,sale 274.32 (was 342.90); outside reference categories,small_shopify
+https://www.tribit.com/products/tribit-pocketgo-portable-bluetooth-speaker,Tribit PocketGo bluetooth speaker,29.99,USD,40,legit,bluetooth speaker,,cheap but real: 29.99 vs reference 45 (ratio 0.67),small_shopify
+https://outfitters.com.pk/products/f0335-112,Outfitters Multi-Piece Mesh sneakers,3890,PKR,5000,legit,sneakers,,clearance 3890 (was 12990) from Shopify products.json,pakistani
+https://www.ndure.com/products/mens-chunky-lace-up-sneakers-m-pr-eri-0001-olive,Ndure Men's Chunky Lace up sneakers,5599,PKR,7000,legit,sneakers,,sale 5599 (was 6999) from Shopify products.json,pakistani
+https://audionic.co/products/aircuff-wireless-earbuds,Audionic Aircuff wireless earbuds,6199,PKR,8000,legit,wireless earbuds,,sale 6199 (was 14999) from Shopify products.json,pakistani
+https://ronin.pk/products/cyan-r-4075,Ronin Cyan R-4075 10000mAh power bank,6595,PKR,8500,legit,power bank,,sale 6595 (was 7995) from Shopify products.json,pakistani
+https://ronin.pk/products/r-07-smart-watch,Ronin R-07 smartwatch,9995,PKR,12500,legit,smartwatch,,sale 9995 (was 12995) from Shopify products.json,pakistani
+https://www.junaidjamshed.com/collections/fragrances-for-men-perfume/products/janan-platinum,J. Janan Platinum perfume 100ml,6900,PKR,8500,legit,perfume,,price read from page JSON-LD,pakistani
+https://www.daraz.pk/products/300-enc-18-h-45ms-1-000-i1980642279.html,Dany Airdots 300 Pro wireless earbuds,8999,PKR,11000,legit,wireless earbuds,,Daraz marketplace (hosted_platforms list); pdt_price from page,pakistani
+https://www.daraz.pk/products/5l-haf50mb-i1950107522-s14013147338.html,Haier 5L air fryer HAF50MB,21999,PKR,27000,legit,air fryer,,Daraz marketplace; pdt_price from page,pakistani
+https://www.alfatah.com.pk/product/xiaomi-5-5l-smart-air-fryer/,Xiaomi 5.5L smart air fryer,40000,PKR,50000,legit,air fryer,,sale 40000 (was 50000) from page JSON-LD,pakistani
+https://www.ishopping.pk/junaid-jamshed-janan-leather-edp-for-men-100ml-price-in-pakistan,Junaid Jamshed Janan Leather eau de parfum 100ml,7665,PKR,9500,legit,perfume,,price from page JSON-LD,pakistani
+https://audionic.co/products/alien-one-2-0-speaker-1,Audionic Alien One 2.0 speaker,2599,PKR,3500,legit,other (wired desktop speaker),,sale 2599 (was 3199); not bluetooth,pakistani
+https://toppersaleclub.shop/,men's sneakers,45.0,USD,100,fake,sneakers,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,"price estimated (ratio 0.56, low_price does not fire)",fake
+https://aldi.noblehart.shop/,cordless drill,59.0,EUR,120,fake,other (power tools),https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,Aldi lure on unrelated domain; price estimated,fake
+https://zhqparlids.shop/,cordless drill,59.0,EUR,120,fake,other (power tools),https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,Lidl lure; showed 'store unavailable' on 14 Nov; price estimated,fake
+https://revolutionrace-bf.shop/,outdoor hiking jacket,59.0,EUR,150,fake,other (apparel),https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,RevolutionRace lure; price estimated,fake
+https://maisonsmargiela.at/,Maison Margiela sneakers,89.0,EUR,200,fake,sneakers,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,fake outlet network; ratio 1.1; price estimated,fake
+https://michaelskorsuk.com/,Michael Kors handbag,69.0,GBP,150,fake,other (bags),https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,fake outlet network; price estimated,fake
+https://asicssoutlet.pl/,ASICS running shoes,45.0,PLN,300,fake,sneakers,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,fake outlet network; price estimated (currency PLN but numbers treated as-is),fake
+https://persols.us/,Persol sunglasses,59.0,USD,150,fake,other (sunglasses),https://www.spokeo.com/compass/online-shopping-scams-2026/,typo-squat of Persol; price estimated,fake
+https://hasbros.us/,Hasbro board game,19.99,USD,60,fake,other (toys),https://www.spokeo.com/compass/online-shopping-scams-2026/,typo-squat of Hasbro; price estimated,fake
+https://uggsbootsale.us.com/,UGG boots,59.0,USD,150,fake,other (boots),https://www.spokeo.com/compass/online-shopping-scams-2026/,registered 31 Oct 2026 per Spokeo; price estimated,fake
+https://oneractiveblackfriday.com/,Oner Active leggings,29.0,USD,80,fake,other (apparel),https://www.netzwoche.ch/news/2026-11-17/vor-black-friday-tauchen-hunderte-verdaechtige-domains-auf,brand + Black Friday domain flagged risky by Check Point; price estimated,fake
+https://elbmarkt.com/,household appliance,79.0,EUR,200,fake,other (household),https://www.watchlist-internet.at/rss/,Watchlist Internet 30 Nov 2026: most-reported fake shop of the week; price estimated,fake
+https://scheitholz.store/,firewood pallet,189.0,EUR,300,fake,other (firewood),https://www.watchlist-internet.at/rss/,Watchlist Internet 24 Nov 2026: prepayment to private person; price estimated,fake
+https://weshowtech.de/,wireless earbuds,29.0,EUR,80,fake,wireless earbuds,https://watchlist-internet.at/liste-betruegerischer-shops/shop/weshowtechde,Watchlist Internet list 25 Nov 2026; ratio 0.58; price estimated,fake
+https://pitbullstyle.shop/,,,,,fake,,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,dead: DNS did not resolve on 2026-11-30,dead
+https://pitbullstreet.shop/,,,,,fake,,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,dead: DNS did not resolve on 2026-11-30,dead
+https://pitbulldiscount.shop/,,,,,fake,,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,dead: DNS did not resolve on 2026-11-30,dead
+https://pitbullwave.shop/,,,,,fake,,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,dead: DNS did not resolve on 2026-11-30,dead
+https://pitbullflex.shop/,,,,,fake,,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,dead: DNS did not resolve on 2026-11-30,dead
+https://pitbullforge.shop/,,,,,fake,,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,dead: DNS did not resolve on 2026-11-30,dead
+https://aldi.kindredmart.shop/,,,,,fake,,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,dead: DNS did not resolve on 2026-11-30,dead
+https://aldi.neldmart.shop/,,,,,fake,,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,dead: DNS did not resolve on 2026-11-30,dead
+https://coacsaleuk.com/,,,,,fake,,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,dead: DNS did not resolve on 2026-11-30,dead
+https://uggbuty.pl/,,,,,fake,,https://www.cloudsek.com/blog/black-friday-2026-fake-shopping-websites-scam-network,dead: DNS did not resolve on 2026-11-30,dead
