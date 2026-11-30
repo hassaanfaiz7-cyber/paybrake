@@ -116,6 +116,13 @@ paybrake setup
 python -m pytest -v
 ```
 
+**Run in GitHub Codespaces.** The repo has a `.devcontainer/` (Python 3.12) that installs `.[server,dev]`, the
+system libraries headless Chromium needs, and runs `paybrake setup`. To enable the LLM judge, add your Groq key as a
+**Codespaces secret** (never in a file): GitHub → Settings → Codespaces → Secrets → *New secret*, name
+`GROQ_API_KEY`, and give it access to this repository. Codespaces passes it to the container as an environment
+variable. Add it before creating the codespace, or rebuild/restart the codespace after adding it. Without it, PayBrake
+runs with the judge disabled and says so. Then just run `paybrake serve` in the terminal.
+
 **Demo with local test stores** (fictional brands). Each command goes in its own terminal:
 
 ```powershell
