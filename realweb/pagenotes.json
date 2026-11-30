@@ -1,0 +1,1005 @@
+[
+ {
+  "url": "https://www.amazon.com/dp/B0D1XD1ZV3",
+  "visited_at": "2026-11-30T18:07:45Z",
+  "status": 200,
+  "final_url": "https://www.amazon.com/dp/B0D1XD1ZV3",
+  "title": "Amazon.com: Apple AirPods Pro 2 Wireless Earbuds, Active Noise Cancellation, Hearing Aid Feature, Bluetooth Headphones, Transparency, Personalized Spa",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 11980,
+  "ld_prices": [],
+  "card_prices": []
+ },
+ {
+  "url": "https://www.amazon.com/dp/B0CXDXP8VR",
+  "visited_at": "2026-11-30T18:16:23Z",
+  "status": 200,
+  "final_url": "https://www.amazon.com/dp/B0CXDXP8VR?th=1",
+  "title": "Amazon.com: Anker Power Bank, 20,000mAh Travel Essential, Built-In USB-C Cable(Black) | 3-Port 87W Max Fast Charging Battery Pack, for MacBook, iPhone",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 11870,
+  "ld_prices": [],
+  "card_prices": [
+   "Amazon Basics High-Capacity Portable Charger Power Bank with 3-Port Output, 20,000 mAh, Black 4.4 out of 5 stars 514 5 offers from INR2,00266 INR2,002 66",
+   "Anker Power Bank,20,000mAh 45W Portable Charger,Dual Built-in USB-C Cables | 20,000mAh Battery Pack with Dual Built-In USB-C Cables, and USB-A Ports 4.5 out of 5 stars 3,123 15 offers from INR2,92939 INR2,929 39",
+   "Anker Prime Power Bank, 26,250mAh 300W Fast Charging | 3-Port Portable Charger, Two-Way Charging, TSA-Approved, App Control, for MacBook, iPhone 17 / 16 Series (Base Not Included) 4.6 out of 5 stars 2,008 8 offers from INR13,39355 INR13,393 55",
+   "ANKER Power Bank, 10,000mAh Portable Charger, PowerIQ USB-C Battery Pack | 5V / 3A High-Speed Charging, for iPhone, iPad, and More, Ultra-Compact Travel-Ready Design (Black) 4.5 out of 5 stars 8,071 5 offers from INR1,60827 INR1,608 27 1 sustainability feature",
+   "Anker Prime Power Bank, 20,100mAh 3-Port Portable Charger | 220W Max Output, Two-Way Charging, TSA-Approved, App Control, for MacBook, iPhone 17 / 16 Series (Base Not Included) 4.7 out of 5 stars 894 21 offers from INR9,29893 INR9,298 93",
+   "Anker Power Bank, 20,000mAh Travel Essential, Built-In USB-C Cable | 3-Port 87W Max Fast Charging Battery Pack, for MacBook, iPhone 16 / 15 Series, Samsung, Switch, and More 4.5 out of 5 stars 11,156 17 offers from INR4,27786 INR4,277 86 1 sustainability feature",
+   "Anker 65W Max 3-Port USB C Charger Block, Compact Foldable Phone Charger | Type C Charger Fast Charging for MacBook Pro/Air, iPad Pro, Galaxy S20,Dell XPS 13,Note 20/10+,iPhone 18 Pro/17, and More 4.7 out of 5 stars 23,070 56 offers from INR1,85941 INR1,859 41 1 sustainability feature",
+   "Anker Nano Travel Adapter (1-Pack), 2 USB-C Universal Charger, 20W | 2-Pin AC, European Power Plug, Smart Temperature Control, Works in 200+ Countries, Not a Voltage Converter, Travel Essentials 4.5 out of 5 stars 4,356 33 offers from INR1,58036 INR1,580 36 1 sustainability feature"
+  ]
+ },
+ {
+  "url": "https://www.bestbuy.com/product/sony-wh-1000xm5-wireless-noise-canceling-over-the-ear-headphones-black/J7XSRH5CXG",
+  "visited_at": "2026-11-30T18:07:59Z",
+  "error": "Error: Page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.bestbuy.com/product/sony-wh-1000xm5-wireless-noise-canceling-over-the-ear-headphones-black/J7XSRH5CXG\nCall log:\n  - navigating to \"https://www.b",
+  "final_url": null
+ },
+ {
+  "url": "https://www.bestbuy.com/product/sony-wf-1000xm5-true-wireless-noise-cancelling-earbuds-black/6546812",
+  "visited_at": "2026-11-30T18:08:02Z",
+  "error": "Error: Page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.bestbuy.com/product/sony-wf-1000xm5-true-wireless-noise-cancelling-earbuds-black/6546812\nCall log:\n  - navigating to \"https://www.bestbuy.com/pr",
+  "final_url": null
+ },
+ {
+  "url": "https://www.walmart.com/ip/Ninja-4-Quart-Air-Fryer-Cinnamon-AF100WMRD/5229777361",
+  "visited_at": "2026-11-30T18:08:05Z",
+  "status": 200,
+  "final_url": "https://www.walmart.com/blocked?url=L2lwL05pbmphLTQtUXVhcnQtQWlyLUZyeWVyLUNpbm5hbW9uLUFGMTAwV01SRC81MjI5Nzc3MzYx&uuid=fdcc6468-ece8-11f1-8e65-6c6f22401252&vid=&g=b",
+  "title": "Robot or human?",
+  "bot_wall": true,
+  "bot_markers": [
+   "robot or human"
+  ],
+  "body_chars": 211,
+  "ld_prices": [],
+  "card_prices": []
+ },
+ {
+  "url": "https://www.target.com/p/-/A-91803760",
+  "visited_at": "2026-11-30T18:08:12Z",
+  "status": 200,
+  "final_url": "https://www.target.com/p/-/A-91803760",
+  "title": "Anker 10000mAh 22.5W Power Bank - Black : Target",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 2369,
+  "ld_prices": [],
+  "card_prices": []
+ },
+ {
+  "url": "https://www.macys.com/shop/product/dior-mens-sauvage-eau-de-toilette-spray-3.4-oz.?ID=2346531",
+  "visited_at": "2026-11-30T18:08:27Z",
+  "status": 403,
+  "final_url": "https://www.macys.com/shop/product/dior-mens-sauvage-eau-de-toilette-spray-3.4-oz.?ID=2346531",
+  "title": "Access Denied - Macy's",
+  "bot_wall": true,
+  "bot_markers": [
+   "access denied"
+  ],
+  "body_chars": 230,
+  "ld_prices": [],
+  "card_prices": []
+ },
+ {
+  "url": "https://www.kohls.com/product/prd-6257323/nike-revolution-7-mens-road-running-shoes.jsp",
+  "visited_at": "2026-11-30T18:08:32Z",
+  "status": 403,
+  "final_url": "https://www.kohls.com/product/prd-6257323/nike-revolution-7-mens-road-running-shoes.jsp",
+  "title": "Access Denied",
+  "bot_wall": true,
+  "bot_markers": [
+   "access denied"
+  ],
+  "body_chars": 260,
+  "ld_prices": [],
+  "card_prices": []
+ },
+ {
+  "url": "https://www.anker.com/products/a1229",
+  "visited_at": "2026-11-30T18:08:38Z",
+  "status": 200,
+  "final_url": "https://www.anker.com/products/a1229",
+  "title": "Anker 313 Power Bank (PowerCore 10K) - Anker US",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 9351,
+  "ld_prices": [
+   {
+    "name": "Anker &lt;b&gt;313&lt;/b&gt; Power Bank (PowerCore 10K)",
+    "price": 25.99,
+    "currency": "USD"
+   }
+  ],
+  "card_prices": [
+   "🔥 Black Friday Mega Sale Up to 49% Off｜Blind Boxes Worth Up to $699.99 | Shop Now >> 00:13:51:08",
+   "🔥 Black Friday Mega Sale Up to 49% Off｜Blind Boxes Worth Up to $699.99 | Shop Now >>",
+   "$6 OFF 3 / 6",
+   "$6 OFF",
+   "$25.99 Save $6.15",
+   "Save $6 Save $6 with our auto-applied code. Copy Code Ends in Today 13:51:08",
+   "Save $6 with our auto-applied code. Copy Code Ends in Today 13:51:08",
+   "Not a Plus Member You're missing out on over $500 in savings."
+  ]
+ },
+ {
+  "url": "https://www.nike.com/t/air-force-1-07-mens-shoes-jBrhbr/CW2288-111",
+  "visited_at": "2026-11-30T18:08:54Z",
+  "status": 200,
+  "final_url": "https://www.nike.com/t/air-force-1-07-mens-shoes-DZejrQoC/CW2288-111",
+  "title": "Nike Air Force 1 '07 Men's Shoes. Nike.com",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 1667,
+  "ld_prices": [
+   {
+    "name": "Nike Air Force 1 '07 Men's Shoes - White/White - Size 15",
+    "price": 115,
+    "currency": "USD"
+   },
+   {
+    "name": "Nike Air Force 1 '07 Men's Shoes - White/White - Size 14",
+    "price": 115,
+    "currency": "USD"
+   },
+   {
+    "name": "Nike Air Force 1 '07 Men's Shoes - White/White - Size 13",
+    "price": 115,
+    "currency": "USD"
+   },
+   {
+    "name": "Nike Air Force 1 '07 Men's Shoes - White/White - Size 12.5",
+    "price": 115,
+    "currency": "USD"
+   },
+   {
+    "name": "Nike Air Force 1 '07 Men's Shoes - White/White - Size 12",
+    "price": 115,
+    "currency": "USD"
+   }
+  ],
+  "card_prices": []
+ },
+ {
+  "url": "https://electronics.sony.com/audio/headphones/headband/p/wh1000xm5-b",
+  "visited_at": "2026-11-30T18:09:03Z",
+  "status": 403,
+  "final_url": "https://electronics.sony.com/audio/headphones/headband/p/wh1000xm5-b",
+  "title": "Access Denied",
+  "bot_wall": true,
+  "bot_markers": [
+   "access denied"
+  ],
+  "body_chars": 241,
+  "ld_prices": [],
+  "card_prices": []
+ },
+ {
+  "url": "https://www.jbl.com/FLIP-6-.html",
+  "visited_at": "2026-11-30T18:09:08Z",
+  "status": 403,
+  "final_url": "https://www.jbl.com/FLIP-6-.html",
+  "title": "jbl.com",
+  "bot_wall": true,
+  "bot_markers": [],
+  "body_chars": 0,
+  "ld_prices": [],
+  "card_prices": []
+ },
+ {
+  "url": "https://www.samsung.com/us/watches/galaxy-watch8/",
+  "visited_at": "2026-11-30T18:09:14Z",
+  "status": 200,
+  "final_url": "https://www.samsung.com/us/watches/galaxy-watch8/",
+  "title": "Galaxy Watch8 | Health & Fitness Smartwatch | Samsung US",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 49621,
+  "ld_prices": [],
+  "card_prices": [
+   "From $199.99 before trade-inᶿ"
+  ]
+ },
+ {
+  "url": "https://www.sharkninja.com/ninja-air-fryer-pro-xl-6-in-1/AF181.html",
+  "visited_at": "2026-11-30T18:16:54Z",
+  "status": 200,
+  "final_url": "https://www.sharkninja.com/ninja-air-fryer-pro-xl-6-in-1/AF181.html?dwvar_AF181_color=000000",
+  "title": "Ninja Air Fryer Pro XL | SharkNinja",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 6815,
+  "ld_prices": [
+   {
+    "name": "Ninja 6.5-QT Air Fryer Pro",
+    "price": "99.99",
+    "currency": "USD"
+   },
+   {
+    "name": "Ninja 6.5-QT Air Fryer Pro in Stone Gold",
+    "price": "179.99",
+    "currency": "USD"
+   }
+  ],
+  "card_prices": [
+   "Free shipping on all orders of $99+* Register a product Order Status",
+   "$99.99 Price reduced from $179.99 to",
+   "Ninja Air Fryer Basket Model: 339CY180 $35.99 Add to cart",
+   "$35.99",
+   "Ninja AF180 Crisper Tray Model: 340CY180 $19.99 Add to cart",
+   "$19.99",
+   "Ninja Air Fryer Basket Model: 393CY180 $31.99 Add to cart",
+   "$31.99"
+  ]
+ },
+ {
+  "url": "https://www.bose.com/p/headphones/quietcomfort-acoustic-noise-cancelling-headphones/QC-HEADPHONEARN.html",
+  "visited_at": "2026-11-30T18:16:32Z",
+  "status": 200,
+  "final_url": "https://www.bose.com/p/headphones/quietcomfort-acoustic-noise-cancelling-headphones/QC-HEADPHONEARN.html",
+  "title": "Shop QuietComfort Noise Cancelling Headphones | Bose",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 7266,
+  "ld_prices": [],
+  "card_prices": [
+   "Save $190 when you purchase by January 3, 2027.",
+   "AirFly Pro 2 CURRENT PRICE IS: $41.99 Original Price is: $59.99",
+   "Bose QuietComfort Carry Case PRICE IS: $29.00",
+   "Bose QuietComfort Headphones Ear Cushion Kit PRICE IS: $49.00 - $55.00",
+   "AirFly SE CURRENT PRICE IS: $25.99 Original Price is: $34.99",
+   "Bose USB-C charging cable PRICE IS: $10.00",
+   "Bose QuietComfort Headphones Aux/Mic Cable PRICE IS: $20.00",
+   "Complimentary shipping & returns On all in-stock orders of $49 or more. Learn more"
+  ]
+ },
+ {
+  "url": "https://www.tribit.com/products/tribit-stormbox-micro-3-portable-speaker",
+  "visited_at": "2026-11-30T18:10:09Z",
+  "status": 200,
+  "final_url": "https://in.tribit.com/products/tribit-stormbox-micro-3-portable-speaker?shpxid=a174e791-346d-4909-916c-7e2b88d422ac",
+  "title": "TRIBIT StormBox Micro 3 Portable Speaker – Tribit.com",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 5157,
+  "ld_prices": [
+   {
+    "name": "TRIBIT StormBox Micro 3 Portable Speaker",
+    "price": 6100.0,
+    "currency": "INR"
+   }
+  ],
+  "card_prices": [
+   "🔥 BFCM SALE · UP TO 40% OFF 🎁 FREE GIFTS 01 Days 05 Hours 19 Minutes 45 Seconds SHOP NOW",
+   "Regular price Rs. 6,100.00 INR BFCM · Buy More, Save More Buy 1 25% Off Rs. 4,575.00 Rs. 6,100.00 #1 Black (Sold Out) Grayish White (Sold Out) Blue (Sold Out) ★Best Value Buy 2 Save Rs. 3,660.00 You save 30% Rs. 8,540.00 Rs. 12,200.00",
+   "Rs. 6,100.00 INR",
+   "Rs. 64.99"
+  ]
+ },
+ {
+  "url": "https://us.ugreen.com/products/20000mah-45w-retractable-cable-power-bank",
+  "visited_at": "2026-11-30T18:10:18Z",
+  "status": 200,
+  "final_url": "https://us.ugreen.com/products/20000mah-45w-retractable-cable-power-bank",
+  "title": "20,000mAh 45W Retractable Cable Power Bank - UGREEN US",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 2365,
+  "ld_prices": [
+   {
+    "name": "20,000mAh 45W Power Bank with Retractable Cable",
+    "price": "90.99",
+    "currency": "USD"
+   }
+  ],
+  "card_prices": [
+   "Other Recommendations UGREEN Revodok Maxidok 17-in-1 Thunderbolt™ 5 Docking Station UGREEN Revodok Maxidok 17-in-1 Thunderbolt™ 5 Docking Station $319.99 $499.99 Bestseller UGREEN MagFlow Pro Qi2 25W 3-in-1 Wireless Charger UGREEN MagFlow Pro Qi2 25W 3-in-1 Wireless Charger $109.99 $159.99 View all",
+   "UGREEN Revodok Maxidok 17-in-1 Thunderbolt™ 5 Docking Station UGREEN Revodok Maxidok 17-in-1 Thunderbolt™ 5 Docking Station $319.99 $499.99 Bestseller UGREEN MagFlow Pro Qi2 25W 3-in-1 Wireless Charger UGREEN MagFlow Pro Qi2 25W 3-in-1 Wireless Charger $109.99 $159.99",
+   "UGREEN Revodok Maxidok 17-in-1 Thunderbolt™ 5 Docking Station UGREEN Revodok Maxidok 17-in-1 Thunderbolt™ 5 Docking Station $319.99 $499.99 Bestseller",
+   "UGREEN Revodok Maxidok 17-in-1 Thunderbolt™ 5 Docking Station $319.99 $499.99",
+   "$319.99 $499.99",
+   "UGREEN MagFlow Pro Qi2 25W 3-in-1 Wireless Charger UGREEN MagFlow Pro Qi2 25W 3-in-1 Wireless Charger $109.99 $159.99",
+   "UGREEN MagFlow Pro Qi2 25W 3-in-1 Wireless Charger $109.99 $159.99",
+   "$109.99 $159.99"
+  ]
+ },
+ {
+  "url": "https://www.cosori.com/products/cosori-twinfry-9-quart-double-air-fryer",
+  "visited_at": "2026-11-30T18:10:31Z",
+  "status": 200,
+  "final_url": "https://cosori.com/products/cosori-twinfry-9-quart-double-air-fryer",
+  "title": "TWINFRY 9-Qt Double Air Fryer with Dual Baskets | COSORI",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 6013,
+  "ld_prices": [
+   {
+    "name": "COSORI TWINFRY 9-Quart Double Air Fryer",
+    "price": 157.99,
+    "currency": "USD"
+   }
+  ],
+  "card_prices": [
+   "COSORI TWINFRY 9-Quart Double Air Fryer 4.0 (3) Write a review $179.99 $157.99 12% off Quantity: Add to cart More payment options Product Specs Summary What's in the Box User Manuals WARNING: California’s Proposition 65",
+   "$179.99 $157.99 12% off",
+   "$179.99 $157.99",
+   "$179.99",
+   "$157.99",
+   "4.9 (17) Iconic® The Stainless Steel 6.5-Quart Smart Air Fryer $249.00",
+   "Iconic® The Stainless Steel 6.5-Quart Smart Air Fryer $249.00",
+   "$249.00"
+  ]
+ },
+ {
+  "url": "https://www.allbirds.com/products/womens-wool-runner-mizzles-natural-black-1",
+  "visited_at": "2026-11-30T18:10:41Z",
+  "status": 200,
+  "final_url": "https://www.allbirds.com/products/womens-wool-runner-mizzles-natural-black-1",
+  "title": "Women's Wool Runner Mizzles - Natural Black (Natural Black Sole)",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 2285,
+  "ld_prices": [
+   {
+    "name": null,
+    "price": 99,
+    "currency": "USD"
+   }
+  ],
+  "card_prices": [
+   "CART (0) Spend $100 more to earn free shipping!",
+   "FINAL FEW FINAL SALE $99 $125 (21% off) Final Sale* COLOR: ( Edition) 5 6 7 8 9 10 11 Select your size Fit Guide ADD TO CART Free Shipping on Orders over $100 $99 ADD TO CART",
+   "$99 $125 (21% off) Final Sale*",
+   "$99 $125",
+   "Free Shipping on Orders over $100"
+  ]
+ },
+ {
+  "url": "https://www.koio.co/products/capri-castagna-wide-fit",
+  "visited_at": "2026-11-30T18:10:51Z",
+  "status": 200,
+  "final_url": "https://www.koio.co/products/capri-castagna-wide-fit",
+  "title": "Men's Brown Leather Sneakers | Capri Castagna Wide Fit | Koio",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 15779,
+  "ld_prices": [],
+  "card_prices": [
+   "Men FEATURED Shop All 94 Bestsellers 37 Modern Monochrome 30 New Arrivals 36 SALE 11 STYLE Sneakers 69 Wide Styles 6 Loafers 12 Boots 15 LINE Pale Blue Dot 4 Accessories 12 Gift Cards",
+   "FEATURED Shop All 94 Bestsellers 37 Modern Monochrome 30 New Arrivals 36 SALE 11",
+   "Bestsellers 37",
+   "STYLE Sneakers 69 Wide Styles 6 Loafers 12 Boots 15",
+   "Sneakers 69",
+   "Loafers 12",
+   "Men Capri Leather Sneaker Rated 4.8 out of 5 stars 2,365 Reviews Rs. 15,500 Rs. 25,800 (40% off) Honest Pricing Guarantee Learn More",
+   "Rs. 15,500 Rs. 25,800 (40% off)"
+  ]
+ },
+ {
+  "url": "https://www.thousandfell.com/products/mens-lace-up-sneaker-white",
+  "visited_at": "2026-11-30T18:10:58Z",
+  "status": 200,
+  "final_url": "https://www.thousandfell.com/products/mens-lace-up-sneaker-white",
+  "title": "Men's Lace Up in White | Vegan Sneakers - Thousand Fell",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 5417,
+  "ld_prices": [
+   {
+    "name": "Men's Lace Up | White",
+    "price": 94,
+    "currency": "USD"
+   },
+   {
+    "name": "Men's Lace Up | White",
+    "price": 94,
+    "currency": "USD"
+   },
+   {
+    "name": "Men's Lace Up | White",
+    "price": 94,
+    "currency": "USD"
+   },
+   {
+    "name": "Men's Lace Up | White",
+    "price": 94,
+    "currency": "USD"
+   },
+   {
+    "name": "Men's Lace Up | White",
+    "price": 94,
+    "currency": "USD"
+   }
+  ],
+  "card_prices": [
+   "SALE PRICE $94 REGULAR PRICE $145 Recycle and get 20% off",
+   "SALE PRICE $94 REGULAR PRICE $145",
+   "$94",
+   "$145",
+   "35% Off WHITE WHITE-BLACK RETRO MIDNIGHT RETRO MOCHA + 11 Men's Court SALE PRICE $101 REGULAR PRICE $155 Recycle and get 20% off",
+   "SALE PRICE $101 REGULAR PRICE $155",
+   "$101",
+   "$155"
+  ]
+ },
+ {
+  "url": "https://www.phlur.com/products/missing-person-fragrance-oil",
+  "visited_at": "2026-11-30T18:11:11Z",
+  "status": 403,
+  "final_url": "https://phlur.com/products/missing-person-fragrance-oil",
+  "title": "Just a moment...",
+  "bot_wall": true,
+  "bot_markers": [
+   "just a moment"
+  ],
+  "body_chars": 257,
+  "ld_prices": [],
+  "card_prices": []
+ },
+ {
+  "url": "https://gonimble.com/products/sharepower-portable-charger",
+  "visited_at": "2026-11-30T18:11:17Z",
+  "status": 200,
+  "final_url": "https://www.gonimble.com/products/sharepower-portable-charger",
+  "title": "SHAREPOWER 10,000mAh Power Bank That Splits in Two | Nimble",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 8821,
+  "ld_prices": [
+   {
+    "name": "SHAREPOWER Portable Charger",
+    "price": "79.95",
+    "currency": "USD"
+   },
+   {
+    "name": "SHAREPOWER Portable Charger - White / 10000 mAh",
+    "price": "79.95",
+    "currency": "USD"
+   },
+   {
+    "name": "SHAREPOWER Portable Charger - Black / 10000 mAh",
+    "price": "79.95",
+    "currency": "USD"
+   },
+   {
+    "name": "SHAREPOWER Portable Charger - Liquid Crystal Blue / 10000 mAh",
+    "price": "79.95",
+    "currency": "USD"
+   },
+   {
+    "name": "SHAREPOWER Portable Charger - Liquid Crystal Pink / 10000 mAh",
+    "price": "79.95",
+    "currency": "USD"
+   }
+  ],
+  "card_prices": [
+   "FREE $20 E-GIFT CARD ON ORDERS $100+",
+   "What you get ✓ Free Shipping over $50 ✓ 2 Year Warranty ✓ Third-Party Tested ✓ Free E-Waste Recycling",
+   "SHAREPOWER Portable Charger REGULAR PRICE $79.95 Liquid Crystal Pink / 10000 mAh Change ADD TO CART",
+   "REGULAR PRICE $79.95",
+   "S Stacia 1 week ago Rated 2 out of 5 stars 2 Stars Does not charge well at all I have had it plugged in for a couple days and the units themselves are charging Was this helpful? 00"
+  ]
+ },
+ {
+  "url": "https://fellowproducts.com/products/the-kettle-matcha-kit",
+  "visited_at": "2026-11-30T18:11:28Z",
+  "status": 200,
+  "final_url": "https://fellowproducts.com/products/the-kettle-matcha-kit",
+  "title": "The Kettle + Matcha Kit – Fellow",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 9349,
+  "ld_prices": [
+   {
+    "name": "The Kettle + Matcha Kit",
+    "price": 274.32,
+    "currency": "USD"
+   },
+   {
+    "name": "The Kettle + Matcha Kit",
+    "price": 274.32,
+    "currency": "USD"
+   }
+  ],
+  "card_prices": [
+   "Free US shipping on orders $75+ Shop Now🚀",
+   "The Kettle + Matcha Kit Regular price $342.90 Sale price $274.00 Save $68",
+   "Regular price $342.90 Sale price $274.00 Save $68",
+   "Regular price $342.90 Sale price $274.00",
+   "Save $68",
+   "$20 OF FREE TEA + COFFEE*",
+   "*$20 Fellow Drops Credit"
+  ]
+ },
+ {
+  "url": "https://www.tribit.com/products/tribit-pocketgo-portable-bluetooth-speaker",
+  "visited_at": "2026-11-30T18:11:40Z",
+  "error": "TimeoutError: Page.goto: Timeout 25000ms exceeded.\nCall log:\n  - navigating to \"https://www.tribit.com/products/tribit-pocketgo-portable-bluetooth-speaker\", waiting until \"domcontentloaded\"\n",
+  "final_url": "https://in.tribit.com/products/tribit-pocketgo-portable-bluetooth-speaker?shpxid=c0aba515-77ab-459b-aefc-39a67f9a5226"
+ },
+ {
+  "url": "https://outfitters.com.pk/products/f0335-112",
+  "visited_at": "2026-11-30T18:12:08Z",
+  "error": "TimeoutError: Page.goto: Timeout 25000ms exceeded.\nCall log:\n  - navigating to \"https://outfitters.com.pk/products/f0335-112\", waiting until \"domcontentloaded\"\n",
+  "final_url": "https://outfitters.com.pk/products/f0335-112"
+ },
+ {
+  "url": "https://www.ndure.com/products/mens-chunky-lace-up-sneakers-m-pr-eri-0001-olive",
+  "visited_at": "2026-11-30T18:12:36Z",
+  "error": "TimeoutError: Page.goto: Timeout 25000ms exceeded.\nCall log:\n  - navigating to \"https://www.ndure.com/products/mens-chunky-lace-up-sneakers-m-pr-eri-0001-olive\", waiting until \"domcontentloaded\"\n",
+  "final_url": "https://www.ndure.com/products/mens-chunky-lace-up-sneakers-m-pr-eri-0001-olive"
+ },
+ {
+  "url": "https://audionic.co/products/aircuff-wireless-earbuds",
+  "visited_at": "2026-11-30T18:13:04Z",
+  "status": 200,
+  "final_url": "https://audionic.co/products/aircuff-wireless-earbuds",
+  "title": "Buy Audionic Aircuff Wireless Earbuds in Pakistan",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 4088,
+  "ld_prices": [
+   {
+    "name": "Aircuff Wireless Earbuds",
+    "price": 6199,
+    "currency": "PKR"
+   },
+   {
+    "name": "Aircuff Wireless Earbuds",
+    "price": 6199,
+    "currency": "PKR"
+   },
+   {
+    "name": "Aircuff Wireless Earbuds",
+    "price": 6199,
+    "currency": "PKR"
+   }
+  ],
+  "card_prices": [
+   "Sale price Rs.6,199 Regular price Rs.14,999 Pay in 3 Installments of Rs. 2,376 Credit cards only (no hold)",
+   "Rs.14,999",
+   "Pay in 3 Installments of Rs. 2,376 Credit cards only (no hold)",
+   "Pay in 3 Installments of Rs. 2,376",
+   "Free Delivery over Rs 2,000 7 Days Replacement 1 Year Warranty Award Winning Brand"
+  ]
+ },
+ {
+  "url": "https://ronin.pk/products/cyan-r-4075",
+  "visited_at": "2026-11-30T18:13:14Z",
+  "status": 200,
+  "final_url": "https://ronin.pk/products/cyan-r-4075",
+  "title": "Ronin R-4075 Cyan Power Bank | 10000mAh 22.5W Fast Charging",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 4946,
+  "ld_prices": [
+   {
+    "name": "Cyan | R-4075 10000 mAh Power Bank - Blue",
+    "price": "6595.00",
+    "currency": "PKR"
+   }
+  ],
+  "card_prices": [
+   "Gift Wrapping Details Learn more Wrap it with love @ PKR 49.00/-",
+   "Wrap it with love @ PKR 49.00/-"
+  ]
+ },
+ {
+  "url": "https://ronin.pk/products/r-07-smart-watch",
+  "visited_at": "2026-11-30T18:13:24Z",
+  "status": 200,
+  "final_url": "https://ronin.pk/products/r-07-smart-watch",
+  "title": "R-07 Smart Watch – Ronin",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 4092,
+  "ld_prices": [
+   {
+    "name": "R-07 Smart Watch - Golden - Pink",
+    "price": "9995.00",
+    "currency": "PKR"
+   },
+   {
+    "name": "R-07 Smart Watch - Golden - Teal",
+    "price": "9995.00",
+    "currency": "PKR"
+   },
+   {
+    "name": "R-07 Smart Watch - Golden - Maroon",
+    "price": "9995.00",
+    "currency": "PKR"
+   },
+   {
+    "name": "R-07 Smart Watch - Black - Pale Brown",
+    "price": "9995.00",
+    "currency": "PKR"
+   },
+   {
+    "name": "R-07 Smart Watch - Black - Grass Green",
+    "price": "9995.00",
+    "currency": "PKR"
+   }
+  ],
+  "card_prices": [
+   "Gift Wrapping Details Learn more Wrap it with love @ PKR 49.00/-",
+   "Wrap it with love @ PKR 49.00/-"
+  ]
+ },
+ {
+  "url": "https://www.junaidjamshed.com/collections/fragrances-for-men-perfume/products/janan-platinum",
+  "visited_at": "2026-11-30T18:13:32Z",
+  "status": 200,
+  "final_url": "https://www.junaidjamshed.com/collections/fragrances-for-men-perfume/products/janan-platinum?variant=53164092424352",
+  "title": "JANAN PLATINUM - 100ml – J.",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 3724,
+  "ld_prices": [
+   {
+    "name": "JANAN PLATINUM - 100ml - 100ml",
+    "price": "6900.00",
+    "currency": "PKR"
+   }
+  ],
+  "card_prices": [
+   "Pay in 3 Installments of Rs. 2,645"
+  ]
+ },
+ {
+  "url": "https://www.daraz.pk/products/300-enc-18-h-45ms-1-000-i1980642279.html",
+  "visited_at": "2026-11-30T18:13:42Z",
+  "status": 200,
+  "final_url": "https://www.daraz.pk/products/300-enc-18-h-45ms-1-000-i1980642279.html",
+  "title": "Dany Airdots 300 Pro Wireless Earbuds | Quad Mic ENC | 48H Playtime | 45ms Low Latency Gaming Mode Bluetooth 5.4 Earphones - Official Warranty | Daraz",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 890,
+  "ld_prices": [],
+  "card_prices": []
+ },
+ {
+  "url": "https://www.daraz.pk/products/5l-haf50mb-i1950107522-s14013147338.html",
+  "visited_at": "2026-11-30T18:13:51Z",
+  "status": 200,
+  "final_url": "https://www.daraz.pk/products/5l-haf50mb-i1950107522-s14013147338.html",
+  "title": "Haier Black 5L Air Fryer - HAF50MB - Knob Control - Stylish Colors - Premium Design - One Year Unit Replacement Warranty | Daraz.pk",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 879,
+  "ld_prices": [],
+  "card_prices": []
+ },
+ {
+  "url": "https://www.alfatah.com.pk/product/xiaomi-5-5l-smart-air-fryer/",
+  "visited_at": "2026-11-30T18:13:59Z",
+  "error": "TimeoutError: Page.goto: Timeout 25000ms exceeded.\nCall log:\n  - navigating to \"https://www.alfatah.com.pk/product/xiaomi-5-5l-smart-air-fryer/\", waiting until \"domcontentloaded\"\n",
+  "final_url": "https://www.alfatah.com.pk/product/xiaomi-5-5l-smart-air-fryer/"
+ },
+ {
+  "url": "https://www.ishopping.pk/junaid-jamshed-janan-leather-edp-for-men-100ml-price-in-pakistan",
+  "visited_at": "2026-11-30T18:14:27Z",
+  "status": 200,
+  "final_url": "https://www.ishopping.pk/junaid-jamshed-janan-leather-edp-for-men-100ml-price-in-pakistan",
+  "title": "Junaid Jamshed Janan Leather edp For Men 100ml Price in Pakistan | iShopping.pk",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 4614,
+  "ld_prices": [],
+  "card_prices": [
+   "Rs. 7,665 Pay in 3 Easy Instalments of PKR 2,938",
+   "Pay in 3 Easy Instalments of PKR 2,938",
+   "Kenneth Cole Vintage Black Eau De Toilette For Men 100ML Rs. 17,640.00 Pay in 3 Easy Instalments of Rs. 6,762 Add To Cart",
+   "Paco Rabanne Invictus Intense Eau De Toilette for Men 100ML Rs. 12,000.00 Pay in 3 Easy Instalments of Rs. 4,600 Add To Cart",
+   "Paris Hilton Gold Rush Man Eau De Toilette For Men 100ML Rs. 9,800.00 Pay in 3 Easy Instalments of Rs. 3,757 Add To Cart",
+   "Lattafa Opulent Musk Eau De Parfum For Men 100ml Rs. 5,075.00 Pay in 3 Easy Instalments of Rs. 1,945 Add To Cart",
+   "Louis Cardin Credible Homme Body Spray For Men - 200 ml Rs. 1,999.00 Rs. 1,599.00 20% OFF Pay in 3 Easy Instalments of Rs. 613 Add To Cart",
+   "Creation Lamis Every One Perfume For Unisex - 100 ml Rs. 4,999.00 Rs. 3,999.00 20% OFF Pay in 3 Easy Instalments of Rs. 1,533 Add To Cart"
+  ]
+ },
+ {
+  "url": "https://audionic.co/products/alien-one-2-0-speaker-1",
+  "visited_at": "2026-11-30T18:14:35Z",
+  "status": 200,
+  "final_url": "https://audionic.co/products/alien-one-2-0-speaker-1",
+  "title": "Audionic Alien One 2.0 Bluetooth Speaker in Pakistan",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 3400,
+  "ld_prices": [
+   {
+    "name": "Alien One 2.0 Speaker",
+    "price": 2599,
+    "currency": "PKR"
+   }
+  ],
+  "card_prices": [
+   "Sale price Rs.2,599 Regular price Rs.3,199 Pay in 3 Installments of Rs. 996 Credit cards only (no hold)",
+   "Rs.3,199",
+   "Pay in 3 Installments of Rs. 996 Credit cards only (no hold)",
+   "Pay in 3 Installments of Rs. 996"
+  ]
+ },
+ {
+  "url": "https://pk.khaadi.com/keyhole-floral-kurta/1-26-448-A-F1-VG_MULTI.html",
+  "visited_at": "2026-11-30T18:14:44Z",
+  "status": 200,
+  "final_url": "https://pk.khaadi.com/keyhole-floral-kurta/1-26-448-A-F1-VG_MULTI.html",
+  "title": "Buy Keyhole Floral Kurta | 7500.00 PKR | 1-26-448-A-F1-VG_MULTI | Khaadi Pakistan",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 3130,
+  "ld_prices": [
+   {
+    "name": "Keyhole Floral Kurta",
+    "price": "7500.00",
+    "currency": "PKR"
+   }
+  ],
+  "card_prices": [
+   "Embroidered | Khaddar Keyhole Floral Kurta PKR 7,500 SKU: 1-26-448-A-F1 ADD TO BAG",
+   "Keyhole Floral Kurta SKU: 1-26-448-A-F1 PKR 7,500 Quantity Size Size Guide XS S M L XL Solid Straight-Cut Pants SKU: 1-26-448-B-F1 PKR 3,000 Quantity Size Size Guide XS S M XL Solid Fringe Shawl SKU: 1-26-448-C-F PKR 4,000 Quantity Size FREE-SIZE In Stock",
+   "Keyhole Floral Kurta SKU: 1-26-448-A-F1 PKR 7,500 Quantity Size Size Guide XS S M L XL",
+   "Keyhole Floral Kurta SKU: 1-26-448-A-F1 PKR 7,500",
+   "Solid Straight-Cut Pants SKU: 1-26-448-B-F1 PKR 3,000 Quantity Size Size Guide XS S M XL",
+   "Solid Straight-Cut Pants SKU: 1-26-448-B-F1 PKR 3,000",
+   "Solid Fringe Shawl SKU: 1-26-448-C-F PKR 4,000 Quantity Size FREE-SIZE In Stock",
+   "Solid Fringe Shawl SKU: 1-26-448-C-F PKR 4,000"
+  ]
+ },
+ {
+  "url": "https://toppersaleclub.shop/",
+  "visited_at": "2026-11-30T18:04:40Z",
+  "status": 200,
+  "final_url": "https://toppersaleclub.shop/",
+  "title": "Black Friday sale",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 2458,
+  "ld_prices": [],
+  "card_prices": [
+   "Shoe Factory Plain White Casual Shoes Customizable $ 21.77",
+   "$ 21.77",
+   "Top Quality Unisex Designer Shoes Fashion White Sneakers Original Luxury Trend Walking Shoes $ 59.95",
+   "$ 59.95",
+   "Baby Daddy Shoes 2025 Autumn and Winter New Children's Leather Soft Sole Sports Shoes Boys Casual Shoes $ 58.05",
+   "$ 58.05",
+   "Best-selling Classic Designer Lace-up Round Non-slip Flat Outdoor Skateboard Shoes for Men $ 30.84",
+   "$ 30.84"
+  ],
+  "also_price_read": true
+ },
+ {
+  "url": "https://aldi.noblehart.shop/",
+  "visited_at": "2026-11-30T18:04:51Z",
+  "error": "Error: Page.goto: net::ERR_SSL_VERSION_OR_CIPHER_MISMATCH at https://aldi.noblehart.shop/\nCall log:\n  - navigating to \"https://aldi.noblehart.shop/\", waiting until \"domcontentloaded\"\n",
+  "final_url": null,
+  "also_price_read": true
+ },
+ {
+  "url": "https://zhqparlids.shop/",
+  "visited_at": "2026-11-30T18:04:54Z",
+  "error": "Error: Page.goto: net::ERR_SSL_VERSION_OR_CIPHER_MISMATCH at https://zhqparlids.shop/\nCall log:\n  - navigating to \"https://zhqparlids.shop/\", waiting until \"domcontentloaded\"\n",
+  "final_url": null,
+  "also_price_read": true
+ },
+ {
+  "url": "https://revolutionrace-bf.shop/",
+  "visited_at": "2026-11-30T18:04:57Z",
+  "status": 200,
+  "final_url": "https://revolutionrace-bf.shop/",
+  "title": "Awesome outdoor clothing & casual wear | RevolutionRace",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 3647,
+  "ld_prices": [],
+  "card_prices": [],
+  "also_price_read": true
+ },
+ {
+  "url": "https://maisonsmargiela.at/",
+  "visited_at": "2026-11-30T18:05:08Z",
+  "status": 200,
+  "final_url": "https://www.maisonsmargiela.at/",
+  "title": "Maison Margiela AT | Replica, MM6, Tabi Schuhe & GATs Sale",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 1934,
+  "ld_prices": [],
+  "card_prices": [
+   "KAPUZENSWEATSHIRT MIT UMGEKEHRTEM LOGO THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE €77.00",
+   "MAISON MARGIELA BLAZER AUS MOHAIRWOLLE THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE €85.00",
+   "3ER-PACK T-SHIRTS AUS BIO-JERSEY THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE €104.00",
+   "SWEATSHIRT MIT HANDGESCHRIEBENEM LOGO THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE €104.00",
+   "HOSE AUS KASCHMIRSTRICK THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE €104.00",
+   "MAISON MARGIELA TABI STIEFELETTEN THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE €90.00",
+   "MAISON MARGIELA MIDIROCK THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE €89.00",
+   "KAPUZENPULLOVER MIT GESTICKTEM LOGO THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE €76.00"
+  ],
+  "also_price_read": true
+ },
+ {
+  "url": "https://michaelskorsuk.com/",
+  "visited_at": "2026-11-30T18:05:17Z",
+  "status": 200,
+  "final_url": "https://www.michaelskorsuk.com/",
+  "title": "Michael Outlet Kors UK | Bags, Watches, Perfume & Handbags Sale",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 1724,
+  "ld_prices": [],
+  "card_prices": [
+   "STUDDED PAISLEY SCUBA MINI DRESS THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE £70.00",
+   "SATIN RACERBACK TANK TOP THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE £49.00",
+   "DARRAH LEOPARD PRINT CALF HAIR BOOT THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE £71.00",
+   "HAMILTON MODERNE SMALL FRINGED SUEDE SATCHEL £95.00",
+   "STUDDED SATIN ROMPER THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE £92.00",
+   "MILAN SUEDE BALLET FLAT THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE £64.00",
+   "NOEMIE SUEDE OVER-THE-KNEE BOOT THIS PRODUCT HAS MULTIPLE VARIANTS. THE OPTIONS MAY BE CHOSEN ON THE PRODUCT PAGE £94.00",
+   "HAMILTON MODERNE SMALL SIGNATURE LOGO SATCHEL £94.00"
+  ],
+  "also_price_read": true
+ },
+ {
+  "url": "https://asicssoutlet.pl/",
+  "visited_at": "2026-11-30T18:05:26Z",
+  "status": 200,
+  "final_url": "https://www.asicssoutlet.pl/",
+  "title": "ASICS Outlet Polska | Buty do biegania dla Damskie & Męskie",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 1727,
+  "ld_prices": [],
+  "card_prices": [
+   "GEL-NYC TEN PRODUKT MA WIELE WARIANTÓW. OPCJE MOŻNA WYBRAĆ NA STRONIE PRODUKTU ZŁ241.00",
+   "PRE EXCITE 10 PRZEDSZKOLE TEN PRODUKT MA WIELE WARIANTÓW. OPCJE MOŻNA WYBRAĆ NA STRONIE PRODUKTU ZŁ71.00",
+   "GT-1000 13 PRZEDSZKOLE TEN PRODUKT MA WIELE WARIANTÓW. OPCJE MOŻNA WYBRAĆ NA STRONIE PRODUKTU ZŁ91.00",
+   "ASICS GSG OD 1977 ROKU DAMSKA ZAŁOGA ADVENTURE TEN PRODUKT MA WIELE WARIANTÓW. OPCJE MOŻNA WYBRAĆ NA STRONIE PRODUKTU ZŁ43.00",
+   "DAMSKIE SPODENKI POLAROWE ASICS SUNDAY SANA TEN PRODUKT MA WIELE WARIANTÓW. OPCJE MOŻNA WYBRAĆ NA STRONIE PRODUKTU ZŁ43.00",
+   "KOSZULKA UWAŻNA TEN PRODUKT MA WIELE WARIANTÓW. OPCJE MOŻNA WYBRAĆ NA STRONIE PRODUKTU ZŁ55.00",
+   "TEREN ŻELOWY TEN PRODUKT MA WIELE WARIANTÓW. OPCJE MOŻNA WYBRAĆ NA STRONIE PRODUKTU ZŁ205.00",
+   "GEL-VENTURE 9 PRZEDSZKOLE TEN PRODUKT MA WIELE WARIANTÓW. OPCJE MOŻNA WYBRAĆ NA STRONIE PRODUKTU ZŁ71.00"
+  ],
+  "also_price_read": true
+ },
+ {
+  "url": "https://persols.us/",
+  "visited_at": "2026-11-30T18:05:35Z",
+  "status": 403,
+  "final_url": "https://persols.us/",
+  "title": "403 Forbidden",
+  "bot_wall": true,
+  "bot_markers": [],
+  "body_chars": 99,
+  "ld_prices": [],
+  "card_prices": [],
+  "also_price_read": true
+ },
+ {
+  "url": "https://hasbros.us/",
+  "visited_at": "2026-11-30T18:05:41Z",
+  "status": 403,
+  "final_url": "https://hasbros.us/",
+  "title": "Attention Required! | Cloudflare",
+  "bot_wall": true,
+  "bot_markers": [
+   "attention required"
+  ],
+  "body_chars": 687,
+  "ld_prices": [],
+  "card_prices": [],
+  "also_price_read": true
+ },
+ {
+  "url": "https://uggsbootsale.us.com/",
+  "visited_at": "2026-11-30T18:05:47Z",
+  "status": 200,
+  "final_url": "https://uggsbootsale.us.com/",
+  "title": "UGG – Boots, slippers & cozy gifts",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 3136,
+  "ld_prices": [],
+  "card_prices": [
+   "Free delivery on orders over $35",
+   "BESTSELLER Women's Ultra Mini Bailey Bow Original price $175.00 $34.99 80% off 4 colors",
+   "BESTSELLER Women's Tasman II Original price $130.00 $25.99 80% off 11 colors",
+   "BESTSELLER Women's Lowmel Original price $150.00 $29.99 80% off 7 colors",
+   "BESTSELLER Women's Bailey Bow II Original price $215.00 $42.99 80% off 2 colors",
+   "BESTSELLER Kids' Bailey Bow II Original price $165.00 $35.99 78% off 2 colors",
+   "BESTSELLER Women's Disquette Original price $125.00 $24.99 80% off 7 colors",
+   "BESTSELLER Kids' Tasman II Original price $90.00 $18.99 78% off 7 colors"
+  ],
+  "also_price_read": true
+ },
+ {
+  "url": "https://oneractiveblackfriday.com/",
+  "visited_at": "2026-11-30T18:05:57Z",
+  "status": 200,
+  "final_url": "https://www.oneractiveblackfriday.com/",
+  "title": "Oner Active Leggings US - Oner Active Black Friday Sale 2026",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 9210,
+  "ld_prices": [],
+  "card_prices": [
+   "20% Select options This product has multiple variants. The options may be chosen on the product page Compare Oner Active Cotton Fitted Vest with Grey Logo Light Grey Marl $30,00 Original price was: $30,00. $24,00 Current price is: $24,00.",
+   "20% Select options This product has multiple variants. The options may be chosen on the product page Compare Oner Active Foundations Oversized Cuffed Joggers with Oner Embroidery Petal Pink $68,00 Original price was: $68,00. $54,40 Current price is: $54,40.",
+   "20% Select options This product has multiple variants. The options may be chosen on the product page Compare Oner Active Jersey Tracksuit Straight Leg Joggers Ruby Red $65,00 Original price was: $65,00. $52,00 Current price is: $52,00.",
+   "20% Add to cart Compare Oner Active Varsity Long Crew Socks 1 Pack White / Moss Brown $15,00 Original price was: $15,00. $12,00 Current price is: $12,00.",
+   "20% Select options This product has multiple variants. The options may be chosen on the product page Compare Oner Active At Home Night Shorts Grey Marl $42,00 Original price was: $42,00. $33,60 Current price is: $33,60.",
+   "20% Add to cart Compare Oner Active Quilted Tote Bag Sand $65,00 Original price was: $65,00. $52,00 Current price is: $52,00.",
+   "20% Select options This product has multiple variants. The options may be chosen on the product page Compare Oner Active UnifiedMove™ Micro Bralette with Reflective Logo Black $42,00 Original price was: $42,00. $33,60 Current price is: $33,60.",
+   "20% Select options This product has multiple variants. The options may be chosen on the product page Compare Oner Active SoftMotion™ Shorts 6″ with White Logo Dark Racing Green $54,00 Original price was: $54,00. $43,20 Current price is: $43,20."
+  ],
+  "also_price_read": true
+ },
+ {
+  "url": "https://elbmarkt.com/",
+  "visited_at": "2026-11-30T18:06:09Z",
+  "status": 200,
+  "final_url": "https://elbmarkt.com/",
+  "title": "Elbmarkt – Technik, die zu Ihnen passt",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 11749,
+  "ld_prices": [],
+  "card_prices": [
+   "Angebot Bisher 1.647,40 € 10 % Rabatt · 164,40 € gespart Fabrikneu · Herstellergarantie Es gelten die Garantiebedingungen des jeweiligen Herstellers. 1.483,00 € inkl. MwSt.",
+   "Angebot Bisher 112,99 € 9,7 % Rabatt · 10,99 € gespart Fabrikneu · Herstellergarantie Es gelten die Garantiebedingungen des jeweiligen Herstellers. 102,00 € inkl. MwSt.",
+   "Angebot Bisher 86,52 € 4,1 % Rabatt · 3,52 € gespart Niedrigster Preis der letzten 30 Tage: 86,52 € Fabrikneu · Herstellergarantie Es gelten die Garantiebedingungen des jeweiligen Herstellers. 83,00 € inkl. MwSt.",
+   "Angebot Bisher 241,00 € 12 % Rabatt · 28,92 € gespart Fabrikneu · Herstellergarantie Es gelten die Garantiebedingungen des jeweiligen Herstellers. 212,08 € inkl. MwSt.",
+   "Angebot Bisher 148,12 € 10,2 % Rabatt · 15,12 € gespart Fabrikneu · Herstellergarantie Es gelten die Garantiebedingungen des jeweiligen Herstellers. 133,00 € inkl. MwSt.",
+   "Angebot Bisher 1.691,40 € 10 % Rabatt · 169,40 € gespart Fabrikneu · Herstellergarantie Es gelten die Garantiebedingungen des jeweiligen Herstellers. 1.522,00 € inkl. MwSt.",
+   "Angebot Bisher 588,20 € 10,1 % Rabatt · 59,20 € gespart Fabrikneu · Herstellergarantie Es gelten die Garantiebedingungen des jeweiligen Herstellers. 529,00 € inkl. MwSt.",
+   "EINHELL EINHELL TC-VC 2555, Nass-/Trockensauger (schwarz/rot) ● Verfügbar · Lieferung in 3–4 Werktagen Angebot Bisher 72,92 € 9,5 % Rabatt · 6,92 € gespart Fabrikneu · Herstellergarantie Es gelten die Garantiebedingungen des jeweiligen Herstellers. 66,00 € inkl. MwSt. Produkt ansehen"
+  ],
+  "also_price_read": true
+ },
+ {
+  "url": "https://scheitholz.store/",
+  "visited_at": "2026-11-30T18:06:16Z",
+  "status": 200,
+  "final_url": "https://scheitholz.store/",
+  "title": "Brennholz & Pellets Huber",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 4291,
+  "ld_prices": [],
+  "card_prices": [
+   "−22 % RZ Holzpellets 6 mm ENplus A1 & DINplus – 990 kg Palette (66 x 15 kg Sack) Noch keine Bewertungen Statt 495,00 € 386,10 € Produkt ansehen : RZ Holzpellets 6 mm ENplus A1 & DINplus – 990 kg Palette (66 x 15 kg Sack)",
+   "RZ Holzpellets 6 mm ENplus A1 & DINplus – 990 kg Palette (66 x 15 kg Sack) Noch keine Bewertungen Statt 495,00 € 386,10 € Produkt ansehen : RZ Holzpellets 6 mm ENplus A1 & DINplus – 990 kg Palette (66 x 15 kg Sack)",
+   "−27 % Biomac Energo Hard Top Hartholzbriketts Eiche & Buche – 1000 kg Palette (100 x 10 kg) Noch keine Bewertungen Statt 451,00 € 328,90 € Produkt ansehen : Biomac Energo Hard Top Hartholzbriketts Eiche & Buche – 1000 kg Palette (100 x 10 kg)",
+   "Biomac Energo Hard Top Hartholzbriketts Eiche & Buche – 1000 kg Palette (100 x 10 kg) Noch keine Bewertungen Statt 451,00 € 328,90 € Produkt ansehen : Biomac Energo Hard Top Hartholzbriketts Eiche & Buche – 1000 kg Palette (100 x 10 kg)",
+   "−22 % Brennholz Buche & Hainbuche 25 cm trocken & ofenfertig – 1,8 RM Palette (2,7 SRM) Noch keine Bewertungen Statt 440,00 € 343,20 € Produkt ansehen : Brennholz Buche & Hainbuche 25 cm trocken & ofenfertig – 1,8 RM Palette (2,7 SRM)",
+   "Brennholz Buche & Hainbuche 25 cm trocken & ofenfertig – 1,8 RM Palette (2,7 SRM) Noch keine Bewertungen Statt 440,00 € 343,20 € Produkt ansehen : Brennholz Buche & Hainbuche 25 cm trocken & ofenfertig – 1,8 RM Palette (2,7 SRM)",
+   "−22 % Greenheat Hartholzbriketts Buche A1 – 960 kg Palette (96 x 10 kg) Noch keine Bewertungen Statt 451,00 € 351,78 € Produkt ansehen : Greenheat Hartholzbriketts Buche A1 – 960 kg Palette (96 x 10 kg)",
+   "Greenheat Hartholzbriketts Buche A1 – 960 kg Palette (96 x 10 kg) Noch keine Bewertungen Statt 451,00 € 351,78 € Produkt ansehen : Greenheat Hartholzbriketts Buche A1 – 960 kg Palette (96 x 10 kg)"
+  ],
+  "also_price_read": true
+ },
+ {
+  "url": "https://weshowtech.de/",
+  "visited_at": "2026-11-30T18:06:25Z",
+  "status": 200,
+  "final_url": "https://weshowtech.de/",
+  "title": "Weshow Tech – Technik, Werkzeuge und Elektronik",
+  "bot_wall": false,
+  "bot_markers": [],
+  "body_chars": 9359,
+  "ld_prices": [],
+  "card_prices": [
+   "MÄRKLIN Märklin 081874 Z Startset Museumszug Vorbild: 1 Museumsdampflokomotive 24 009. 1 Gepäckwagen Pwi, 1 Durchgangswagen 1./2. ● Lieferbar · 2–3 Werktage nach Zahlungseingang 147,90 € −15 % Niedrigster Preis der letzten 30 Tage: 174,00 € inkl. MwSt., versandkostenfrei Produkt ansehen →",
+   "147,90 € −15 % Niedrigster Preis der letzten 30 Tage: 174,00 € inkl. MwSt., versandkostenfrei",
+   "DELONGHI DeLonghi Magnifica S Ecam 22.110.SB Kaffeevollautomat Silber-Schwarz Grosse Leistung, geringer Platzbedarf. ● Lieferbar · 2–3 Werktage nach Zahlungseingang 192,95 € −15 % Niedrigster Preis der letzten 30 Tage: 227,00 € inkl. MwSt., versandkostenfrei Produkt ansehen →",
+   "192,95 € −15 % Niedrigster Preis der letzten 30 Tage: 227,00 € inkl. MwSt., versandkostenfrei",
+   "153,00 € −15 % Niedrigster Preis der letzten 30 Tage: 180,00 € inkl. MwSt., versandkostenfrei",
+   "252,45 € −15 % Niedrigster Preis der letzten 30 Tage: 297,00 € inkl. MwSt., versandkostenfrei",
+   "819,00 € −10 % Niedrigster Preis der letzten 30 Tage: 910,00 € inkl. MwSt., versandkostenfrei",
+   "175,95 € −15 % Niedrigster Preis der letzten 30 Tage: 207,00 € inkl. MwSt., versandkostenfrei"
+  ],
+  "also_price_read": true
+ }
+]

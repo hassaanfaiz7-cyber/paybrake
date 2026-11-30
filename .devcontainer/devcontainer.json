@@ -13,9 +13,11 @@
     }
   },
   // 1) PayBrake with the server extra (editable, plus pytest)
-  // 2) the Linux system libraries headless Chromium needs (paybrake setup installs only the browser)
+  // 2) the Linux system libraries headless Chromium needs (paybrake setup installs only the browser).
+  //    The base image ships a Yarn apt source whose signing key has expired, which makes apt-get update
+  //    (and so install-deps) fail; PayBrake doesn't use Yarn, so that source is removed first.
   // 3) paybrake setup: headless Chromium + model load check
-  "postCreateCommand": "python -m pip install --upgrade pip && python -m pip install -e '.[server,dev]' && python -m playwright install-deps chromium && paybrake setup",
+  "postCreateCommand": "sudo rm -f /etc/apt/sources.list.d/yarn.list && python -m pip install --upgrade pip && python -m pip install -e '.[server,dev]' && python -m playwright install-deps chromium && paybrake setup",
   "forwardPorts": [8000],
   "portsAttributes": {
     "8000": { "label": "PayBrake API", "onAutoForward": "silent" }
