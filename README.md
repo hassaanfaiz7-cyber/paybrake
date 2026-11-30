@@ -6,7 +6,7 @@ PayBrake checks a store right before an AI agent pays. It asks three questions: 
 tricked by hidden text on the page, and does the purchase match what the user asked for? It answers
 **allow**, **step_up** (pause and ask the user) or **block**, with plain-language reasons the user can read.
 
-![PayBrake demo](docs/demo.gif)
+![PayBrake demo](https://raw.githubusercontent.com/hassaanfaiz7-cyber/paybrake/main/docs/demo.gif)
 
 > Early prototype: tested on fictional local stores only. Not for production use yet.
 

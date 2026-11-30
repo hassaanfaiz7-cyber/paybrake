@@ -20,6 +20,11 @@ classifiers = [
 # Base install = the lightweight client only (no browser, no ML).
 dependencies = ["httpx>=0.27"]
 
+[project.urls]
+Homepage = "https://github.com/hassaanfaiz7-cyber/paybrake"
+Repository = "https://github.com/hassaanfaiz7-cyber/paybrake"
+Issues = "https://github.com/hassaanfaiz7-cyber/paybrake/issues"
+
 [project.optional-dependencies]
 server = [
     "fastapi>=0.110",
