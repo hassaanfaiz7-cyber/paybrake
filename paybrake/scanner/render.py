@@ -9,6 +9,7 @@ headers, default user agent: no stealth, no spoofing), but ONLY through a local 
 vetted, so the SSRF rules still apply to the page, CSS files, scripts and redirects, and Chromium never
 does its own DNS lookup (no DNS-rebinding gap). Loopback is proxied too (Playwright adds <-loopback>).
 """
+import logging
 import queue
 import re
 import selectors
@@ -22,7 +23,11 @@ from bs4 import BeautifulSoup
 
 from paybrake.scanner.fetch import FetchError, FetchResult, resolve_safe
 
+log = logging.getLogger(__name__)
+
 RENDER_TIMEOUT_MS = 10_000
+SETTLE_MS = 1_500  # Part L: after DOMContentLoaded, let scripts add/hide content: until the network is
+                   # quiet, at most this long (no waiting for the "load" event and slow third-party scripts)
 LAUNCH_TIMEOUT_S = 60
 MAX_SUBREQUESTS = 40
 SKIP_RESOURCES = {"image", "media", "font"}
@@ -241,6 +246,9 @@ class VettingProxy(socketserver.ThreadingTCPServer):
         super().__init__(("127.0.0.1", 0), _ProxyHandler)
         threading.Thread(target=self.serve_forever, name="render-proxy", daemon=True).start()
 
+    def handle_error(self, request, client_address):  # a client hanging up mid-request: not worth a traceback
+        log.debug("render proxy: request from %s failed", client_address, exc_info=True)
+
     @property
     def url(self) -> str:
         return f"http://127.0.0.1:{self.server_address[1]}"
@@ -363,9 +371,13 @@ def _render(url: str, cache: dict[str, FetchResult]) -> dict:
     try:
         page = context.new_page()
         page.route("**/*", handle)
-        response = page.goto(url, timeout=RENDER_TIMEOUT_MS, wait_until="load")
+        response = page.goto(url, timeout=RENDER_TIMEOUT_MS, wait_until="domcontentloaded")
         if response is None:
             raise RuntimeError("no response")
+        try:
+            page.wait_for_load_state("networkidle", timeout=SETTLE_MS)
+        except Exception:  # still busy after the settle time: read the page as it is now
+            pass
         return {"groups": page.evaluate(HIDDEN_TEXT_JS), "html": page.content(), "title": page.title(),
                 "status": response.status, "final_url": page.url}
     finally:

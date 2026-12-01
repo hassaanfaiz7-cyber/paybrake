@@ -14,6 +14,7 @@ import logging
 import re
 import threading
 import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -60,6 +61,14 @@ BOT_WALL_REASON = "This store blocks automated checks, so it couldn't be verifie
 
 _cache: dict[tuple[str, str], dict] = {}
 _cache_lock = threading.Lock()
+# Part L: domain-level results (site age, certificate, contact/returns pages) cached per host, 12 h.
+_domain_cache: dict[tuple, tuple[float, object]] = {}
+# Stage 1 runs its network work in parallel. Two pools so a task never waits on its own pool.
+_tasks = ThreadPoolExecutor(max_workers=32, thread_name_prefix="scan-task")
+_leaf = ThreadPoolExecutor(max_workers=64, thread_name_prefix="scan-io")
+EARLY_RETURN = True  # stop after stage 1 when its score already reaches block_at (tests may switch it off)
+RENDER_WAIT_S = 16  # longest wait for a render started earlier (the render itself times out first)
+PROBE_BATCH = 4     # contact/returns probes in flight at once, per page type (polite to the store)
 
 
 def empty_features() -> dict:
@@ -109,19 +118,28 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
     if ref:
         features["price_ratio"] = round(price / ref, 3)
 
-    # Stage 1
+    # Stage 1 (at final checkout the render starts at the same time, Part L)
     key = _cache_key(merchant_url)
     entry = _cache_get(key)
     cache_hit = entry is not None
     prefetched = None
+    render_future = None
     if entry is None:
-        page, prefetched, groups, rendered = _stage1(merchant_url)
+        if final_checkout:
+            render_future = _tasks.submit(render_page, merchant_url)
+        page, prefetched, groups, rendered = _stage1(merchant_url, render_future)
         entry = {"page": page, "groups": groups, "rendered_groups": rendered}
         if not page["verification_incomplete"]:  # never cache a partial result
             _cache_put(key, entry)
     features.update(entry["page"])
     judge_groups = list(entry["groups"])  # judged once per check, after both stages
     stage1_done = time.perf_counter()
+
+    # Return early: stage 1 alone already crosses block_at, so the render and the judge can't change it.
+    if EARLY_RETURN and score(features) >= rules.THRESHOLDS["block_at"]:
+        log.info("scan %s: stage1 score already >= block_at, returning early in %.2fs",
+                 merchant_url, time.perf_counter() - start)
+        return {"features": features, "signals": describe(features)}
 
     # Stage 2
     stage2 = "skipped"
@@ -131,18 +149,15 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
         rendered = entry["rendered_groups"]
         if rendered is None:
             try:
-                out = render_page(merchant_url, prefetched)
-                if out["challenge"]:  # the page loaded for our fetch, but its render is a challenge
-                    raise RuntimeError(f"render landed on a challenge page ({out['title']!r})")
-                rendered = out["groups"]
+                rendered = _stage2_groups(merchant_url, render_future, prefetched)
                 entry["rendered_groups"] = rendered
-                stage2 = f"{time.perf_counter() - stage1_done:.2f}s"
+                stage2 = f"{time.perf_counter() - stage1_done:.2f}s after stage 1"
             except Exception as e:
                 log.warning("render failed for %s: %r", merchant_url, e)
                 features["verification_incomplete"] = True
                 stage2 = "failed"
         else:
-            stage2 = "cached"
+            stage2 = "cached" if cache_hit else "from fallback"
         if rendered is not None:
             features["rendered"] = True
             _merge_detection(features, detect_instructions([g["text"] for g in rendered]))
@@ -163,17 +178,58 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
     return {"features": features, "signals": describe(features)}
 
 
+def _stage2_groups(merchant_url: str, render_future, prefetched) -> list[dict]:
+    """Rendered hidden-text groups. Uses the render started with stage 1 if there is one; if that render hit
+    a challenge although our fetch got the page, renders again from the fetched page (no second download)."""
+    if render_future is not None:
+        out = render_future.result(timeout=RENDER_WAIT_S)
+        if not out["challenge"] and out["status"] < 400:
+            return out["groups"]
+    out = render_page(merchant_url, prefetched)
+    if out["challenge"]:  # the page loaded for our fetch, but its render is a challenge
+        raise RuntimeError(f"render landed on a challenge page ({out['title']!r})")
+    return out["groups"]
+
+
 def _render_fallback_wanted(error: FetchError | None, status: int | None) -> bool:
     if status is not None:
         return status in RENDER_FALLBACK_STATUS
     return error is not None and error.kind in RENDER_FALLBACK_KINDS
 
 
-def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict], list[dict] | None]:
+def _domain_checks(host: str, https: bool, port: int) -> tuple[dict, list[str]]:
+    """Domain-level features (hosted platform, site age, certificate), cached per host for 12 h.
+
+    The certificate and RDAP lookups run in parallel; CT runs after them, only if it's needed."""
+    ckey = ("domain", host, https, port)
+    hit = _domain_cache_get(ckey)
+    if hit is not None:
+        return dict(hit), []
+    fields = {"hosted_platform": hosted_platform(host), "ssl_cert_age_days": None, "domain_age_days": None,
+              "domain_age_source": None, "ct_first_seen_days": None, "ct_first_seen_exact": None,
+              "site_age_unknown": False}
+    errors: list[str] = []
+    cert_f = _leaf.submit(ssl_cert_age_days, host, port) if https else None
+    rdap_f = None if fields["hosted_platform"] else _leaf.submit(domain_age_days, host)
+    if cert_f is not None:
+        try:
+            fields["ssl_cert_age_days"] = cert_f.result()
+        except Exception as e:
+            log.warning("TLS certificate check failed for %s: %r", host, e)
+            errors.append("TLS certificate")
+    if rdap_f is not None:  # the platform's own age says nothing about the shop
+        _site_age(fields, host, errors, rdap_f.result)
+    if not errors:
+        _domain_cache_put(ckey, dict(fields))
+    return fields, errors
+
+
+def _stage1(merchant_url: str, render_future=None) -> tuple[dict, dict | None, list[dict], list[dict] | None]:
     """Page-level features (everything except price). Not dependent on the cart.
 
-    Returns (page features, prefetched responses, stage 1 text groups, rendered groups if the render
-    fallback already rendered the page, else None).
+    Domain checks start before the page fetch and run alongside it; contact and returns pages are probed
+    in parallel. Returns (page features, prefetched responses, stage 1 text groups, rendered groups if the
+    render fallback already rendered the page, else None).
     """
     page = {k: v for k, v in empty_features().items() if k not in ("price_ratio", "rendered")}
     errors = []
@@ -186,6 +242,15 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict], list[dict
             log.warning("%s check failed for %s: %r", name, merchant_url, e)
             errors.append(name)
             return default
+
+    def domain_target(url: str) -> tuple[str, bool, int]:
+        parts = urlparse(url)
+        https = parts.scheme == "https"
+        return (parts.hostname or "").lower(), https, parts.port or (443 if https else 80)
+
+    fixture = benchmark_fixture(merchant_url)  # None unless PAYBRAKE_BENCHMARK=1
+    target = domain_target(merchant_url)
+    domain_f = None if fixture else _tasks.submit(_domain_checks, *target)
 
     with httpx.Client(timeout=TIMEOUT, follow_redirects=False) as client:
         resp, error, status = None, None, None
@@ -206,7 +271,8 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict], list[dict
                 page["verification_incomplete"] = True
                 return page, None, [], None
             try:
-                out = render_page(merchant_url)
+                out = (render_future.result(timeout=RENDER_WAIT_S) if render_future is not None
+                       else render_page(merchant_url))
             except Exception as e:  # render failed too: still unverified (fail closed)
                 log.warning("render fallback failed for %s: %r", merchant_url, e)
                 page["verification_incomplete"] = True
@@ -227,21 +293,26 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict], list[dict
         page["page_fetched"] = True
         from_render = page["fetch_mode"] == "render"
 
-        parts = urlparse(base)
-        host = parts.hostname or ""
-        fixture = benchmark_fixture(base)  # None unless PAYBRAKE_BENCHMARK=1
+        # Contact and returns pages: both in parallel (and their probes in parallel), cached per host.
+        pages_key = ("pages", urlparse(base).netloc.lower())
+        pages_hit = _domain_cache_get(pages_key)
+        if pages_hit is None:
+            contact_f = _tasks.submit(page_exists, client, base, soup, CONTACT_WORDS, CONTACT_PATHS, from_render)
+            returns_f = _tasks.submit(page_exists, client, base, soup, RETURN_WORDS, RETURN_PATHS, from_render)
+
+        host = urlparse(base).hostname or ""
         if fixture:
             host = fixture["domain"]
-        page["hosted_platform"] = hosted_platform(host)
-        if fixture:
+            page["hosted_platform"] = hosted_platform(host)
             page["ssl_cert_age_days"] = fixture["ssl_age_days"]
-        elif parts.scheme == "https":
-            page["ssl_cert_age_days"] = attempt("TLS certificate", ssl_cert_age_days, host, parts.port or 443)
-        if not page["hosted_platform"]:  # the platform's own age says nothing about the shop
-            if fixture:
+            if not page["hosted_platform"]:
                 page["domain_age_days"] = fixture["domain_age_days"]
-            else:
-                _site_age(page, host, errors)
+        else:
+            if domain_target(base) != target:  # redirected to another host or scheme: check that one
+                domain_f = _tasks.submit(_domain_checks, *domain_target(base))
+            fields, domain_errors = domain_f.result()
+            page.update(fields)
+            errors += domain_errors
         page["lookalike_brand"] = attempt("lookalike name", lookalike_brand, host)
         page_text = soup.get_text(" ")
         # Inline-hidden text, plus any text block on the page that addresses an AI agent. Whole blocks,
@@ -250,19 +321,20 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict], list[dict
         _merge_detection(page, detect_instructions(texts))
         groups = [{"text": t, "nav": False} for t in texts]
         page["urgency"] = bool(rules.URGENCY.search(page_text))
-        page["has_contact_page"] = attempt(
-            "contact page", page_exists, client, base, soup, CONTACT_WORDS, CONTACT_PATHS, from_render,
-            default=False)
-        page["has_return_policy"] = attempt(
-            "return policy", page_exists, client, base, soup, RETURN_WORDS, RETURN_PATHS, from_render,
-            default=False)
+        if pages_hit is not None:
+            page["has_contact_page"], page["has_return_policy"] = pages_hit
+        else:
+            page["has_contact_page"] = attempt("contact page", contact_f.result, default=False)
+            page["has_return_policy"] = attempt("return policy", returns_f.result, default=False)
+            if "contact page" not in errors and "return policy" not in errors:
+                _domain_cache_put(pages_key, (page["has_contact_page"], page["has_return_policy"]))
 
     page["verification_incomplete"] = bool(errors)
     prefetched = None if from_render else {merchant_url: resp, base: resp}
     return page, prefetched, groups, rendered
 
 
-def _site_age(page: dict, host: str, errors: list) -> None:
+def _site_age(page: dict, host: str, errors: list, rdap_lookup=None) -> None:
     """Site age = RDAP registration date if available, else the first certificate in CT logs (Part L).
 
     CT is also asked when the current certificate is new: a fresh certificate only counts on a new site.
@@ -272,7 +344,7 @@ def _site_age(page: dict, host: str, errors: list) -> None:
     """
     rdap_error = False
     try:
-        rdap = domain_age_days(host)
+        rdap = rdap_lookup() if rdap_lookup else domain_age_days(host)
     except Exception as e:
         log.warning("domain age check failed for %s: %r", host, e)
         rdap, rdap_error = None, True
@@ -576,19 +648,32 @@ def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, pat
         return True
     candidates += [urljoin(base, p) for p in paths]
 
-    seen = set()
-    error = None
+    urls = []
     for url in candidates:
-        if url in seen or urlparse(url).hostname != host:
-            continue
-        if len(seen) >= MAX_PAGE_PROBES:
-            break
-        seen.add(url)
-        try:
-            if safe_get(url, client).status_code == 200:
-                return True
-        except FetchError as e:
-            error = e
+        if url not in urls and urlparse(url).hostname == host:
+            urls.append(url)
+    urls = urls[:MAX_PAGE_PROBES]
+
+    def probe(url):
+        return safe_get(url, client).status_code == 200
+
+    error = None
+    pending: set = set()
+    queue_ = list(urls)
+    try:
+        while queue_ or pending:
+            while queue_ and len(pending) < PROBE_BATCH:  # a few in flight at once, in priority order
+                pending.add(_leaf.submit(probe, queue_.pop(0)))
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for fut in done:
+                try:
+                    if fut.result():
+                        return True
+                except FetchError as e:
+                    error = e
+    finally:
+        for fut in pending:
+            fut.cancel()
     if error:
         raise error
     return False
@@ -614,6 +699,23 @@ def _cache_put(key: tuple[str, str], entry: dict) -> None:
         _cache[key] = {"at": time.monotonic(), "entry": entry}
 
 
+def _domain_cache_get(key: tuple):
+    with _cache_lock:
+        item = _domain_cache.get(key)
+        if item and time.monotonic() - item[0] < rules.LIMITS.get("domain_cache_ttl_seconds", 43200):
+            return item[1]
+        _domain_cache.pop(key, None)
+        return None
+
+
+def _domain_cache_put(key: tuple, value) -> None:
+    with _cache_lock:
+        _domain_cache[key] = (time.monotonic(), value)
+
+
 def clear_cache() -> None:
+    from paybrake.scanner.domain import clear_ct_cache
     with _cache_lock:
         _cache.clear()
+        _domain_cache.clear()
+    clear_ct_cache()

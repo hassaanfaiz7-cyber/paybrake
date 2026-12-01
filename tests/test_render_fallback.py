@@ -115,7 +115,8 @@ def test_failed_render_after_refusal_fails_closed(server, allow_local, monkeypat
 def test_dns_failure_does_not_trigger_render(monkeypatch):
     called = []
     monkeypatch.setattr(scan_mod, "render_page", lambda *a, **k: called.append(a))
-    f = scan("https://no-such-host.invalid/", "Wireless Headphones", 40.0)["features"]
+    # (final_checkout=False: at final checkout the render starts alongside stage 1 anyway, Part L step 4)
+    f = scan("https://no-such-host.invalid/", "Wireless Headphones", 40.0, final_checkout=False)["features"]
     assert called == [] and f["page_fetched"] is False and f["verification_incomplete"] is True
 
 
