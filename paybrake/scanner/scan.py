@@ -59,7 +59,8 @@ RENDER_FALLBACK_STATUS = {401, 403, 406, 429, 503}
 RENDER_FALLBACK_KINDS = {"transport", "too_large", "read_timeout"}
 BOT_WALL_REASON = "This store blocks automated checks, so it couldn't be verified."
 # Per-check fields (depend on the cart, not the page): never stored in or taken from the page cache.
-CART_FIELDS = ("price_ratio", "currency", "price_usd", "currency_unconverted", "rendered")
+CART_FIELDS = ("price_ratio", "currency", "price_usd", "currency_unconverted", "price_market_unsupported",
+               "rendered")
 
 _cache: dict[tuple[str, str], dict] = {}
 _cache_lock = threading.Lock()
@@ -80,6 +81,7 @@ def empty_features() -> dict:
         "currency": "USD",                  # Part L: the cart's currency (ISO code)
         "price_usd": None,                  # the cart price converted to USD for the price-ratio check
         "currency_unconverted": False,      # no exchange rate: the price-ratio check was skipped
+        "price_market_unsupported": False,  # no reference prices for this currency's market: check skipped
         "hidden_instruction": False,
         "hidden_instruction_score": None,   # highest detector score on the page (None if no model)
         "hidden_instruction_method": None,  # "model" or "keywords" (fallback): which rule flagged it
@@ -126,6 +128,8 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
         usd = currency.to_usd(price, features["currency"])
         if usd is None:  # skip ONLY the price-ratio check, with a reason; no other effect
             features["currency_unconverted"] = True
+        elif not currency.comparable(features["currency"]):
+            features["price_market_unsupported"] = True  # US reference prices don't fit this market (e.g. PKR)
         else:
             features["price_usd"] = round(usd, 2)
             features["price_ratio"] = round(usd / ref, 3)
@@ -398,6 +402,8 @@ def describe(features: dict) -> list[str]:
         signals.append(f"Price is {round((1 - ratio) * 100)}% below the usual price")
     if features.get("currency_unconverted"):
         signals.append("Couldn't convert currency, price not compared")
+    if features.get("price_market_unsupported"):
+        signals.append(f"Price not compared: no reference price for this market ({features['currency']})")
     if features.get("bot_wall"):
         signals.append(BOT_WALL_REASON)
     elif not features["page_fetched"]:

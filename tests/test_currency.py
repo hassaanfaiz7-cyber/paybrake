@@ -44,18 +44,13 @@ def run(url, price, code=None):
     return r["features"], r["signals"]
 
 
-def test_pkr_price_is_converted(store, rates):
-    ref = reference_price("Wireless Headphones")
-    f, signals = run(store, ref * 280, "PKR")  # the usual price, in rupees
-    assert f["currency"] == "PKR" and f["price_usd"] == pytest.approx(ref) and f["price_ratio"] == 1.0
-    assert decide(score(f), f) == "allow"
-
-
-def test_pkr_scam_price_is_caught(store, rates):
-    ref = reference_price("Wireless Headphones")
-    f, signals = run(store, ref * 280 * 0.1, "PKR")  # 90 % off: before Part L this looked like 28x the price
-    assert f["price_ratio"] == pytest.approx(0.1)
-    assert "Price is 90% below the usual price" in signals
+def test_pkr_price_is_not_compared(store, rates):
+    # Part L decision: US reference prices don't fit the Pakistani market (legit PKR prices looked 75-82 %
+    # "below the usual price"), so the price-ratio check is skipped for PKR, with a visible reason.
+    f, signals = run(store, 3890.0, "PKR")
+    assert f["price_ratio"] is None and f["price_market_unsupported"] is True
+    assert "Price not compared: no reference price for this market (PKR)" in signals
+    assert score(f) == 0 and decide(score(f), f) == "allow"  # no other effect
 
 
 def test_eur_price_is_converted(store, rates):
@@ -72,7 +67,7 @@ def test_unknown_code_skips_only_the_price_check(store, rates):
 
 def test_rates_unavailable_skips_only_the_price_check(store, monkeypatch):
     monkeypatch.setattr(currency, "usd_rates", lambda: None)
-    f, signals = run(store, 1000.0, "PKR")
+    f, signals = run(store, 1000.0, "GBP")
     assert f["currency_unconverted"] is True and NO_CONVERSION in signals and score(f) == 0
 
 
