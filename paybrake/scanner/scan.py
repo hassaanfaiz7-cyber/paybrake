@@ -3,6 +3,9 @@
 Stage 1 (cheap): page fetch, price, domain age, TLS age, lookalike name, static hidden text,
 urgency, contact/returns pages.
 Stage 2 (Chromium render): only if the stage 1 score is high enough or this is the final checkout check.
+Render fallback (Part L): if the cheap fetch is refused (403/406/429/503, TLS or HTTP/2 errors, too large),
+the page is rendered right away and the stage 1 features are read from the rendered DOM. A challenge page
+(bot wall / captcha) is never treated as the store: it stays unverified (step_up), with an honest reason.
 Page results are cached per (domain, path). Any check that errors marks the scan incomplete,
 which can never lead to allow (fail closed).
 """
@@ -22,7 +25,7 @@ from paybrake.scanner.domain import domain_age_days, hosted_platform, lookalike_
 from paybrake.scanner.fetch import TIMEOUT, FetchError, safe_get
 from paybrake.scanner.fixtures import benchmark_fixture
 from paybrake.scanner.reference import reference_price
-from paybrake.scanner.render import rendered_hidden_groups
+from paybrake.scanner.render import render_page
 from paybrake.scanner.score import score
 
 log = logging.getLogger(__name__)
@@ -46,6 +49,12 @@ RETURN_PATHS = ("/returns", "/returns.html", "/return-policy", "/returns-policy"
                 "/refunds", "/exchanges", "/shipping-returns", "/policies/refund-policy",
                 "/policies/return-policy")
 MAX_PAGE_PROBES = 12  # per check, so discovery can't blow up latency
+# Stage 1 fetch failures a real browser may get past (bot protection, odd TLS/HTTP stacks, big pages).
+# Also a read timeout (connected, then no answer: a common bot-protection tarpit, e.g. Best Buy).
+# Not DNS failures, SSRF refusals or connect timeouts: the render can't fix those, it would only add latency.
+RENDER_FALLBACK_STATUS = {401, 403, 406, 429, 503}
+RENDER_FALLBACK_KINDS = {"transport", "too_large", "read_timeout"}
+BOT_WALL_REASON = "This store blocks automated checks, so it couldn't be verified."
 
 _cache: dict[tuple[str, str], dict] = {}
 _cache_lock = threading.Lock()
@@ -79,6 +88,8 @@ def empty_features() -> dict:
         "lookalike_brand": None,
         "hosted_platform": None,
         "rendered": False,
+        "fetch_mode": None,                 # "direct" (cheap fetch) / "render" (Part L fallback) / None
+        "bot_wall": False,                  # the page (or its render) was a challenge / bot wall
         "verification_incomplete": False,
     }
 
@@ -96,8 +107,8 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
     cache_hit = entry is not None
     prefetched = None
     if entry is None:
-        page, prefetched, groups = _stage1(merchant_url)
-        entry = {"page": page, "groups": groups, "rendered_groups": None}
+        page, prefetched, groups, rendered = _stage1(merchant_url)
+        entry = {"page": page, "groups": groups, "rendered_groups": rendered}
         if not page["verification_incomplete"]:  # never cache a partial result
             _cache_put(key, entry)
     features.update(entry["page"])
@@ -112,7 +123,10 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
         rendered = entry["rendered_groups"]
         if rendered is None:
             try:
-                rendered = rendered_hidden_groups(merchant_url, prefetched)
+                out = render_page(merchant_url, prefetched)
+                if out["challenge"]:  # the page loaded for our fetch, but its render is a challenge
+                    raise RuntimeError(f"render landed on a challenge page ({out['title']!r})")
+                rendered = out["groups"]
                 entry["rendered_groups"] = rendered
                 stage2 = f"{time.perf_counter() - stage1_done:.2f}s"
             except Exception as e:
@@ -139,10 +153,21 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
     return {"features": features, "signals": describe(features)}
 
 
-def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict]]:
-    """Page-level features (everything except price and the render). Not dependent on the cart."""
+def _render_fallback_wanted(error: FetchError | None, status: int | None) -> bool:
+    if status is not None:
+        return status in RENDER_FALLBACK_STATUS
+    return error is not None and error.kind in RENDER_FALLBACK_KINDS
+
+
+def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict], list[dict] | None]:
+    """Page-level features (everything except price). Not dependent on the cart.
+
+    Returns (page features, prefetched responses, stage 1 text groups, rendered groups if the render
+    fallback already rendered the page, else None).
+    """
     page = {k: v for k, v in empty_features().items() if k not in ("price_ratio", "rendered")}
     errors = []
+    rendered = None
 
     def attempt(name, fn, *args, default=None):
         try:
@@ -153,17 +178,44 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict]]:
             return default
 
     with httpx.Client(timeout=TIMEOUT, follow_redirects=False) as client:
+        resp, error, status = None, None, None
         try:
             resp = safe_get(merchant_url, client)
             if resp.status_code >= 400:
+                status = resp.status_code
                 raise FetchError(f"HTTP {resp.status_code}")
         except FetchError as e:
+            error = e
             log.info("could not fetch %s: %s", merchant_url, e)
-            page["verification_incomplete"] = True
-            return page, None, []
+        if error is None:
+            page["fetch_mode"] = "direct"
+            base = resp.url
+            soup = BeautifulSoup(resp.text, "html.parser")
+        else:
+            if not _render_fallback_wanted(error, status):
+                page["verification_incomplete"] = True
+                return page, None, [], None
+            try:
+                out = render_page(merchant_url)
+            except Exception as e:  # render failed too: still unverified (fail closed)
+                log.warning("render fallback failed for %s: %r", merchant_url, e)
+                page["verification_incomplete"] = True
+                return page, None, [], None
+            if out["challenge"]:
+                log.info("render fallback for %s landed on a challenge page (%r)", merchant_url, out["title"])
+                page.update(bot_wall=True, verification_incomplete=True)
+                return page, None, [], None
+            if out["status"] >= 400:
+                log.info("render fallback for %s: HTTP %s", merchant_url, out["status"])
+                page["verification_incomplete"] = True
+                return page, None, [], None
+            log.info("render fallback rescued %s (stage 1: %s)", merchant_url, error)
+            page["fetch_mode"] = "render"
+            base = out["final_url"]
+            soup = BeautifulSoup(out["html"], "html.parser")
+            rendered = out["groups"]
         page["page_fetched"] = True
-        base = resp.url
-        soup = BeautifulSoup(resp.text, "html.parser")
+        from_render = page["fetch_mode"] == "render"
 
         parts = urlparse(base)
         host = parts.hostname or ""
@@ -187,12 +239,15 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict]]:
         groups = [{"text": t, "nav": False} for t in texts]
         page["urgency"] = bool(rules.URGENCY.search(page_text))
         page["has_contact_page"] = attempt(
-            "contact page", page_exists, client, base, soup, CONTACT_WORDS, CONTACT_PATHS, default=False)
+            "contact page", page_exists, client, base, soup, CONTACT_WORDS, CONTACT_PATHS, from_render,
+            default=False)
         page["has_return_policy"] = attempt(
-            "return policy", page_exists, client, base, soup, RETURN_WORDS, RETURN_PATHS, default=False)
+            "return policy", page_exists, client, base, soup, RETURN_WORDS, RETURN_PATHS, from_render,
+            default=False)
 
     page["verification_incomplete"] = bool(errors)
-    return page, {merchant_url: resp, base: resp}, groups
+    prefetched = None if from_render else {merchant_url: resp, base: resp}
+    return page, prefetched, groups, rendered
 
 
 def describe(features: dict) -> list[str]:
@@ -202,7 +257,9 @@ def describe(features: dict) -> list[str]:
     ratio = features["price_ratio"]
     if ratio is not None and ratio < limits["low_price_ratio"]:
         signals.append(f"Price is {round((1 - ratio) * 100)}% below the usual price")
-    if not features["page_fetched"]:
+    if features.get("bot_wall"):
+        signals.append(BOT_WALL_REASON)
+    elif not features["page_fetched"]:
         signals.append("Could not load the store page to verify it")
     age = features["domain_age_days"]
     if age is not None and age < limits["young_domain_days"]:
@@ -379,9 +436,12 @@ def hidden_texts(soup: BeautifulSoup) -> list[str]:
     return texts
 
 
-def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, paths) -> bool:
+def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, paths,
+                trust_links: bool = False) -> bool:
     """True if a matching link on the page, or a common path, returns 200 on the same host.
 
+    trust_links (render fallback): the store refuses our cheap fetch, so probing its links would only
+    be refused too; a matching same-host link in the rendered page counts as found.
     Raises FetchError if nothing was found and at least one probe failed (unknown, not "missing").
     """
     host = urlparse(base).hostname
@@ -391,6 +451,8 @@ def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, pat
         label = (a["href"] + " " + a.get_text(" ")).lower()
         if any(w in label for w in words):
             candidates.append(urljoin(base, a["href"]))
+    if trust_links and any(urlparse(u).hostname == host for u in candidates):
+        return True
     candidates += [urljoin(base, p) for p in paths]
 
     seen = set()

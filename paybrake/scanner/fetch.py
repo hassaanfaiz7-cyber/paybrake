@@ -10,11 +10,15 @@ from paybrake.env import env
 
 TIMEOUT = 5.0
 MAX_REDIRECTS = 3
-MAX_BYTES = 2 * 1024 * 1024
+MAX_BYTES = 8 * 1024 * 1024  # Part L: raised from 2 MB (big brand pages, e.g. Samsung, are 2-5 MB)
 
 
 class FetchError(Exception):
-    pass
+    """kind: dns / refused (SSRF rule) / unsupported / timeout / read_timeout / too_large / transport / redirects."""
+
+    def __init__(self, message: str, kind: str | None = None):
+        super().__init__(message)
+        self.kind = kind
 
 
 @dataclass
@@ -46,11 +50,11 @@ def resolve_safe(host: str, port: int) -> str:
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror as e:
-        raise FetchError(f"cannot resolve {host}: {e}") from e
+        raise FetchError(f"cannot resolve {host}: {e}", "dns") from e
     ips = list(dict.fromkeys(info[4][0] for info in infos))
     bad = [ip for ip in ips if not ip_allowed(ip)]
     if not ips or bad:
-        raise FetchError(f"refusing to connect to {host}: non-public address {', '.join(bad)}")
+        raise FetchError(f"refusing to connect to {host}: non-public address {', '.join(bad)}", "refused")
     return ips[0]
 
 
@@ -66,7 +70,7 @@ def safe_get(url: str, client: httpx.Client | None = None) -> FetchResult:
                 url = urljoin(url, location)  # re-checked on the next hop
                 continue
             return resp
-        raise FetchError(f"too many redirects (max {MAX_REDIRECTS})")
+        raise FetchError(f"too many redirects (max {MAX_REDIRECTS})", "redirects")
     finally:
         if own_client:
             client.close()
@@ -75,7 +79,7 @@ def safe_get(url: str, client: httpx.Client | None = None) -> FetchResult:
 def _get_pinned(client: httpx.Client, url: str, deadline: float) -> FetchResult:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise FetchError(f"unsupported URL: {url}")
+        raise FetchError(f"unsupported URL: {url}", "unsupported")
     host = parts.hostname
     port = parts.port or (443 if parts.scheme == "https" else 80)
     ip = resolve_safe(host, port)
@@ -90,20 +94,26 @@ def _get_pinned(client: httpx.Client, url: str, deadline: float) -> FetchResult:
     )
     try:
         resp = client.send(request, stream=True, follow_redirects=False)
+    except httpx.ReadTimeout as e:  # connected, but the server never answered (often bot protection)
+        raise FetchError(f"request to {url} timed out: {e}", "read_timeout") from e
+    except httpx.TimeoutException as e:
+        raise FetchError(f"request to {url} timed out: {e}", "timeout") from e
     except httpx.HTTPError as e:
-        raise FetchError(f"request to {url} failed: {e}") from e
+        raise FetchError(f"request to {url} failed: {e}", "transport") from e
     try:
         if int(resp.headers.get("content-length") or 0) > MAX_BYTES:
-            raise FetchError("response too large")
+            raise FetchError("response too large", "too_large")
         body = bytearray()
         for chunk in resp.iter_bytes():
             body += chunk
             if len(body) > MAX_BYTES:
-                raise FetchError("response too large")
+                raise FetchError("response too large", "too_large")
             if time.monotonic() > deadline:
-                raise FetchError("timed out")
+                raise FetchError("timed out", "timeout")
+    except httpx.TimeoutException as e:
+        raise FetchError(f"request to {url} timed out: {e}", "timeout") from e
     except httpx.HTTPError as e:
-        raise FetchError(f"request to {url} failed: {e}") from e
+        raise FetchError(f"request to {url} failed: {e}", "transport") from e
     finally:
         resp.close()
     return FetchResult(url=url, status_code=resp.status_code, headers=dict(resp.headers), content=bytes(body))
