@@ -52,6 +52,9 @@ class CheckRequest(BaseModel):
     cart: Cart
     policy: Policy
     final_checkout: bool = True  # False for early browsing checks: skips the render unless stage 1 looks risky
+    # Part L (optional, existing clients unchanged): ISO code of cart.price and policy.max_price. Converted to
+    # USD only for the price-ratio check; max_price is compared to the price in the same currency.
+    currency: str = "USD"
 
 
 class CheckResponse(BaseModel):
@@ -144,7 +147,7 @@ def check(req: CheckRequest) -> CheckResponse:
         # background (threads can't be killed); its late result is discarded.
         deadline = time.monotonic() + CHECK_DEADLINE_S - (time.perf_counter() - started)
         future = _scan_pool.submit(scan, req.merchant_url, req.cart.item, req.cart.price, req.final_checkout,
-                                   deadline=deadline)
+                                   deadline=deadline, currency_code=req.currency)
         result = future.result(timeout=max(0.0, CHECK_DEADLINE_S - (time.perf_counter() - started)))
     except FutureTimeout:  # fail closed: a timed-out check must never allow
         timed_out = True

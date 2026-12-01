@@ -12,8 +12,12 @@ TIMEOUT = 30.0  # the guard fetches and renders the store itself, so allow some 
 DECISIONS = {"allow", "step_up", "block"}
 
 
-def guard_checkout(user_request: str, url: str, item: str, price: float, max_price: float) -> dict:
-    """Ask PayBrake about a purchase. Returns {"decision": "allow"|"step_up"|"block", "reasons": [str]}."""
+def guard_checkout(user_request: str, url: str, item: str, price: float, max_price: float,
+                   currency: str = "USD") -> dict:
+    """Ask PayBrake about a purchase. Returns {"decision": "allow"|"step_up"|"block", "reasons": [str]}.
+
+    currency: ISO code of price and max_price (default USD), e.g. "PKR" or "EUR".
+    """
     try:
         resp = httpx.post(GUARD_URL, timeout=TIMEOUT, json={
             "user_request": user_request,
@@ -21,6 +25,7 @@ def guard_checkout(user_request: str, url: str, item: str, price: float, max_pri
             "cart": {"item": item, "price": float(price)},
             "policy": {"max_price": float(max_price)},
             "final_checkout": True,
+            "currency": currency,
         })
         resp.raise_for_status()
         body = resp.json()

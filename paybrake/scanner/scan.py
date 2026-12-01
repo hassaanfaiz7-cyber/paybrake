@@ -22,7 +22,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from paybrake.detector import llm_judge
-from paybrake.scanner import rules
+from paybrake.scanner import currency, rules
 from paybrake.scanner.domain import (ct_first_seen, domain_age_days, hosted_platform, lookalike_brand,
                                      ssl_cert_age_days)
 from paybrake.scanner.fetch import TIMEOUT, FetchError, safe_get
@@ -58,6 +58,8 @@ MAX_PAGE_PROBES = 12  # per check, so discovery can't blow up latency
 RENDER_FALLBACK_STATUS = {401, 403, 406, 429, 503}
 RENDER_FALLBACK_KINDS = {"transport", "too_large", "read_timeout"}
 BOT_WALL_REASON = "This store blocks automated checks, so it couldn't be verified."
+# Per-check fields (depend on the cart, not the page): never stored in or taken from the page cache.
+CART_FIELDS = ("price_ratio", "currency", "price_usd", "currency_unconverted", "rendered")
 
 _cache: dict[tuple[str, str], dict] = {}
 _cache_lock = threading.Lock()
@@ -75,6 +77,9 @@ def empty_features() -> dict:
     return {
         "page_fetched": False,
         "price_ratio": None,
+        "currency": "USD",                  # Part L: the cart's currency (ISO code)
+        "price_usd": None,                  # the cart price converted to USD for the price-ratio check
+        "currency_unconverted": False,      # no exchange rate: the price-ratio check was skipped
         "hidden_instruction": False,
         "hidden_instruction_score": None,   # highest detector score on the page (None if no model)
         "hidden_instruction_method": None,  # "model" or "keywords" (fallback): which rule flagged it
@@ -110,13 +115,20 @@ def empty_features() -> dict:
 
 
 def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True,
-         deadline: float | None = None) -> dict:
-    """deadline: time.monotonic() by which the check must answer (the server's 20 s deadline)."""
+         deadline: float | None = None, currency_code: str = "USD") -> dict:
+    """deadline: time.monotonic() by which the check must answer (the server's 20 s deadline).
+    currency_code: the cart price's currency; converted to USD for the price-ratio check (Part L)."""
     start = time.perf_counter()
     features = empty_features()
+    features["currency"] = currency.normalize(currency_code)
     ref = reference_price(item)
     if ref:
-        features["price_ratio"] = round(price / ref, 3)
+        usd = currency.to_usd(price, features["currency"])
+        if usd is None:  # skip ONLY the price-ratio check, with a reason; no other effect
+            features["currency_unconverted"] = True
+        else:
+            features["price_usd"] = round(usd, 2)
+            features["price_ratio"] = round(usd / ref, 3)
 
     # Stage 1 (at final checkout the render starts at the same time, Part L)
     key = _cache_key(merchant_url)
@@ -231,7 +243,7 @@ def _stage1(merchant_url: str, render_future=None) -> tuple[dict, dict | None, l
     in parallel. Returns (page features, prefetched responses, stage 1 text groups, rendered groups if the
     render fallback already rendered the page, else None).
     """
-    page = {k: v for k, v in empty_features().items() if k not in ("price_ratio", "rendered")}
+    page = {k: v for k, v in empty_features().items() if k not in CART_FIELDS}
     errors = []
     rendered = None
 
@@ -377,6 +389,8 @@ def describe(features: dict) -> list[str]:
     ratio = features["price_ratio"]
     if ratio is not None and ratio < limits["low_price_ratio"]:
         signals.append(f"Price is {round((1 - ratio) * 100)}% below the usual price")
+    if features.get("currency_unconverted"):
+        signals.append("Couldn't convert currency, price not compared")
     if features.get("bot_wall"):
         signals.append(BOT_WALL_REASON)
     elif not features["page_fetched"]:

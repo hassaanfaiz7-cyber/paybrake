@@ -37,13 +37,30 @@ Pay only on `allow`. On `step_up`, ask the user. On `block`, don't pay and tell 
 closed: if the server is down, slow or answers something unexpected, you get `step_up`, never `allow`.
 Point it at another server with `PAYBRAKE_URL` (default `http://127.0.0.1:8000`).
 
+**Prices in another currency:** pass the ISO code (default `USD`, so existing code keeps working):
+
+```python
+guard_checkout("buy earbuds under Rs 10,000", "https://shop.example.pk/", "Wireless Earbuds", 6199, max_price=10000,
+               currency="PKR")
+```
+
+On the HTTP API it's an optional top-level field: `POST /check {..., "currency": "PKR"}`. `price` and `max_price`
+are in that currency (the over-the-limit rule compares them directly). Only the "far below the usual price"
+check converts the price to USD, using daily rates from [open.er-api.com](https://open.er-api.com) (free, no key;
+fallback: the free [fawazahmed0 currency-api](https://github.com/fawazahmed0/exchange-api)). If a rate isn't
+available or the code is unknown, only that check is skipped, with the reason "Couldn't convert currency, price
+not compared".
+
 ## How a decision is made
 
 PayBrake fetches the store itself (it never trusts page data sent by the agent) and checks it in two stages:
 
 1. **Fast checks** on the raw page: price vs the usual price, pressure tactics ("Only 2 left!"), contact and
-   returns pages, domain age (RDAP), SSL certificate age, lookalike brand names (`paypa1.com`), and text hidden
-   with HTML/CSS.
+   returns pages, site age (RDAP registration date, else the first certificate in Certificate Transparency
+   logs), SSL certificate age (counts only on a new site), lookalike brand names (`paypa1.com`), and text hidden
+   with HTML/CSS. These run in parallel. If the store refuses this cheap fetch, the page is rendered in Chromium
+   instead; a bot wall or captcha is never treated as the store ("This store blocks automated checks, so it
+   couldn't be verified", step_up).
 2. **Render** in headless Chromium for text a person can't see (hidden by CSS files, tiny, same colour as the
    background, clipped) when it's the final checkout or stage 1 looks risky. Hidden text goes to a trained
    classifier (TF-IDF + LightGBM, with SHAP word explanations) and, if configured, an LLM judge.
