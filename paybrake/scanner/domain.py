@@ -230,7 +230,10 @@ def _rdap_age_days(host: str) -> int | None:
         except FetchError as e:
             error = e
             continue
-        if resp.status_code != 200:
+        if resp.status_code == 404:  # this registry has no record for the name: try the parent name
+            continue
+        if resp.status_code != 200:  # rate limit / server error: a failed lookup, not "no data" (Part L)
+            error = FetchError(f"RDAP HTTP {resp.status_code} for {candidate}")
             continue
         data = json.loads(resp.content)  # a malformed answer is an error, not "unknown"
         for event in data.get("events", []):

@@ -240,9 +240,10 @@ def _domain_checks(host: str, https: bool, port: int) -> tuple[dict, list[str]]:
         except Exception as e:
             log.warning("TLS certificate check failed for %s: %r", host, e)
             errors.append("TLS certificate")
+    answered = True
     if rdap_f is not None:  # the platform's own age says nothing about the shop
-        _site_age(fields, host, errors, rdap_f.result)
-    if not errors:
+        answered = _site_age(fields, host, errors, rdap_f.result)
+    if not errors and answered:  # never cache an age that's unknown only because a lookup failed
         _domain_cache_put(ckey, dict(fields))
     return fields, errors
 
@@ -357,7 +358,7 @@ def _stage1(merchant_url: str, render_future=None) -> tuple[dict, dict | None, l
     return page, prefetched, groups, rendered
 
 
-def _site_age(page: dict, host: str, errors: list, rdap_lookup=None) -> None:
+def _site_age(page: dict, host: str, errors: list, rdap_lookup=None) -> bool:
     """Site age = RDAP registration date if available, else the first certificate in CT logs (Part L).
 
     CT is also asked when the current certificate is new: a fresh certificate only counts on a new site.
@@ -373,7 +374,8 @@ def _site_age(page: dict, host: str, errors: list, rdap_lookup=None) -> None:
         rdap, rdap_error = None, True
     cert = page["ssl_cert_age_days"]
     ct = None
-    if rdap is None or (cert is not None and cert < rules.LIMITS["new_cert_days"]):
+    ct_needed = rdap is None or (cert is not None and cert < rules.LIMITS["new_cert_days"])
+    if ct_needed:
         ct = ct_first_seen(host)
     if ct is not None:
         page["ct_first_seen_days"], page["ct_first_seen_exact"] = ct["days"], ct["exact"]
@@ -386,6 +388,8 @@ def _site_age(page: dict, host: str, errors: list, rdap_lookup=None) -> None:
         errors.append("domain age")  # the lookup failed (not "no data") and CT had nothing: unverified
     if page["domain_age_days"] is None and host and not _is_local(host):
         page["site_age_unknown"] = True
+    # False when CT was needed but didn't answer (rate limit, outage): the result must not be cached.
+    return not (ct is None and ct_needed)
 
 
 def _is_local(host: str) -> bool:
