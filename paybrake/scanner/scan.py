@@ -686,7 +686,11 @@ def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, pat
     urls = urls[:MAX_PAGE_PROBES]
 
     def probe(url):
-        return safe_get(url, client).status_code == 200
+        # Its own connection, NOT the shared `client`: page_exists() returns at the first hit while other probes
+        # may still be running, and the caller then closes its client. A probe thread still writing on a socket
+        # closed under it can write into whatever file reuses that descriptor (Part L: TLS bytes ended up in
+        # guard.db and corrupted the evidence log).
+        return safe_get(url).status_code == 200
 
     error = None
     pending: set = set()
