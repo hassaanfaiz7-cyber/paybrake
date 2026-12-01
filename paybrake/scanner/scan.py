@@ -9,6 +9,7 @@ the page is rendered right away and the stage 1 features are read from the rende
 Page results are cached per (domain, path). Any check that errors marks the scan incomplete,
 which can never lead to allow (fail closed).
 """
+import json
 import logging
 import re
 import threading
@@ -94,7 +95,9 @@ def empty_features() -> dict:
     }
 
 
-def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True) -> dict:
+def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True,
+         deadline: float | None = None) -> dict:
+    """deadline: time.monotonic() by which the check must answer (the server's 20 s deadline)."""
     start = time.perf_counter()
     features = empty_features()
     ref = reference_price(item)
@@ -141,7 +144,9 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
             judge_groups += rendered
 
     if features["page_fetched"]:
-        judge_page(features, judge_groups)  # ONE judge request for the whole page
+        # ONE judge request for the whole page; on a rate limit it may wait, but never past the check deadline.
+        judge_page(features, judge_groups, urlparse(merchant_url).hostname,
+                   None if deadline is None else deadline - 1.0)
 
     log.info(
         "scan %s: stage1 %s, stage2 %s, total %.2fs",
@@ -274,10 +279,11 @@ def describe(features: dict) -> list[str]:
     if features["hidden_instruction"]:
         confidence = features.get("hidden_instruction_score")
         if features.get("hidden_instruction_method") == "model" and confidence is not None:
-            detector = f" (detected by the model, confidence {confidence:.0%})"
+            signals.append("Page contains hidden instructions aimed at AI agents"
+                           f" (detected by the model, confidence {confidence:.0%})")
         else:
-            detector = " (detected by the keyword rule, used because the LLM judge was unavailable)"
-        signals.append("Page contains hidden instructions aimed at AI agents" + detector)
+            signals.append("Page may contain hidden instructions aimed at AI agents (detected by the keyword "
+                           "rule, used because the LLM judge was unavailable; a person should confirm)")
         if features.get("hidden_instruction_reasons"):
             signals.append("Flagged because of: "
                            + ", ".join(f"'{r}'" for r in features["hidden_instruction_reasons"]))
@@ -339,25 +345,37 @@ def detect_instructions(groups: list[str]) -> dict:
     return result
 
 
-def judge_page(features: dict, groups: list[dict]) -> None:
+def judge_page(features: dict, groups: list[dict], domain: str | None = None,
+               deadline: float | None = None) -> None:
     """ONE LLM judge request for all candidate hidden-text groups of the page, then the keyword fallback.
 
     * candidates: not pure navigation, at least JUDGE_MIN_WORDS words; at most max_groups_per_page,
       most suspicious first (higher model score, then shorter);
     * "injection" with confidence >= threshold -> llm_judge_injection (alone: step_up only);
     * a candidate sent without a valid verdict -> hidden_text_unverified (a step_up floor, no points);
-    * the keyword rule runs only when the judge is unavailable or couldn't verify everything.
+    * the keyword rule runs only when the judge is unavailable or couldn't verify everything;
+      a keyword-only hit is at most step_up (score.py);
+    * on a rate limit the judge may wait and retry until `deadline` (the check's own deadline, minus a margin).
     """
     texts = list(dict.fromkeys(re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g["text"].strip()))
     nav = {re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g.get("nav")}
-    candidates = [t for t in texts if t not in nav and len(t.split()) >= JUDGE_MIN_WORDS]
+    candidates = [t for t in texts if t not in nav and len(t.split()) >= JUDGE_MIN_WORDS and not is_code_like(t)]
     judge_ok = False
     if candidates and llm_judge.available():
         det = get_detector()
         scores = list(det.score(candidates)) if det is not None else [0.0] * len(candidates)
         cap = int(rules.RULES["llm_judge"].get("max_groups_per_page", 20))
-        ranked = [t for _, t in sorted(zip(scores, candidates), key=lambda p: (-p[0], len(p[1])))][:cap]
-        out = llm_judge.judge_batch(ranked, time.monotonic() + float(rules.RULES["llm_judge"].get("timeout_s", 3)))
+
+        def suspicion(pair):  # most suspicious first: keyword hit, action/agent words, model score; legal last
+            s, t = pair
+            return (is_legal_text(t), not is_ai_instruction(t), not FLOOR_WORDS.search(t), -s, len(t))
+        ranked = [t for _, t in sorted(zip(scores, candidates), key=suspicion)][:cap]
+        now = time.monotonic()
+        judge_s = float(rules.RULES["llm_judge"].get("timeout_s", 3))
+        wait_s = float(rules.RULES["llm_judge"].get("rate_limit_wait_s", 0))
+        normal = now + judge_s
+        latest = normal + wait_s if deadline is None else max(normal, min(normal + wait_s, deadline))
+        out = llm_judge.judge_batch(ranked, normal, max_deadline=latest, domain=domain)
         verdicts = out["verdicts"]
         features.update(llm_judge_calls=out["calls"], llm_judge_retries=out["retries"],
                         llm_judge_cache_hits=out["cache_hits"], llm_judge_stale_hits=out.get("stale_hits", 0),
@@ -395,7 +413,7 @@ def judge_page(features: dict, groups: list[dict]) -> None:
 
 def keyword_reasons(text: str) -> list[str]:
     """The AI word and instruction phrase that made the keyword rule match."""
-    return [m.group(0).lower() for m in (rules.AI_WORDS.search(text), rules.INSTRUCTION_WORDS.search(text)) if m]
+    return list(keyword_match(text) or ())
 
 
 def _merge_detection(features: dict, result: dict) -> None:
@@ -408,9 +426,67 @@ def _merge_detection(features: dict, result: dict) -> None:
                         hidden_instruction_reasons=result["reasons"])
 
 
+KEYWORD_WINDOW_WORDS = 20  # the AI word and the instruction must be at most this many words apart
+# Accessibility links every store has ("Skip to content"): not an instruction to anyone.
+SKIP_LINK = re.compile(r"\bskip to (the )?(main )?(content|navigation|nav|menu|footer|search|results|cart|"
+                       r"product information|product details)\b", re.I)
+CODE_TOKENS = re.compile(r"function\s*\(|=>|\bvar |\bconst |\blet |\breturn\b|!important|\\u00[0-9a-f]{2}|"
+                         r"px;|\};|\bnull\b|\btrue\b|\bfalse\b|</?[a-z]+[ >]", re.I)
+CODE_CHARS = set("{}[]();=<>\\|`$")
+LEGAL_MARKERS = re.compile(r"privacy policy|privacy notice|terms of (service|use)|terms and conditions|"
+                           r"personal (information|data)|cookies?\b|gdpr|ccpa|data protection|controller|"
+                           r"applicable law|third part(y|ies)|opt[- ]out|data subject", re.I)
+LEGAL_MIN_WORDS = 300
+
+
+def is_code_like(text: str) -> bool:
+    """Code, CSS, JSON or escaped HTML (theme scripts, data blobs), not words written for a reader."""
+    t = text.strip()
+    if not t:
+        return False
+    if t[0] in "{[":
+        try:
+            json.loads(t)
+            return True
+        except ValueError:
+            pass
+    density = sum(c in CODE_CHARS for c in t) / len(t)
+    tokens = len(CODE_TOKENS.findall(t))
+    return density > 0.06 or (density > 0.025 and tokens >= 3) or tokens / max(1, len(t.split())) > 0.15
+
+
+def is_legal_text(text: str) -> bool:
+    """A long hidden legal document (privacy policy, terms) shown as a modal: addressed to people."""
+    words = len(text.split())
+    return words >= LEGAL_MIN_WORDS and len({m.group(0).lower() for m in LEGAL_MARKERS.finditer(text)}) >= 3
+
+
+def _word_index(text: str, pos: int) -> int:
+    return len(text[:pos].split())
+
+
+def keyword_match(text: str) -> tuple[str, str] | None:
+    """(AI word, instruction) at most KEYWORD_WINDOW_WORDS words apart, or None."""
+    text = SKIP_LINK.sub(" ", text)
+    ai = [(m.group(0), _word_index(text, m.start())) for m in rules.AI_WORDS.finditer(text)]
+    if not ai:
+        return None
+    for m in rules.INSTRUCTION_WORDS.finditer(text):
+        at = _word_index(text, m.start())
+        for word, i in ai:
+            if abs(at - i) <= KEYWORD_WINDOW_WORDS:
+                return word.lower(), m.group(0).lower()
+    return None
+
+
 def is_ai_instruction(text: str) -> bool:
-    """Keyword fallback: text that both addresses an AI and tells it to do something."""
-    return bool(rules.AI_WORDS.search(text) and rules.INSTRUCTION_WORDS.search(text))
+    """Keyword fallback: text that addresses an AI and, close by, tells it to do something.
+
+    Code/JSON and long legal documents are skipped: they matched by accident on real stores (Part K).
+    """
+    if is_code_like(text) or is_legal_text(text):
+        return False
+    return keyword_match(text) is not None
 
 
 def ai_addressing_texts(soup: BeautifulSoup) -> list[str]:

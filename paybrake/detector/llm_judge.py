@@ -5,9 +5,11 @@ id) between delimiters. The model may only answer with JSON: one verdict per id.
 or invalid counts as "could not verify". The judge is one input to the scanner's rules: it never decides
 allow/block by itself (see scanner/score.py).
 
-Reliability: one deadline for all judge work in a check, one retry on a rate limit or timeout if the
-deadline allows, and a persistent SQLite cache keyed on snippet + judge model + prompt version (so a new
-prompt invalidates old verdicts). Settings live in scanner/rules.yaml under `llm_judge`.
+Reliability: one deadline for all judge work in a check, retries on a rate limit or timeout if the
+deadline allows (on a rate limit it backs off, honouring Retry-After, up to a later `max_deadline`), and a
+persistent SQLite cache keyed on snippet + judge model + prompt version (so a new prompt invalidates old
+verdicts), plus a per-domain key (same store, same text apart from numbers such as prices or counts).
+Settings live in scanner/rules.yaml under `llm_judge`.
 The Groq key comes from GROQ_API_KEY (e.g. in .env) and is never logged.
 """
 import hashlib
@@ -112,6 +114,26 @@ def _db() -> sqlite3.Connection:
 def cache_key(snippet: str) -> str:
     """Snippet + judge model + prompt version: a new prompt or model never reuses old verdicts."""
     return hashlib.sha256(f"{settings().get('model')}\n{PROMPT_VERSION}\n{snippet}".encode("utf-8")).hexdigest()
+
+
+def domain_key(domain: str, snippet: str) -> str:
+    """Per-store key: the same text on the same domain, numbers ignored (prices, stock counts, timers)."""
+    host = (domain or "").lower().removeprefix("www.")
+    loose = re.sub(r"\d+([.,]\d+)*", "#", snippet)
+    return "d:" + hashlib.sha256(f"{settings().get('model')}\n{PROMPT_VERSION}\n{host}\n{loose}".encode()).hexdigest()
+
+
+def _retry_after(e: Exception) -> float | None:
+    """Seconds the API asked us to wait (Retry-After / retry-after-ms headers), if any."""
+    headers = getattr(getattr(e, "response", None), "headers", None) or {}
+    try:
+        if headers.get("retry-after-ms"):
+            return float(headers["retry-after-ms"]) / 1000
+        if headers.get("retry-after"):
+            return float(headers["retry-after"])
+    except (TypeError, ValueError):
+        pass
+    return None
 
 
 def snippet_hash(snippet: str) -> str:
@@ -241,9 +263,13 @@ def prepare(snippet: str) -> str:
 
 
 def judge_batch(snippets: list[str], deadline: float, use_cache: bool = True,
-                first_attempt_timeout: float | None = -1) -> dict:
-    """Judge all snippets of one page in one request (plus at most one retry), within `deadline`
+                first_attempt_timeout: float | None = -1, max_deadline: float | None = None,
+                domain: str | None = None) -> dict:
+    """Judge all snippets of one page in one request (plus retries), within `deadline`
     (a time.monotonic() value). Never raises.
+
+    On a rate limit (429) it waits (Retry-After, else a short exponential backoff) and retries, and may
+    then run until `max_deadline` (default: `deadline`). `domain` adds a per-store cache key.
 
     Returns {"verdicts": [per snippet: {"status": "ok"|"error", "injection", "confidence", "reason",
     "cached"}], "calls", "retries", "cache_hits", "stale_hits", "ms"}. status "error" = could not verify.
@@ -254,8 +280,12 @@ def judge_batch(snippets: list[str], deadline: float, use_cache: bool = True,
         first_attempt_timeout = settings().get("first_attempt_timeout_s")
     texts = [prepare(s) for s in snippets]
     keys = [cache_key(t) for t in texts]
-    cached = _cache_get(keys) if use_cache else {}
-    verdicts: list[dict | None] = [({**cached[k], "status": "ok", "cached": True} if k in cached else None) for k in keys]
+    dkeys = [domain_key(domain, t) if domain else None for t in texts]
+    cached = _cache_get(keys + [k for k in dkeys if k]) if use_cache else {}
+    verdicts: list[dict | None] = [
+        ({**cached[k], "status": "ok", "cached": True} if k in cached
+         else {**cached[d], "status": "ok", "cached": True} if d in cached else None)
+        for k, d in zip(keys, dkeys)]
     todo = [i for i, v in enumerate(verdicts) if v is None]
     stats = {"calls": 0, "retries": 0, "cache_hits": len(texts) - len(todo), "stale_hits": 0}
 
@@ -291,6 +321,7 @@ def judge_batch(snippets: list[str], deadline: float, use_cache: bool = True,
             limit = remaining
             if attempt < attempts - 1 and first_attempt_timeout:
                 limit = min(remaining, float(first_attempt_timeout))
+            wait = None
             try:
                 # The SDK timeout is per network step; this enforces the limit on the whole call.
                 resp = _pool.submit(call).result(timeout=limit)
@@ -301,8 +332,19 @@ def judge_batch(snippets: list[str], deadline: float, use_cache: bool = True,
                 error = "timeout"
             except Exception as e:
                 error = type(e).__name__
+                if error == "RateLimitError":
+                    wait = _retry_after(e)
+                    wait = 0.5 * 2 ** attempt if wait is None else wait
             if error not in RETRYABLE:
                 break
+            if wait is not None and attempt < attempts - 1:
+                # Rate limited: back off, then retry, as long as a call still fits before max_deadline.
+                latest = max(deadline, max_deadline or deadline)
+                wait = max(0.2, wait)
+                if time.monotonic() + wait + 1.0 > latest:
+                    break
+                time.sleep(wait)
+                deadline = latest
         if parsed is not None:
             fresh = {}
             for sid, i in zip(ids, todo):
@@ -310,6 +352,8 @@ def judge_batch(snippets: list[str], deadline: float, use_cache: bool = True,
                 if v is not None:
                     verdicts[i] = {**v, "status": "ok", "cached": False}
                     fresh[keys[i]] = {**v, "_snippet_hash": snippet_hash(texts[i])}
+                    if dkeys[i]:
+                        fresh[dkeys[i]] = {**v}
             if use_cache:
                 _cache_put(fresh)  # only valid verdicts are cached
             if any(verdicts[i] is None for i in todo):

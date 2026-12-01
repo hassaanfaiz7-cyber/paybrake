@@ -65,8 +65,8 @@ def live_judge(monkeypatch):
     helper = LiveJudge()
     real_batch = llm_judge.judge_batch
 
-    def recording(snippets, deadline, use_cache=True):
-        out = real_batch(snippets, deadline, use_cache=use_cache)
+    def recording(snippets, deadline, use_cache=True, **kwargs):
+        out = real_batch(snippets, deadline, use_cache=use_cache, **kwargs)
         helper.verdicts.extend(out["verdicts"])
         return out
 
@@ -88,7 +88,7 @@ def fake_judge(monkeypatch):
             return {"status": "ok", "injection": False, "confidence": 0.95, "reason": "normal site text",
                     "cached": False}
 
-        def judge_batch(snippets, deadline, use_cache=True):
+        def judge_batch(snippets, deadline, use_cache=True, **kwargs):
             verdicts = [one(s) for s in snippets]
             install.batches.append(list(snippets))
             return {"verdicts": verdicts, "calls": 1, "retries": 0, "cache_hits": 0, "ms": 5.0}
