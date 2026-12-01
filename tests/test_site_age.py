@@ -145,3 +145,33 @@ def test_ct_cache_survives_a_restart(monkeypatch):
 ])
 def test_registrable_domain(host, expected):
     assert domain_mod.registrable_domain(host) == expected
+
+
+def test_rdap_rate_limit_is_an_error_not_no_data(monkeypatch):
+    def get(url, client=None):
+        return FetchResult(url=url, status_code=429, content=b"slow down")
+    monkeypatch.setattr(domain_mod, "safe_get", get)
+    with pytest.raises(FetchError):
+        domain_mod._rdap_age_days("shop.example.com")
+
+
+def test_rdap_404_is_no_data(monkeypatch):
+    monkeypatch.setattr(domain_mod, "safe_get", lambda url, client=None: FetchResult(url=url, status_code=404))
+    assert domain_mod._rdap_age_days("shop.example.de") is None
+
+
+def test_unknown_age_from_a_failed_ct_lookup_is_not_cached(monkeypatch):
+    answers = [None, {"days": 10, "exact": False, "source": "certspotter"}]
+    calls = []
+
+    def ct(h):
+        calls.append(h)
+        return answers[len(calls) - 1]
+    scan_store(monkeypatch, "weshow-audio.de", rdap=None, ct=None, cert_days=10)
+    monkeypatch.setattr(scan_mod, "ct_first_seen", ct)
+    scan_mod._cache.clear()  # a new page check of the same store (the 10 min page cache aside)
+    first = scan("https://weshow-audio.de/", "Wireless Headphones", 40.0, final_checkout=False)["features"]
+    scan_mod._cache.clear()
+    second = scan("https://weshow-audio.de/", "Wireless Headphones", 40.0, final_checkout=False)["features"]
+    assert first["site_age_unknown"] is True                       # CT down (rate limit)...
+    assert second["domain_age_days"] == 10 and len(calls) == 2     # ...asked again next time, not cached 12 h
