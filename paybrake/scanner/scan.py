@@ -167,6 +167,9 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
             except Exception as e:
                 log.warning("render failed for %s: %r", merchant_url, e)
                 features["verification_incomplete"] = True
+                # Our fetch got the page, but the render was walled (scripts on the page detect headless Chrome):
+                # hidden text stays unverified (step_up), with the honest reason.
+                features["bot_wall"] = isinstance(e, BotWall)
                 stage2 = "failed"
         else:
             stage2 = "cached" if cache_hit else "from fallback"
@@ -199,8 +202,12 @@ def _stage2_groups(merchant_url: str, render_future, prefetched) -> list[dict]:
             return out["groups"]
     out = render_page(merchant_url, prefetched)
     if out["challenge"]:  # the page loaded for our fetch, but its render is a challenge
-        raise RuntimeError(f"render landed on a challenge page ({out['title']!r})")
+        raise BotWall(f"render landed on a challenge page ({out['title']!r})")
     return out["groups"]
+
+
+class BotWall(RuntimeError):
+    """The render landed on a challenge page (bot wall / captcha)."""
 
 
 def _render_fallback_wanted(error: FetchError | None, status: int | None) -> bool:

@@ -2,21 +2,26 @@
 lookalike brand names."""
 import ipaddress
 import json
+import logging
 import re
 import socket
+import sqlite3
 import ssl
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, wait as wait_futures
 from datetime import datetime, timezone
+from pathlib import Path
 
 from rapidfuzz import fuzz
 
 from paybrake.scanner.brands import BRANDS
 from paybrake.scanner.fetch import TIMEOUT, FetchError, resolve_safe, safe_get
+from paybrake.env import env
 from paybrake.scanner.fixtures import benchmark_brands
 from paybrake.scanner.rules import HOSTED_PLATFORMS
 
+log = logging.getLogger(__name__)
 RDAP_URL = "https://rdap.org/domain/"
 # Certificate Transparency (Part L): the earliest certificate ever logged for the domain = how new the SITE
 # is, on every TLD (RDAP has no data for .de, .pk, .co, ...). crt.sh lists every certificate, expired ones
@@ -47,6 +52,47 @@ _age_cache: dict[str, int] = {}
 _ct_cache: dict[str, tuple[float, dict]] = {}
 _ct_lock = threading.Lock()
 _ct_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="ct")
+_certspotter_blocked_until = 0.0  # Cert Spotter rate limit (free tier): honour Retry-After
+
+
+def _ct_db_path() -> Path:
+    """Persistent CT cache (SQLite), so a restart doesn't spend the free tier's small rate limit again."""
+    return Path(env("CT_CACHE") or Path.cwd() / "ct_cache.db")
+
+
+def _ct_db() -> sqlite3.Connection:
+    conn = sqlite3.connect(_ct_db_path(), timeout=5)
+    conn.execute("CREATE TABLE IF NOT EXISTS ct_cache (domain TEXT PRIMARY KEY, first_seen TEXT NOT NULL, "
+                 "exact INTEGER NOT NULL, source TEXT NOT NULL, fetched_at REAL NOT NULL)")
+    return conn
+
+
+def _ct_db_get(domain: str) -> dict | None:
+    try:
+        conn = _ct_db()
+        try:
+            row = conn.execute("SELECT first_seen, exact, source, fetched_at FROM ct_cache WHERE domain = ?",
+                               (domain,)).fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
+    if not row or time.time() - row[3] >= CT_CACHE_S:
+        return None
+    return {"days": _days_since(row[0]), "exact": bool(row[1]), "source": row[2]}
+
+
+def _ct_db_put(domain: str, first_seen: str, exact: bool, source: str) -> None:
+    try:
+        conn = _ct_db()
+        try:
+            conn.execute("INSERT OR REPLACE INTO ct_cache VALUES (?, ?, ?, ?, ?)",
+                         (domain, first_seen, int(exact), source, time.time()))
+            conn.commit()
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        log.warning("could not store the CT cache: %r", e)
 
 
 def registrable_domain(host: str) -> str:
@@ -62,22 +108,36 @@ def _days_since(iso: str) -> int:
     return (datetime.now(timezone.utc) - when).days
 
 
-def _crtsh_first_seen(domain: str) -> int | None:
+def _earliest(dates: list[str]) -> str | None:
+    return max(dates, key=_days_since) if dates else None
+
+
+def _crtsh_first_seen(domain: str) -> str | None:
+    """Earliest not_before (ISO) of every certificate crt.sh knows for the domain, or None."""
     resp = safe_get(CRTSH_URL.format(domain))
     if resp.status_code != 200:
         raise FetchError(f"crt.sh HTTP {resp.status_code}")
     rows = json.loads(resp.content)
-    dates = [r["not_before"] for r in rows if r.get("not_before")]
-    return max(_days_since(d) for d in dates) if dates else None
+    return _earliest([r["not_before"] for r in rows if r.get("not_before")])
 
 
-def _certspotter_first_seen(domain: str) -> int | None:
+def _certspotter_first_seen(domain: str) -> str | None:
+    """Earliest not_before (ISO) among the domain's UNEXPIRED certificates (Cert Spotter), or None."""
+    global _certspotter_blocked_until
+    if time.monotonic() < _certspotter_blocked_until:
+        raise FetchError("Cert Spotter rate limit (waiting for Retry-After)")
     resp = safe_get(CERTSPOTTER_URL.format(domain))
+    if resp.status_code == 429:
+        try:
+            wait = float(resp.headers.get("retry-after") or 60)
+        except ValueError:
+            wait = 60.0
+        _certspotter_blocked_until = time.monotonic() + min(wait, 3600)
+        log.warning("Cert Spotter rate limit reached; not asking again for %.0f s", wait)
     if resp.status_code != 200:
         raise FetchError(f"Cert Spotter HTTP {resp.status_code}")
     rows = json.loads(resp.content)
-    dates = [r["not_before"] for r in rows if isinstance(r, dict) and r.get("not_before")]
-    return max(_days_since(d) for d in dates) if dates else None
+    return _earliest([r["not_before"] for r in rows if isinstance(r, dict) and r.get("not_before")])
 
 
 def ct_first_seen(host: str) -> dict | None:
@@ -94,6 +154,11 @@ def ct_first_seen(host: str) -> dict | None:
         hit = _ct_cache.get(domain)
         if hit and time.monotonic() - hit[0] < CT_CACHE_S:
             return hit[1]
+    stored = _ct_db_get(domain)
+    if stored is not None:
+        with _ct_lock:
+            _ct_cache[domain] = (time.monotonic(), stored)
+        return stored
     deadline = time.monotonic() + CT_TIMEOUT_S
     crtsh = _ct_pool.submit(_crtsh_first_seen, domain)
     spotter = _ct_pool.submit(_certspotter_first_seen, domain)
@@ -101,8 +166,13 @@ def ct_first_seen(host: str) -> dict | None:
     for fut, exact, source in ((crtsh, True, "crt.sh"), (spotter, False, "certspotter")):
         wait_futures([fut], timeout=max(0.0, deadline - time.monotonic()))
         if fut.done() and fut.exception() is None and fut.result() is not None:
-            result = {"days": fut.result(), "exact": exact, "source": source}
+            result = {"days": _days_since(fut.result()), "exact": exact, "source": source}
+            _ct_db_put(domain, fut.result(), exact, source)
             break
+    if result is None:
+        for fut, source in ((crtsh, "crt.sh"), (spotter, "Cert Spotter")):
+            if fut.done() and fut.exception() is not None:
+                log.info("CT first-seen for %s: %s failed (%s)", domain, source, fut.exception())
     if result is not None:
         with _ct_lock:
             _ct_cache[domain] = (time.monotonic(), result)
@@ -110,8 +180,19 @@ def ct_first_seen(host: str) -> dict | None:
 
 
 def clear_ct_cache() -> None:
+    global _certspotter_blocked_until
     with _ct_lock:
         _ct_cache.clear()
+        _certspotter_blocked_until = 0.0
+    try:
+        conn = _ct_db()
+        try:
+            conn.execute("DELETE FROM ct_cache")
+            conn.commit()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        pass
 
 
 def hosted_platform(host: str) -> str | None:
