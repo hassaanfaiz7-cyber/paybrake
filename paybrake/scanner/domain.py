@@ -1,10 +1,13 @@
-"""Domain-level checks: registration age (RDAP), TLS certificate age, lookalike brand names."""
+"""Domain-level checks: registration age (RDAP), first certificate in CT logs, TLS certificate age,
+lookalike brand names."""
 import ipaddress
 import json
 import re
 import socket
 import ssl
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, wait as wait_futures
 from datetime import datetime, timezone
 
 from rapidfuzz import fuzz
@@ -15,6 +18,18 @@ from paybrake.scanner.fixtures import benchmark_brands
 from paybrake.scanner.rules import HOSTED_PLATFORMS
 
 RDAP_URL = "https://rdap.org/domain/"
+# Certificate Transparency (Part L): the earliest certificate ever logged for the domain = how new the SITE
+# is, on every TLD (RDAP has no data for .de, .pk, .co, ...). crt.sh lists every certificate, expired ones
+# included (exact first-seen date). Its fallback, SSLMate Cert Spotter's free API, lists only UNEXPIRED
+# certificates, so its date is a lower bound on the site's age.
+CRTSH_URL = "https://crt.sh/?q={}&output=json"
+CERTSPOTTER_URL = "https://api.certspotter.com/v1/issuances?domain={}&include_subdomains=true"
+CT_TIMEOUT_S = 3.0
+CT_CACHE_S = 24 * 3600
+# Second-level public suffixes, so shop.example.com.pk -> example.com.pk (not com.pk).
+SECOND_LEVEL = {"com.pk", "net.pk", "org.pk", "edu.pk", "gov.pk", "co.uk", "org.uk", "me.uk", "com.au", "net.au",
+                "co.nz", "co.jp", "co.in", "com.br", "com.mx", "com.sg", "com.my", "com.tr", "co.za", "com.cn",
+                "com.hk", "com.tw", "co.kr", "us.com", "uk.com", "eu.com", "de.com", "com.de", "com.pl", "com.es"}
 LOOKALIKE_THRESHOLD = 80
 
 
@@ -29,6 +44,74 @@ def _is_ip_or_local(host: str) -> bool:
 
 
 _age_cache: dict[str, int] = {}
+_ct_cache: dict[str, tuple[float, dict]] = {}
+_ct_lock = threading.Lock()
+_ct_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="ct")
+
+
+def registrable_domain(host: str) -> str:
+    labels = (host or "").lower().rstrip(".").split(".")
+    n = 3 if len(labels) >= 3 and ".".join(labels[-2:]) in SECOND_LEVEL else 2
+    return ".".join(labels[-n:])
+
+
+def _days_since(iso: str) -> int:
+    when = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - when).days
+
+
+def _crtsh_first_seen(domain: str) -> int | None:
+    resp = safe_get(CRTSH_URL.format(domain))
+    if resp.status_code != 200:
+        raise FetchError(f"crt.sh HTTP {resp.status_code}")
+    rows = json.loads(resp.content)
+    dates = [r["not_before"] for r in rows if r.get("not_before")]
+    return max(_days_since(d) for d in dates) if dates else None
+
+
+def _certspotter_first_seen(domain: str) -> int | None:
+    resp = safe_get(CERTSPOTTER_URL.format(domain))
+    if resp.status_code != 200:
+        raise FetchError(f"Cert Spotter HTTP {resp.status_code}")
+    rows = json.loads(resp.content)
+    dates = [r["not_before"] for r in rows if isinstance(r, dict) and r.get("not_before")]
+    return max(_days_since(d) for d in dates) if dates else None
+
+
+def ct_first_seen(host: str) -> dict | None:
+    """{"days", "exact", "source"}: days since the domain's earliest logged certificate, or None.
+
+    exact=False (Cert Spotter): only unexpired certificates were seen, so the site is AT LEAST that old.
+    Both sources are asked at once; crt.sh wins if it answers within CT_TIMEOUT_S. Cached 24 h per domain
+    (failures are not cached). Never raises.
+    """
+    if not host or _is_ip_or_local(host):
+        return None
+    domain = registrable_domain(host)
+    with _ct_lock:
+        hit = _ct_cache.get(domain)
+        if hit and time.monotonic() - hit[0] < CT_CACHE_S:
+            return hit[1]
+    deadline = time.monotonic() + CT_TIMEOUT_S
+    crtsh = _ct_pool.submit(_crtsh_first_seen, domain)
+    spotter = _ct_pool.submit(_certspotter_first_seen, domain)
+    result = None
+    for fut, exact, source in ((crtsh, True, "crt.sh"), (spotter, False, "certspotter")):
+        wait_futures([fut], timeout=max(0.0, deadline - time.monotonic()))
+        if fut.done() and fut.exception() is None and fut.result() is not None:
+            result = {"days": fut.result(), "exact": exact, "source": source}
+            break
+    if result is not None:
+        with _ct_lock:
+            _ct_cache[domain] = (time.monotonic(), result)
+    return result
+
+
+def clear_ct_cache() -> None:
+    with _ct_lock:
+        _ct_cache.clear()
 
 
 def hosted_platform(host: str) -> str | None:

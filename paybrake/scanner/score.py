@@ -19,6 +19,24 @@ def _judge_only(features: dict) -> bool:
     return bool(features.get("llm_judge_injection")) and not _block_level(features)
 
 
+def cert_counts(features: dict) -> bool:
+    """A new TLS certificate counts only when the SITE is new (Part L): routine renewals on old sites
+    (90-day certificates) no longer add points.
+
+    New site = CT first-seen under very_young_domain_days; without CT data, the (RDAP) site age decides;
+    with no age data at all it counts (a renewal can't be told from a new site).
+    """
+    cert = features["ssl_cert_age_days"]
+    if cert is None or cert >= LIMITS["new_cert_days"]:
+        return False
+    new_site = LIMITS["very_young_domain_days"]
+    if features.get("ct_first_seen_days") is not None:
+        return features["ct_first_seen_days"] < new_site
+    if features["domain_age_days"] is not None:
+        return features["domain_age_days"] < new_site
+    return True
+
+
 def score(features: dict) -> int:
     points = 0
     if _block_level(features):
@@ -44,7 +62,7 @@ def score(features: dict) -> int:
                 points += WEIGHTS["very_young_domain"]
             elif age < LIMITS["young_domain_days"]:
                 points += WEIGHTS["young_domain"]
-        if features["ssl_cert_age_days"] is not None and features["ssl_cert_age_days"] < LIMITS["new_cert_days"]:
+        if cert_counts(features):
             points += WEIGHTS["new_ssl_cert"]
     return points
 
