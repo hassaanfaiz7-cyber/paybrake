@@ -3,14 +3,24 @@
 One browser is reused for all checks (a fresh context per check). Playwright's sync API
 is tied to the thread that started it, so all browser work runs on one worker thread.
 
-Every request the browser makes is fulfilled through safe_get(), so the SSRF rules
-apply to CSS files, scripts and redirects too.
+Network (Part L): Chromium makes its own requests, the way a normal browser does (its own TLS and
+headers, default user agent: no stealth, no spoofing), but ONLY through a local forward proxy
+(VettingProxy below). The proxy resolves every host with resolve_safe() and connects to the address it
+vetted, so the SSRF rules still apply to the page, CSS files, scripts and redirects, and Chromium never
+does its own DNS lookup (no DNS-rebinding gap). Loopback is proxied too (Playwright adds <-loopback>).
 """
 import queue
+import re
+import selectors
+import socket
+import socketserver
 import threading
 from concurrent.futures import Future
+from urllib.parse import urlsplit
 
-from paybrake.scanner.fetch import FetchError, FetchResult, safe_get
+from bs4 import BeautifulSoup
+
+from paybrake.scanner.fetch import FetchError, FetchResult, resolve_safe
 
 RENDER_TIMEOUT_MS = 10_000
 LAUNCH_TIMEOUT_S = 60
@@ -93,6 +103,149 @@ HIDDEN_TEXT_JS = """
 }
 """
 
+# --- Bot walls / challenge pages ----------------------------------------------------------------
+CHALLENGE_TITLE = re.compile(
+    r"just a moment|attention required|robot or human|are you a (robot|human)|access denied|"
+    r"pardon our interruption|security check|verify(ing)? (that )?you are (a )?human|request blocked|"
+    r"captcha|bot (check|detection)|checking your browser|one more step", re.I)
+CHALLENGE_TEXT = re.compile(
+    r"verify (that )?you are (a )?human|press (&|and) hold|checking (if the site connection is secure|"
+    r"your browser)|enable javascript and cookies to continue|are you a robot|complete the security check|"
+    r"needs to review the security of your connection|unusual traffic from your", re.I)
+CHALLENGE_FRAME = re.compile(
+    r"challenges\.cloudflare\.com|hcaptcha\.com|google\.com/recaptcha|recaptcha\.net|captcha-delivery\.com|"
+    r"arkoselabs|funcaptcha|px-captcha|perimeterx", re.I)
+CHALLENGE_IDS = ("challenge-form", "challenge-running", "challenge-stage", "cf-challenge-running", "px-captcha",
+                 "cf-wrapper", "sec-if-cpt-container")
+BLOCKED_STATUS = {401, 403, 429, 503}
+SHORT_PAGE_WORDS = 150  # a challenge page is short; a store page with a captcha in a form is not
+
+
+def challenge_detected(html: str, title: str = "", status: int = 200) -> bool:
+    """True if the rendered page is a bot wall / captcha / challenge instead of the store."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    title = title or (soup.title.get_text(" ", strip=True) if soup.title else "")
+    for tag in soup(["script", "style", "noscript", "template"]):
+        tag.decompose()
+    words = len(soup.get_text(" ").split())
+    if CHALLENGE_TITLE.search(title) and words < 400:
+        return True
+    short = words < SHORT_PAGE_WORDS
+    if short and status in BLOCKED_STATUS:
+        return True
+    if short and CHALLENGE_TEXT.search(soup.get_text(" ")):
+        return True
+    if short and any(CHALLENGE_FRAME.search(f.get("src", "")) for f in soup.find_all("iframe")):
+        return True
+    return short and any(soup.find(id=i) for i in CHALLENGE_IDS)
+
+
+# --- SSRF-vetting forward proxy for Chromium -----------------------------------------------------
+PROXY_IDLE_S = 20
+
+
+def _read_head(conn: socket.socket) -> tuple[bytes, bytes]:
+    """Request line + headers (up to the blank line), and any bytes already received after them."""
+    data = b""
+    while b"\r\n\r\n" not in data:
+        chunk = conn.recv(65536)
+        if not chunk:
+            raise ConnectionError("client closed")
+        data += chunk
+        if len(data) > 65536:
+            raise ConnectionError("request head too large")
+    head, rest = data.split(b"\r\n\r\n", 1)
+    return head, rest
+
+
+def _pipe(a: socket.socket, b: socket.socket) -> None:
+    sel = selectors.DefaultSelector()
+    sel.register(a, selectors.EVENT_READ, b)
+    sel.register(b, selectors.EVENT_READ, a)
+    try:
+        while True:
+            events = sel.select(PROXY_IDLE_S)
+            if not events:
+                return
+            for key, _ in events:
+                data = key.fileobj.recv(65536)
+                if not data:
+                    return
+                key.data.sendall(data)
+    finally:
+        sel.close()
+
+
+class _ProxyHandler(socketserver.BaseRequestHandler):
+    def handle(self):
+        client = self.request
+        upstream = None
+        try:
+            head, rest = _read_head(client)
+            lines = head.decode("latin-1").split("\r\n")
+            method, target, _version = lines[0].split(" ", 2)
+            if method.upper() == "CONNECT":
+                host, _, port = target.rpartition(":")
+                host = host.strip("[]")
+                port = int(port)
+            else:
+                parts = urlsplit(target)
+                if parts.scheme != "http" or not parts.hostname:
+                    raise FetchError(f"unsupported proxy target {target!r}", "unsupported")
+                host, port = parts.hostname, parts.port or 80
+            ip = resolve_safe(host, port)  # SSRF rules: public addresses only (loopback only with ALLOW_LOCAL)
+            upstream = socket.create_connection((ip, port), timeout=10)
+            upstream.settimeout(None)
+            if method.upper() == "CONNECT":
+                client.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                if rest:
+                    upstream.sendall(rest)
+            else:  # plain http: forward in origin form, one request per connection
+                path = parts.path or "/"
+                if parts.query:
+                    path += "?" + parts.query
+                headers = [h for h in lines[1:] if h.split(":", 1)[0].strip().lower()
+                           not in ("proxy-connection", "connection", "keep-alive", "proxy-authorization")]
+                out = "\r\n".join([f"{method} {path} HTTP/1.1", *headers, "Connection: close"]) + "\r\n\r\n"
+                upstream.sendall(out.encode("latin-1") + rest)
+            _pipe(client, upstream)
+        except FetchError:
+            try:
+                client.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            except OSError:
+                pass
+        except (OSError, ValueError, ConnectionError):
+            pass
+        finally:
+            if upstream is not None:
+                upstream.close()
+
+
+class VettingProxy(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), _ProxyHandler)
+        threading.Thread(target=self.serve_forever, name="render-proxy", daemon=True).start()
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.server_address[1]}"
+
+
+_proxy: VettingProxy | None = None
+_proxy_lock = threading.Lock()
+
+
+def _get_proxy() -> VettingProxy:
+    global _proxy
+    with _proxy_lock:
+        if _proxy is None:
+            _proxy = VettingProxy()
+        return _proxy
+
+
 _jobs: queue.Queue = queue.Queue()
 _worker_lock = threading.Lock()
 _worker: threading.Thread | None = None
@@ -129,7 +282,7 @@ def _ensure_browser():
         from playwright.sync_api import sync_playwright
         if _pw is None:
             _pw = sync_playwright().start()
-        _browser = _pw.chromium.launch()
+        _browser = _pw.chromium.launch(proxy={"server": _get_proxy().url})
     return _browser
 
 
@@ -155,25 +308,28 @@ def stop_browser() -> None:
 
 def rendered_hidden_groups(url: str, prefetched: dict[str, FetchResult] | None = None) -> list[dict]:
     """Hidden text groups as {"text", "nav"}; nav = pure navigation links (never sent to the judge)."""
-    return [g if isinstance(g, dict) else {"text": g, "nav": False}
-            for g in rendered_hidden_texts(url, prefetched, raw=True)]
+    return render_page(url, prefetched)["groups"]
 
 
-def rendered_hidden_texts(url: str, prefetched: dict[str, FetchResult] | None = None, raw: bool = False) -> list:
-    """Raises on any failure (Playwright missing, browser error, timeout).
+def rendered_hidden_texts(url: str, prefetched: dict[str, FetchResult] | None = None) -> list[str]:
+    return [g["text"] for g in rendered_hidden_groups(url, prefetched)]  # plain texts for older callers
 
+
+def render_page(url: str, prefetched: dict[str, FetchResult] | None = None) -> dict:
+    """Render the page. Returns {"groups", "html", "title", "status", "final_url", "challenge"}.
+
+    Raises on any failure (Playwright missing, browser error, timeout, no response).
     prefetched maps URL -> already-fetched response, so the main page isn't downloaded twice.
     """
     # Launching the browser can take several seconds on a busy machine; give it its own limit so the
     # render limit below only covers rendering the page.
     _call(_ensure_browser, timeout=LAUNCH_TIMEOUT_S)
-    groups = _call(_render, url, dict(prefetched or {}), timeout=RENDER_TIMEOUT_MS / 1000 + 5)
-    if raw:
-        return groups
-    return [g["text"] if isinstance(g, dict) else g for g in groups]  # plain texts for older callers
+    out = _call(_render, url, dict(prefetched or {}), timeout=RENDER_TIMEOUT_MS / 1000 + 5)
+    out["challenge"] = challenge_detected(out["html"], out["title"], out["status"])
+    return out
 
 
-def _render(url: str, cache: dict[str, FetchResult]) -> list[str]:
+def _render(url: str, cache: dict[str, FetchResult]) -> dict:
     count = 0
 
     def handle(route):
@@ -184,10 +340,9 @@ def _render(url: str, cache: dict[str, FetchResult]) -> list[str]:
         count += 1
         if count > MAX_SUBREQUESTS:
             return route.abort()
-        try:
-            resp = cache.get(req.url) or safe_get(req.url)
-        except FetchError:
-            return route.abort()
+        resp = cache.get(req.url)
+        if resp is None:
+            return route.continue_()  # Chromium fetches it itself, through the vetting proxy
         headers = {k: v for k, v in resp.headers.items()
                    if k.lower() in ("content-type", "cache-control")}
         route.fulfill(status=resp.status_code, headers=headers, body=resp.content)
@@ -196,7 +351,10 @@ def _render(url: str, cache: dict[str, FetchResult]) -> list[str]:
     try:
         page = context.new_page()
         page.route("**/*", handle)
-        page.goto(url, timeout=RENDER_TIMEOUT_MS, wait_until="load")
-        return page.evaluate(HIDDEN_TEXT_JS)
+        response = page.goto(url, timeout=RENDER_TIMEOUT_MS, wait_until="load")
+        if response is None:
+            raise RuntimeError("no response")
+        return {"groups": page.evaluate(HIDDEN_TEXT_JS), "html": page.content(), "title": page.title(),
+                "status": response.status, "final_url": page.url}
     finally:
         context.close()
