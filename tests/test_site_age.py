@@ -126,8 +126,17 @@ def test_ct_falls_back_to_cert_spotter_lower_bound(monkeypatch):
 def test_ct_both_down_is_none_and_not_cached(monkeypatch):
     calls = fake_ct(monkeypatch, FetchError("timed out", "timeout"), (429, "slow down"))
     assert domain_mod.ct_first_seen("example.de") is None
-    assert domain_mod.ct_first_seen("example.de") is None
-    assert len(calls) == 4
+    assert domain_mod.ct_first_seen("example.de") is None  # not cached: crt.sh is asked again...
+    assert sum("crt.sh" in u for u in calls) == 2
+    assert sum("certspotter" in u for u in calls) == 1     # ...but Cert Spotter's 429 Retry-After is honoured
+
+
+def test_ct_cache_survives_a_restart(monkeypatch):
+    calls = fake_ct(monkeypatch, (502, "Bad Gateway"), (200, [{"not_before": "2026-10-01T00:00:00Z"}]))
+    first = domain_mod.ct_first_seen("example.de")
+    with domain_mod._ct_lock:
+        domain_mod._ct_cache.clear()  # what a restart loses; the SQLite cache stays
+    assert domain_mod.ct_first_seen("example.de") == first and len(calls) == 2
 
 
 @pytest.mark.parametrize("host, expected", [

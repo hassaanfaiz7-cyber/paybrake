@@ -8,6 +8,8 @@ _TMP = Path(tempfile.mkdtemp())
 os.environ.setdefault("PAYBRAKE_DB", str(_TMP / "test_guard.db"))
 # ...and the LLM judge's persistent cache out of the real judge_cache.db.
 os.environ.setdefault("PAYBRAKE_JUDGE_CACHE", str(_TMP / "test_judge_cache.db"))
+# ...and the CT first-seen cache out of the real ct_cache.db.
+os.environ.setdefault("PAYBRAKE_CT_CACHE", str(_TMP / "test_ct_cache.db"))
 
 import pytest  # noqa: E402
 

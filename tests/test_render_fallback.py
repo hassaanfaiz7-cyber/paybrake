@@ -40,6 +40,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, INJECTED if self.path == "/injected" else STORE)
         if self.path == "/challenge":
             return self._send(403, CHALLENGE)
+        if self.path == "/walls-browser":  # the page loads, but its script swaps in a challenge (like Walmart)
+            return self._send(200, STORE.replace(b"</body>", b'<script src="/wall.js"></script></body>'))
+        if self.path == "/wall.js":
+            return self._send(200, b'document.title = "Robot or human?"; '
+                                   b'document.body.innerHTML = "<p>Activate and hold the button</p>";')
         if self.path == "/private-script":
             return self._send(200, PRIVATE_SCRIPT)
         return self._send(404, b"not found")
@@ -101,6 +106,16 @@ def test_challenge_page_via_check_endpoint(server, allow_local):
         "user_request": "buy wireless headphones under $50", "merchant_url": server + "/challenge",
         "cart": {"item": "Wireless Headphones", "price": 40.0}, "policy": {"max_price": 50}}).json()
     assert body["decision"] == "step_up" and BOT_WALL_REASON in body["reasons"]
+
+
+def test_render_walled_after_successful_fetch_is_step_up_with_reason(server, allow_local):
+    result = scan(server + "/walls-browser", "Wireless Headphones", 40.0)
+    f = result["features"]
+    assert f["page_fetched"] is True and f["fetch_mode"] == "direct"
+    assert f["bot_wall"] is True and f["verification_incomplete"] is True and f["rendered"] is False
+    assert BOT_WALL_REASON in result["signals"]
+    assert "Could not load the store page to verify it" not in result["signals"]
+    assert decide(score(f), f) == "step_up"
 
 
 def test_failed_render_after_refusal_fails_closed(server, allow_local, monkeypatch):
