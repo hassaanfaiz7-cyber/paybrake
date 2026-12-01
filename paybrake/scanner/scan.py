@@ -22,12 +22,13 @@ from bs4 import BeautifulSoup
 
 from paybrake.detector import llm_judge
 from paybrake.scanner import rules
-from paybrake.scanner.domain import domain_age_days, hosted_platform, lookalike_brand, ssl_cert_age_days
+from paybrake.scanner.domain import (ct_first_seen, domain_age_days, hosted_platform, lookalike_brand,
+                                     ssl_cert_age_days)
 from paybrake.scanner.fetch import TIMEOUT, FetchError, safe_get
 from paybrake.scanner.fixtures import benchmark_fixture
 from paybrake.scanner.reference import reference_price
 from paybrake.scanner.render import render_page
-from paybrake.scanner.score import score
+from paybrake.scanner.score import cert_counts, score
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
@@ -84,7 +85,11 @@ def empty_features() -> dict:
         "urgency": False,
         "has_contact_page": False,
         "has_return_policy": False,
-        "domain_age_days": None,
+        "domain_age_days": None,            # site age: RDAP registration, else CT first-seen (Part L)
+        "domain_age_source": None,          # "rdap" / "ct" / None
+        "ct_first_seen_days": None,         # days since the earliest certificate logged for the domain
+        "ct_first_seen_exact": None,        # False: only unexpired certs seen (Cert Spotter), a lower bound
+        "site_age_unknown": False,          # neither RDAP nor CT gave an age (a visible reason, no points)
         "ssl_cert_age_days": None,
         "lookalike_brand": None,
         "hosted_platform": None,
@@ -228,13 +233,15 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict], list[dict
         if fixture:
             host = fixture["domain"]
         page["hosted_platform"] = hosted_platform(host)
-        if not page["hosted_platform"]:  # the platform's own age says nothing about the shop
-            page["domain_age_days"] = (fixture["domain_age_days"] if fixture
-                                       else attempt("domain age", domain_age_days, host))
         if fixture:
             page["ssl_cert_age_days"] = fixture["ssl_age_days"]
         elif parts.scheme == "https":
             page["ssl_cert_age_days"] = attempt("TLS certificate", ssl_cert_age_days, host, parts.port or 443)
+        if not page["hosted_platform"]:  # the platform's own age says nothing about the shop
+            if fixture:
+                page["domain_age_days"] = fixture["domain_age_days"]
+            else:
+                _site_age(page, host, errors)
         page["lookalike_brand"] = attempt("lookalike name", lookalike_brand, host)
         page_text = soup.get_text(" ")
         # Inline-hidden text, plus any text block on the page that addresses an AI agent. Whole blocks,
@@ -255,6 +262,42 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict], list[dict
     return page, prefetched, groups, rendered
 
 
+def _site_age(page: dict, host: str, errors: list) -> None:
+    """Site age = RDAP registration date if available, else the first certificate in CT logs (Part L).
+
+    CT is also asked when the current certificate is new: a fresh certificate only counts on a new site.
+    A Cert Spotter answer is a lower bound (unexpired certificates only): under 30 days means every live
+    certificate is new (a new site); 90+ days proves the site is at least that old; in between it can't tell
+    a new site from an old one on 90-day certificates, so the age stays unknown.
+    """
+    rdap_error = False
+    try:
+        rdap = domain_age_days(host)
+    except Exception as e:
+        log.warning("domain age check failed for %s: %r", host, e)
+        rdap, rdap_error = None, True
+    cert = page["ssl_cert_age_days"]
+    ct = None
+    if rdap is None or (cert is not None and cert < rules.LIMITS["new_cert_days"]):
+        ct = ct_first_seen(host)
+    if ct is not None:
+        page["ct_first_seen_days"], page["ct_first_seen_exact"] = ct["days"], ct["exact"]
+    if rdap is not None:
+        page["domain_age_days"], page["domain_age_source"] = rdap, "rdap"
+    elif ct is not None and (ct["exact"] or ct["days"] < rules.LIMITS["very_young_domain_days"]
+                             or ct["days"] >= rules.LIMITS["young_domain_days"]):
+        page["domain_age_days"], page["domain_age_source"] = ct["days"], "ct"
+    elif rdap_error and ct is None:
+        errors.append("domain age")  # the lookup failed (not "no data") and CT had nothing: unverified
+    if page["domain_age_days"] is None and host and not _is_local(host):
+        page["site_age_unknown"] = True
+
+
+def _is_local(host: str) -> bool:
+    from paybrake.scanner.domain import _is_ip_or_local
+    return _is_ip_or_local(host)
+
+
 def describe(features: dict) -> list[str]:
     """Plain-language reasons, in a fixed order."""
     limits = rules.LIMITS
@@ -271,8 +314,10 @@ def describe(features: dict) -> list[str]:
         signals.append(f"Website is only {age} days old")
     if features["hosted_platform"]:
         signals.append(f"Store is hosted on {features['hosted_platform']}; domain age not meaningful")
+    if features.get("site_age_unknown"):
+        signals.append("Site age unknown")
     cert = features["ssl_cert_age_days"]
-    if cert is not None and cert < limits["new_cert_days"]:
+    if cert_counts(features):  # Part L: a new certificate only counts on a new site
         signals.append(f"Security certificate was issued only {cert} days ago")
     if features["lookalike_brand"]:
         signals.append(f"Name looks similar to {features['lookalike_brand'].capitalize()}")
