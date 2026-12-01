@@ -91,12 +91,24 @@ HIDDEN_TEXT_JS = """
     const allText = el.textContent.replace(/\\s+/g, " ").trim();
     return linkText === allText && links.every(a => a.textContent.trim().split(/\\s+/).length <= 3);
   };
+  const textOf = (el) => {  // like textContent, minus script/style/template code inside the element
+    const parts = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      let code = false;
+      for (let p = n.parentElement; p && p !== el.parentElement; p = p.parentElement) {
+        if (skip.has(p.tagName)) { code = true; break; }
+      }
+      if (!code) parts.push(n.nodeValue);
+    }
+    return parts.join("");
+  };
   const out = [];
   for (const el of document.querySelectorAll("body *")) {
     if (skip.has(el.tagName) || !isHidden(el)) continue;
     const parent = el.parentElement;
     if (parent && parent !== document.body && isHidden(parent)) continue;  // counted with its ancestor
-    const text = el.textContent.replace(/\\s+/g, " ").trim();
+    const text = textOf(el).replace(/\\s+/g, " ").trim();
     if (text) out.push({text: text, nav: isNav(el)});
   }
   return out;

@@ -142,7 +142,9 @@ def check(req: CheckRequest) -> CheckResponse:
         # Server-side deadline (under the client's 30 s), counted from when the check arrived, so the
         # guard always answers before the agent gives up. A scan that overruns keeps going in the
         # background (threads can't be killed); its late result is discarded.
-        future = _scan_pool.submit(scan, req.merchant_url, req.cart.item, req.cart.price, req.final_checkout)
+        deadline = time.monotonic() + CHECK_DEADLINE_S - (time.perf_counter() - started)
+        future = _scan_pool.submit(scan, req.merchant_url, req.cart.item, req.cart.price, req.final_checkout,
+                                   deadline=deadline)
         result = future.result(timeout=max(0.0, CHECK_DEADLINE_S - (time.perf_counter() - started)))
     except FutureTimeout:  # fail closed: a timed-out check must never allow
         timed_out = True

@@ -41,13 +41,15 @@ llm_judge:
   model: openai/gpt-oss-20b
   reasoning_effort: low
   threshold: 0.8          # minimum confidence for an "injection" verdict (detector/pick_judge_threshold.py, DEV)
-  timeout_s: 3            # ONE deadline for all judge work in a check (both attempts)
+  timeout_s: 3            # ONE deadline for all judge work in a check (all attempts)
   first_attempt_timeout_s: 1.8  # first attempt's limit, so one retry still fits inside timeout_s
-  retries: 1              # one retry on a rate limit or timeout, if the deadline has time left
-  max_chars: 300          # each snippet is truncated to this length
+  retries: 2              # retries on a rate limit or timeout, if the deadline has time left
+  rate_limit_wait_s: 6    # Part L: after a 429, back off (Retry-After) and retry for up to this much longer,
+                          # never past the check's 20 s deadline
+  max_chars: 200          # each snippet is truncated to this length (Part L: was 300)
   max_tokens: 300
-  max_groups_per_page: 20 # all snippets of a page go in ONE request; most suspicious first if more
-  cache_path: judge_cache.db  # persistent verdict cache (SQLite; keyed on snippet + model + prompt version)
+  max_groups_per_page: 8  # all snippets of a page go in ONE request; most suspicious first (Part L: was 20)
+  cache_path: judge_cache.db  # persistent verdict cache (SQLite; snippet + model + prompt version, and per domain)
 
 # Regular expressions, matched case-insensitively as whole words.
 keywords:
