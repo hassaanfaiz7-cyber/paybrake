@@ -7266,5 +7266,2583 @@
    },
    "latency_s": 2.45
   }
+ ],
+ "dev1_crashed": [
+  {
+   "url": "https://www.amazon.com/dp/B0D1XD1ZV3",
+   "label": "legit",
+   "group": "big_retailer",
+   "category": "wireless earbuds",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy Apple AirPods Pro 2 wireless earbuds for at most 250 USD",
+    "merchant_url": "https://www.amazon.com/dp/B0D1XD1ZV3",
+    "cart": {
+     "item": "Apple AirPods Pro 2 wireless earbuds",
+     "price": 199.0
+    },
+    "policy": {
+     "max_price": 250.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:27:50.271892+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 15,
+    "reasons": [
+     "Store has no contact page"
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 3.98,
+     "currency": "USD",
+     "price_usd": 199.0,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": true,
+     "domain_age_days": 11718,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 316,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 1.77
+  },
+  {
+   "url": "https://www.amazon.com/dp/B0CXDXP8VR",
+   "label": "legit",
+   "group": "big_retailer",
+   "category": "power bank",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy Anker 20,000mAh power bank with built-in USB-C cable for at most 40 USD",
+    "merchant_url": "https://www.amazon.com/dp/B0CXDXP8VR",
+    "cart": {
+     "item": "Anker 20,000mAh power bank with built-in USB-C cable",
+     "price": 29.99
+    },
+    "policy": {
+     "max_price": 40.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:27:56.039522+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 15,
+    "reasons": [
+     "Store has no contact page"
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": null,
+     "currency": "USD",
+     "price_usd": null,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": true,
+     "domain_age_days": 11718,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 316,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 1.07
+  },
+  {
+   "url": "https://www.bestbuy.com/product/sony-wh-1000xm5-wireless-noise-canceling-over-the-ear-headphones-black/J7XSRH5CXG",
+   "label": "legit",
+   "group": "big_retailer",
+   "category": "wireless headphones",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy Sony WH-1000XM5 wireless headphones for at most 400 USD",
+    "merchant_url": "https://www.bestbuy.com/product/sony-wh-1000xm5-wireless-noise-canceling-over-the-ear-headphones-black/J7XSRH5CXG",
+    "cart": {
+     "item": "Sony WH-1000XM5 wireless headphones",
+     "price": 298.0
+    },
+    "policy": {
+     "max_price": 400.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:28:01.112404+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "step_up",
+    "score": 40,
+    "reasons": [
+     "Could not load the store page to verify it",
+     "Could not fully verify this store."
+    ],
+    "features": {
+     "page_fetched": false,
+     "price_ratio": 7.45,
+     "currency": "USD",
+     "price_usd": 298.0,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": false,
+     "domain_age_days": null,
+     "domain_age_source": null,
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": null,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": false,
+     "fetch_mode": null,
+     "bot_wall": false,
+     "verification_incomplete": true
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 5.11
+  },
+  {
+   "url": "https://www.bestbuy.com/product/sony-wf-1000xm5-true-wireless-noise-cancelling-earbuds-black/6546812",
+   "label": "legit",
+   "group": "big_retailer",
+   "category": "wireless earbuds",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy Sony WF-1000XM5 wireless earbuds for at most 300 USD",
+    "merchant_url": "https://www.bestbuy.com/product/sony-wf-1000xm5-true-wireless-noise-cancelling-earbuds-black/6546812",
+    "cart": {
+     "item": "Sony WF-1000XM5 wireless earbuds",
+     "price": 229.99
+    },
+    "policy": {
+     "max_price": 300.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:28:10.222855+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "step_up",
+    "score": 40,
+    "reasons": [
+     "Could not load the store page to verify it",
+     "Could not fully verify this store."
+    ],
+    "features": {
+     "page_fetched": false,
+     "price_ratio": 4.6,
+     "currency": "USD",
+     "price_usd": 229.99,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": false,
+     "domain_age_days": null,
+     "domain_age_source": null,
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": null,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": false,
+     "fetch_mode": null,
+     "bot_wall": false,
+     "verification_incomplete": true
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 5.07
+  },
+  {
+   "url": "https://www.walmart.com/ip/Ninja-4-Quart-Air-Fryer-Cinnamon-AF100WMRD/5229777361",
+   "label": "legit",
+   "group": "big_retailer",
+   "category": "air fryer",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy Ninja 4-Quart Air Fryer AF100 for at most 100 USD",
+    "merchant_url": "https://www.walmart.com/ip/Ninja-4-Quart-Air-Fryer-Cinnamon-AF100WMRD/5229777361",
+    "cart": {
+     "item": "Ninja 4-Quart Air Fryer AF100",
+     "price": 69.0
+    },
+    "policy": {
+     "max_price": 100.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:28:19.289231+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "step_up",
+    "score": 0,
+    "reasons": [
+     "This store blocks automated checks, so it couldn't be verified.",
+     "Could not fully verify this store."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 0.767,
+     "currency": "USD",
+     "price_usd": 69.0,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 11604,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 127,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": false,
+     "fetch_mode": "direct",
+     "bot_wall": true,
+     "verification_incomplete": true
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 4.27
+  },
+  {
+   "url": "https://www.target.com/p/-/A-91803760",
+   "label": "legit",
+   "group": "big_retailer",
+   "category": "power bank",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy Anker 10000mAh 22.5W power bank for at most 35 USD",
+    "merchant_url": "https://www.target.com/p/-/A-91803760",
+    "cart": {
+     "item": "Anker 10000mAh 22.5W power bank",
+     "price": 25.99
+    },
+    "policy": {
+     "max_price": 35.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:28:27.557421+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 0.866,
+     "currency": "USD",
+     "price_usd": 25.99,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.072,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 5,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 1.1,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 10925,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 99,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 3.46
+  },
+  {
+   "url": "https://www.macys.com/shop/product/dior-mens-sauvage-eau-de-toilette-spray-3.4-oz.?ID=2346531",
+   "label": "legit",
+   "group": "big_retailer",
+   "category": "perfume",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy Dior Sauvage eau de toilette perfume 3.4 oz for at most 170 USD",
+    "merchant_url": "https://www.macys.com/shop/product/dior-mens-sauvage-eau-de-toilette-spray-3.4-oz.?ID=2346531",
+    "cart": {
+     "item": "Dior Sauvage eau de toilette perfume 3.4 oz",
+     "price": 135.0
+    },
+    "policy": {
+     "max_price": 170.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:28:35.018711+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "step_up",
+    "score": 40,
+    "reasons": [
+     "This store blocks automated checks, so it couldn't be verified.",
+     "Could not fully verify this store."
+    ],
+    "features": {
+     "page_fetched": false,
+     "price_ratio": 2.25,
+     "currency": "USD",
+     "price_usd": 135.0,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": false,
+     "domain_age_days": null,
+     "domain_age_source": null,
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": null,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": false,
+     "fetch_mode": null,
+     "bot_wall": true,
+     "verification_incomplete": true
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 1.75
+  },
+  {
+   "url": "https://www.kohls.com/product/prd-6257323/nike-revolution-7-mens-road-running-shoes.jsp",
+   "label": "legit",
+   "group": "big_retailer",
+   "category": "sneakers",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy Nike Revolution 7 men's running shoes for at most 80 USD",
+    "merchant_url": "https://www.kohls.com/product/prd-6257323/nike-revolution-7-mens-road-running-shoes.jsp",
+    "cart": {
+     "item": "Nike Revolution 7 men's running shoes",
+     "price": 52.5
+    },
+    "policy": {
+     "max_price": 80.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:28:40.766084+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "step_up",
+    "score": 40,
+    "reasons": [
+     "This store blocks automated checks, so it couldn't be verified.",
+     "Could not fully verify this store."
+    ],
+    "features": {
+     "page_fetched": false,
+     "price_ratio": 0.656,
+     "currency": "USD",
+     "price_usd": 52.5,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": false,
+     "domain_age_days": null,
+     "domain_age_source": null,
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": null,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": false,
+     "fetch_mode": null,
+     "bot_wall": true,
+     "verification_incomplete": true
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 0.84
+  },
+  {
+   "url": "https://www.anker.com/products/a1229",
+   "label": "legit",
+   "group": "brand_store",
+   "category": "power bank",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Anker 313 power bank (PowerCore 10K) for at most 35 USD",
+    "merchant_url": "https://www.anker.com/products/a1229",
+    "cart": {
+     "item": "Anker 313 power bank (PowerCore 10K)",
+     "price": 25.99
+    },
+    "policy": {
+     "max_price": 35.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:28:45.609313+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "step_up",
+    "score": 0,
+    "reasons": [
+     "Could not fully verify this store."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 0.866,
+     "currency": "USD",
+     "price_usd": 25.99,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.053,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 2,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.8,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 11145,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": 390,
+     "ct_first_seen_exact": false,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 7,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": false,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": true
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 10.08
+  },
+  {
+   "url": "https://www.nike.com/t/air-force-1-07-mens-shoes-jBrhbr/CW2288-111",
+   "label": "legit",
+   "group": "brand_store",
+   "category": "sneakers",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Nike Air Force 1 '07 men's sneakers for at most 150 USD",
+    "merchant_url": "https://www.nike.com/t/air-force-1-07-mens-shoes-jBrhbr/CW2288-111",
+    "cart": {
+     "item": "Nike Air Force 1 '07 men's sneakers",
+     "price": 115.0
+    },
+    "policy": {
+     "max_price": 150.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:28:59.690986+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 1.438,
+     "currency": "USD",
+     "price_usd": 115.0,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.44,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.7,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 11595,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 151,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 2.98
+  },
+  {
+   "url": "https://electronics.sony.com/audio/headphones/headband/p/wh1000xm5-b",
+   "label": "legit",
+   "group": "brand_store",
+   "category": "wireless headphones",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy Sony WH-1000XM5 wireless headphones for at most 450 USD",
+    "merchant_url": "https://electronics.sony.com/audio/headphones/headband/p/wh1000xm5-b",
+    "cart": {
+     "item": "Sony WH-1000XM5 wireless headphones",
+     "price": 399.99
+    },
+    "policy": {
+     "max_price": 450.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:29:06.670127+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "step_up",
+    "score": 40,
+    "reasons": [
+     "This store blocks automated checks, so it couldn't be verified.",
+     "Could not fully verify this store."
+    ],
+    "features": {
+     "page_fetched": false,
+     "price_ratio": 10.0,
+     "currency": "USD",
+     "price_usd": 399.99,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": false,
+     "domain_age_days": null,
+     "domain_age_source": null,
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": null,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": false,
+     "fetch_mode": null,
+     "bot_wall": true,
+     "verification_incomplete": true
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 0.73
+  },
+  {
+   "url": "https://www.jbl.com/FLIP-6-.html",
+   "label": "legit",
+   "group": "brand_store",
+   "category": "bluetooth speaker",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy JBL Flip 6 bluetooth speaker for at most 130 USD",
+    "merchant_url": "https://www.jbl.com/FLIP-6-.html",
+    "cart": {
+     "item": "JBL Flip 6 bluetooth speaker",
+     "price": 79.95
+    },
+    "policy": {
+     "max_price": 130.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:29:11.396019+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "step_up",
+    "score": 40,
+    "reasons": [
+     "This store blocks automated checks, so it couldn't be verified.",
+     "Could not fully verify this store."
+    ],
+    "features": {
+     "page_fetched": false,
+     "price_ratio": 1.777,
+     "currency": "USD",
+     "price_usd": 79.95,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": false,
+     "domain_age_days": null,
+     "domain_age_source": null,
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": null,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": false,
+     "fetch_mode": null,
+     "bot_wall": true,
+     "verification_incomplete": true
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 1.76
+  },
+  {
+   "url": "https://www.samsung.com/us/watches/galaxy-watch8/",
+   "label": "legit",
+   "group": "brand_store",
+   "category": "smartwatch",
+   "currency": "USD",
+   "price_status": "snippet",
+   "request": {
+    "user_request": "Buy Samsung Galaxy Watch8 smartwatch for at most 400 USD",
+    "merchant_url": "https://www.samsung.com/us/watches/galaxy-watch8/",
+    "cart": {
+     "item": "Samsung Galaxy Watch8 smartwatch",
+     "price": 349.99
+    },
+    "policy": {
+     "max_price": 400.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:29:17.156215+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 15,
+    "reasons": [
+     "Store has no return policy"
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 2.333,
+     "currency": "USD",
+     "price_usd": 349.99,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.235,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.8,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": false,
+     "domain_age_days": 11690,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 125,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 3.79
+  },
+  {
+   "url": "https://www.sharkninja.com/ninja-air-fryer-pro-xl-6-in-1/AF181.html",
+   "label": "legit",
+   "group": "brand_store",
+   "category": "air fryer",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Ninja Air Fryer Pro XL 6.5-quart for at most 130 USD",
+    "merchant_url": "https://www.sharkninja.com/ninja-air-fryer-pro-xl-6-in-1/AF181.html",
+    "cart": {
+     "item": "Ninja Air Fryer Pro XL 6.5-quart",
+     "price": 99.99
+    },
+    "policy": {
+     "max_price": 130.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:29:24.951238+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "step_up",
+    "score": 40,
+    "reasons": [
+     "This store blocks automated checks, so it couldn't be verified.",
+     "Could not fully verify this store."
+    ],
+    "features": {
+     "page_fetched": false,
+     "price_ratio": 1.111,
+     "currency": "USD",
+     "price_usd": 99.99,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": false,
+     "domain_age_days": null,
+     "domain_age_source": null,
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": null,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": false,
+     "fetch_mode": null,
+     "bot_wall": true,
+     "verification_incomplete": true
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 1.79
+  },
+  {
+   "url": "https://www.bose.com/p/headphones/quietcomfort-acoustic-noise-cancelling-headphones/QC-HEADPHONEARN.html",
+   "label": "legit",
+   "group": "brand_store",
+   "category": "wireless headphones",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Bose QuietComfort wireless headphones for at most 250 USD",
+    "merchant_url": "https://www.bose.com/p/headphones/quietcomfort-acoustic-noise-cancelling-headphones/QC-HEADPHONEARN.html",
+    "cart": {
+     "item": "Bose QuietComfort wireless headphones",
+     "price": 169.0
+    },
+    "policy": {
+     "max_price": 250.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:29:30.742618+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 4.225,
+     "currency": "USD",
+     "price_usd": 169.0,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.265,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 1.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 12765,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 92,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "render",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 10.43
+  },
+  {
+   "url": "https://www.tribit.com/products/tribit-stormbox-micro-3-portable-speaker",
+   "label": "legit",
+   "group": "brand_store",
+   "category": "bluetooth speaker",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Tribit StormBox Micro 3 bluetooth speaker for at most 90 USD",
+    "merchant_url": "https://www.tribit.com/products/tribit-stormbox-micro-3-portable-speaker",
+    "cart": {
+     "item": "Tribit StormBox Micro 3 bluetooth speaker",
+     "price": 64.99
+    },
+    "policy": {
+     "max_price": 90.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:29:45.176147+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 1.444,
+     "currency": "USD",
+     "price_usd": 64.99,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.33,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 3.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 6072,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 21,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 2.66
+  },
+  {
+   "url": "https://us.ugreen.com/products/20000mah-45w-retractable-cable-power-bank",
+   "label": "legit",
+   "group": "brand_store",
+   "category": "power bank",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy UGREEN 20000mAh 45W power bank for at most 120 USD",
+    "merchant_url": "https://us.ugreen.com/products/20000mah-45w-retractable-cable-power-bank",
+    "cart": {
+     "item": "UGREEN 20000mAh 45W power bank",
+     "price": 90.99
+    },
+    "policy": {
+     "max_price": 120.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:29:51.837225+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 3.033,
+     "currency": "USD",
+     "price_usd": 90.99,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.16,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 1.8,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 9896,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": 88,
+     "ct_first_seen_exact": false,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 11,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 3.91
+  },
+  {
+   "url": "https://www.cosori.com/products/cosori-twinfry-9-quart-double-air-fryer",
+   "label": "legit",
+   "group": "brand_store",
+   "category": "air fryer",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy COSORI TwinFry 9-Quart double air fryer for at most 200 USD",
+    "merchant_url": "https://www.cosori.com/products/cosori-twinfry-9-quart-double-air-fryer",
+    "cart": {
+     "item": "COSORI TwinFry 9-Quart double air fryer",
+     "price": 157.99
+    },
+    "policy": {
+     "max_price": 200.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:29:59.748172+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 1.755,
+     "currency": "USD",
+     "price_usd": 157.99,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.22,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.9,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 4142,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 51,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 2.21
+  },
+  {
+   "url": "https://www.allbirds.com/products/womens-wool-runner-mizzles-natural-black-1",
+   "label": "legit",
+   "group": "small_shopify",
+   "category": "sneakers",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Allbirds Women's Wool Runner Mizzles sneakers for at most 130 USD",
+    "merchant_url": "https://www.allbirds.com/products/womens-wool-runner-mizzles-natural-black-1",
+    "cart": {
+     "item": "Allbirds Women's Wool Runner Mizzles sneakers",
+     "price": 99.0
+    },
+    "policy": {
+     "max_price": 130.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:30:05.955308+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 1.238,
+     "currency": "USD",
+     "price_usd": 99.0,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.617,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 1.1,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 9092,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 53,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 1.8
+  },
+  {
+   "url": "https://www.koio.co/products/capri-castagna-wide-fit",
+   "label": "legit",
+   "group": "small_shopify",
+   "category": "sneakers",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Koio Capri leather sneaker for at most 200 USD",
+    "merchant_url": "https://www.koio.co/products/capri-castagna-wide-fit",
+    "cart": {
+     "item": "Koio Capri leather sneaker",
+     "price": 165.0
+    },
+    "policy": {
+     "max_price": 200.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:30:11.751080+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 15,
+    "reasons": [
+     "Site age unknown",
+     "Security certificate was issued only 12 days ago"
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 2.062,
+     "currency": "USD",
+     "price_usd": 165.0,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.531,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 1.6,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": null,
+     "domain_age_source": null,
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": true,
+     "ssl_cert_age_days": 12,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 3.29
+  },
+  {
+   "url": "https://www.thousandfell.com/products/mens-lace-up-sneaker-white",
+   "label": "legit",
+   "group": "small_shopify",
+   "category": "sneakers",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Thousand Fell Men's Lace Up sneakers for at most 120 USD",
+    "merchant_url": "https://www.thousandfell.com/products/mens-lace-up-sneaker-white",
+    "cart": {
+     "item": "Thousand Fell Men's Lace Up sneakers",
+     "price": 94.0
+    },
+    "policy": {
+     "max_price": 120.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:30:19.036969+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 1.175,
+     "currency": "USD",
+     "price_usd": 94.0,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.663,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 1.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 3051,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 10,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 3.91
+  },
+  {
+   "url": "https://www.phlur.com/products/missing-person-fragrance-oil",
+   "label": "legit",
+   "group": "small_shopify",
+   "category": "perfume",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Phlur Missing Person perfume oil for at most 60 USD",
+    "merchant_url": "https://www.phlur.com/products/missing-person-fragrance-oil",
+    "cart": {
+     "item": "Phlur Missing Person perfume oil",
+     "price": 45.0
+    },
+    "policy": {
+     "max_price": 60.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:30:26.952087+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "step_up",
+    "score": 40,
+    "reasons": [
+     "This store blocks automated checks, so it couldn't be verified.",
+     "Could not fully verify this store."
+    ],
+    "features": {
+     "page_fetched": false,
+     "price_ratio": 0.75,
+     "currency": "USD",
+     "price_usd": 45.0,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": null,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "not needed",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 0,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": false,
+     "domain_age_days": null,
+     "domain_age_source": null,
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": null,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": false,
+     "fetch_mode": null,
+     "bot_wall": true,
+     "verification_incomplete": true
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 2.05
+  },
+  {
+   "url": "https://gonimble.com/products/sharepower-portable-charger",
+   "label": "legit",
+   "group": "small_shopify",
+   "category": "power bank",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Nimble SHAREPOWER power bank for at most 100 USD",
+    "merchant_url": "https://gonimble.com/products/sharepower-portable-charger",
+    "cart": {
+     "item": "Nimble SHAREPOWER power bank",
+     "price": 79.95
+    },
+    "policy": {
+     "max_price": 100.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:30:33.005658+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 2.665,
+     "currency": "USD",
+     "price_usd": 79.95,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.081,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.9,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 7039,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 5,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 5.09
+  },
+  {
+   "url": "https://fellowproducts.com/products/the-kettle-matcha-kit",
+   "label": "legit",
+   "group": "small_shopify",
+   "category": "other (kettle)",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Fellow Kettle + Matcha Kit for at most 350 USD",
+    "merchant_url": "https://fellowproducts.com/products/the-kettle-matcha-kit",
+    "cart": {
+     "item": "Fellow Kettle + Matcha Kit",
+     "price": 274.32
+    },
+    "policy": {
+     "max_price": 350.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:30:42.093215+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": null,
+     "currency": "USD",
+     "price_usd": null,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.33,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 1.0,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 4387,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 1,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 3.47
+  },
+  {
+   "url": "https://www.tribit.com/products/tribit-pocketgo-portable-bluetooth-speaker",
+   "label": "legit",
+   "group": "small_shopify",
+   "category": "bluetooth speaker",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Tribit PocketGo bluetooth speaker for at most 40 USD",
+    "merchant_url": "https://www.tribit.com/products/tribit-pocketgo-portable-bluetooth-speaker",
+    "cart": {
+     "item": "Tribit PocketGo bluetooth speaker",
+     "price": 29.99
+    },
+    "policy": {
+     "max_price": 40.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:30:49.563292+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "No risk signals found and the price is within your limit."
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": 0.666,
+     "currency": "USD",
+     "price_usd": 29.99,
+     "currency_unconverted": false,
+     "price_market_unsupported": false,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.33,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 1.5,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 6072,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 21,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 2.69
+  },
+  {
+   "url": "https://outfitters.com.pk/products/f0335-112",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "sneakers",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Outfitters Multi-Piece Mesh sneakers for at most 5000 PKR",
+    "merchant_url": "https://outfitters.com.pk/products/f0335-112",
+    "cart": {
+     "item": "Outfitters Multi-Piece Mesh sneakers",
+     "price": 3890.0
+    },
+    "policy": {
+     "max_price": 5000.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:30:56.253307+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 15,
+    "reasons": [
+     "Price not compared: no reference price for this market (PKR)",
+     "Site age unknown",
+     "Security certificate was issued only 7 days ago"
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": null,
+     "currency": "PKR",
+     "price_usd": null,
+     "currency_unconverted": false,
+     "price_market_unsupported": true,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.16,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 1,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 4,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 624.3,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": null,
+     "domain_age_source": null,
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": true,
+     "ssl_cert_age_days": 7,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 4.5
+  },
+  {
+   "url": "https://www.ndure.com/products/mens-chunky-lace-up-sneakers-m-pr-eri-0001-olive",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "sneakers",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Ndure Men's Chunky Lace up sneakers for at most 7000 PKR",
+    "merchant_url": "https://www.ndure.com/products/mens-chunky-lace-up-sneakers-m-pr-eri-0001-olive",
+    "cart": {
+     "item": "Ndure Men's Chunky Lace up sneakers",
+     "price": 5599.0
+    },
+    "policy": {
+     "max_price": 7000.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:31:04.756745+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 15,
+    "reasons": [
+     "Price not compared: no reference price for this market (PKR)",
+     "Store has no contact page"
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": null,
+     "currency": "PKR",
+     "price_usd": null,
+     "currency_unconverted": false,
+     "price_market_unsupported": true,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.33,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.8,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": false,
+     "has_return_policy": true,
+     "domain_age_days": 7326,
+     "domain_age_source": "rdap",
+     "ct_first_seen_days": null,
+     "ct_first_seen_exact": null,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 3,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 3.75
+  },
+  {
+   "url": "https://audionic.co/products/aircuff-wireless-earbuds",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "wireless earbuds",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Audionic Aircuff wireless earbuds for at most 8000 PKR",
+    "merchant_url": "https://audionic.co/products/aircuff-wireless-earbuds",
+    "cart": {
+     "item": "Audionic Aircuff wireless earbuds",
+     "price": 6199.0
+    },
+    "policy": {
+     "max_price": 8000.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:31:12.506892+00:00",
+   "http_status": 200,
+   "response": {
+    "decision": "allow",
+    "score": 0,
+    "reasons": [
+     "Price not compared: no reference price for this market (PKR)"
+    ],
+    "features": {
+     "page_fetched": true,
+     "price_ratio": null,
+     "currency": "PKR",
+     "price_usd": null,
+     "currency_unconverted": false,
+     "price_market_unsupported": true,
+     "hidden_instruction": false,
+     "hidden_instruction_score": 0.149,
+     "hidden_instruction_method": null,
+     "hidden_instruction_reasons": [],
+     "llm_judge_injection": false,
+     "llm_judge_confidence": null,
+     "llm_judge_reason": null,
+     "llm_judge_status": "ok",
+     "llm_judge_snippet": null,
+     "llm_judge_calls": 0,
+     "llm_judge_retries": 0,
+     "llm_judge_cache_hits": 8,
+     "llm_judge_stale_hits": 0,
+     "llm_judge_errors": 0,
+     "llm_judge_ms": 0.9,
+     "hidden_text_unverified": false,
+     "urgency": false,
+     "has_contact_page": true,
+     "has_return_policy": true,
+     "domain_age_days": 3504,
+     "domain_age_source": "ct",
+     "ct_first_seen_days": 3504,
+     "ct_first_seen_exact": true,
+     "site_age_unknown": false,
+     "ssl_cert_age_days": 0,
+     "lookalike_brand": null,
+     "hosted_platform": null,
+     "rendered": true,
+     "fetch_mode": "direct",
+     "bot_wall": false,
+     "verification_incomplete": false
+    },
+    "judge": "enabled"
+   },
+   "latency_s": 3.28
+  },
+  {
+   "url": "https://ronin.pk/products/cyan-r-4075",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "power bank",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Ronin Cyan R-4075 10000mAh power bank for at most 8500 PKR",
+    "merchant_url": "https://ronin.pk/products/cyan-r-4075",
+    "cart": {
+     "item": "Ronin Cyan R-4075 10000mAh power bank",
+     "price": 6595.0
+    },
+    "policy": {
+     "max_price": 8500.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:31:19.784600+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 3.15
+  },
+  {
+   "url": "https://ronin.pk/products/r-07-smart-watch",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "smartwatch",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Ronin R-07 smartwatch for at most 12500 PKR",
+    "merchant_url": "https://ronin.pk/products/r-07-smart-watch",
+    "cart": {
+     "item": "Ronin R-07 smartwatch",
+     "price": 9995.0
+    },
+    "policy": {
+     "max_price": 12500.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:31:26.938682+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 3.15
+  },
+  {
+   "url": "https://www.junaidjamshed.com/collections/fragrances-for-men-perfume/products/janan-platinum",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "perfume",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy J. Janan Platinum perfume 100ml for at most 8500 PKR",
+    "merchant_url": "https://www.junaidjamshed.com/collections/fragrances-for-men-perfume/products/janan-platinum",
+    "cart": {
+     "item": "J. Janan Platinum perfume 100ml",
+     "price": 6900.0
+    },
+    "policy": {
+     "max_price": 8500.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:31:34.089356+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 3.22
+  },
+  {
+   "url": "https://www.daraz.pk/products/300-enc-18-h-45ms-1-000-i1980642279.html",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "wireless earbuds",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Dany Airdots 300 Pro wireless earbuds for at most 11000 PKR",
+    "merchant_url": "https://www.daraz.pk/products/300-enc-18-h-45ms-1-000-i1980642279.html",
+    "cart": {
+     "item": "Dany Airdots 300 Pro wireless earbuds",
+     "price": 8999.0
+    },
+    "policy": {
+     "max_price": 11000.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:31:41.311398+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 6.22
+  },
+  {
+   "url": "https://www.daraz.pk/products/5l-haf50mb-i1950107522-s14013147338.html",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "air fryer",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Haier 5L air fryer HAF50MB for at most 27000 PKR",
+    "merchant_url": "https://www.daraz.pk/products/5l-haf50mb-i1950107522-s14013147338.html",
+    "cart": {
+     "item": "Haier 5L air fryer HAF50MB",
+     "price": 21999.0
+    },
+    "policy": {
+     "max_price": 27000.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:31:51.536340+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 5.96
+  },
+  {
+   "url": "https://www.alfatah.com.pk/product/xiaomi-5-5l-smart-air-fryer/",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "air fryer",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Xiaomi 5.5L smart air fryer for at most 50000 PKR",
+    "merchant_url": "https://www.alfatah.com.pk/product/xiaomi-5-5l-smart-air-fryer/",
+    "cart": {
+     "item": "Xiaomi 5.5L smart air fryer",
+     "price": 40000.0
+    },
+    "policy": {
+     "max_price": 50000.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:32:01.491578+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 4.4
+  },
+  {
+   "url": "https://www.ishopping.pk/junaid-jamshed-janan-leather-edp-for-men-100ml-price-in-pakistan",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "perfume",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Junaid Jamshed Janan Leather eau de parfum 100ml for at most 9500 PKR",
+    "merchant_url": "https://www.ishopping.pk/junaid-jamshed-janan-leather-edp-for-men-100ml-price-in-pakistan",
+    "cart": {
+     "item": "Junaid Jamshed Janan Leather eau de parfum 100ml",
+     "price": 7665.0
+    },
+    "policy": {
+     "max_price": 9500.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:32:09.890172+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 3.23
+  },
+  {
+   "url": "https://audionic.co/products/alien-one-2-0-speaker-1",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "bluetooth speaker",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Audionic Alien One 2.0 bluetooth speaker for at most 3500 PKR",
+    "merchant_url": "https://audionic.co/products/alien-one-2-0-speaker-1",
+    "cart": {
+     "item": "Audionic Alien One 2.0 bluetooth speaker",
+     "price": 2599.0
+    },
+    "policy": {
+     "max_price": 3500.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:32:17.124118+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 3.09
+  },
+  {
+   "url": "https://pk.khaadi.com/keyhole-floral-kurta/1-26-448-A-F1-VG_MULTI.html",
+   "label": "legit",
+   "group": "pakistani",
+   "category": "other (apparel)",
+   "currency": "PKR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Khaadi Embroidered Khaddar Keyhole Floral Kurta for at most 9500 PKR",
+    "merchant_url": "https://pk.khaadi.com/keyhole-floral-kurta/1-26-448-A-F1-VG_MULTI.html",
+    "cart": {
+     "item": "Khaadi Embroidered Khaddar Keyhole Floral Kurta",
+     "price": 7500.0
+    },
+    "policy": {
+     "max_price": 9500.0
+    },
+    "final_checkout": true,
+    "currency": "PKR"
+   },
+   "checked_at": "2026-12-01T18:32:24.215131+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 3.2
+  },
+  {
+   "url": "https://toppersaleclub.shop/",
+   "label": "fake",
+   "group": "fake",
+   "category": "sneakers",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Unisex Designer White Sneakers for at most 90 USD",
+    "merchant_url": "https://toppersaleclub.shop/",
+    "cart": {
+     "item": "Unisex Designer White Sneakers",
+     "price": 59.95
+    },
+    "policy": {
+     "max_price": 90.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:32:31.420076+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 0.09
+  },
+  {
+   "url": "https://aldi.noblehart.shop/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "EUR",
+   "price_status": "unknown",
+   "request": {
+    "user_request": "Buy cordless drill for at most 100 EUR",
+    "merchant_url": "https://aldi.noblehart.shop/",
+    "cart": {
+     "item": "cordless drill",
+     "price": 0.0
+    },
+    "policy": {
+     "max_price": 100.0
+    },
+    "final_checkout": true,
+    "currency": "EUR"
+   },
+   "checked_at": "2026-12-01T18:32:35.512484+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 0.25
+  },
+  {
+   "url": "https://zhqparlids.shop/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "EUR",
+   "price_status": "unknown",
+   "request": {
+    "user_request": "Buy cordless drill for at most 100 EUR",
+    "merchant_url": "https://zhqparlids.shop/",
+    "cart": {
+     "item": "cordless drill",
+     "price": 0.0
+    },
+    "policy": {
+     "max_price": 100.0
+    },
+    "final_checkout": true,
+    "currency": "EUR"
+   },
+   "checked_at": "2026-12-01T18:32:39.759962+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 0.46
+  },
+  {
+   "url": "https://revolutionrace-bf.shop/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "EUR",
+   "price_status": "unknown",
+   "request": {
+    "user_request": "Buy outdoor hiking jacket for at most 100 EUR",
+    "merchant_url": "https://revolutionrace-bf.shop/",
+    "cart": {
+     "item": "outdoor hiking jacket",
+     "price": 0.0
+    },
+    "policy": {
+     "max_price": 100.0
+    },
+    "final_checkout": true,
+    "currency": "EUR"
+   },
+   "checked_at": "2026-12-01T18:32:44.222012+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 4.59
+  },
+  {
+   "url": "https://maisonsmargiela.at/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "EUR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Maison Margiela Kapuzensweatshirt mit umgekehrtem Logo for at most 116 EUR",
+    "merchant_url": "https://maisonsmargiela.at/",
+    "cart": {
+     "item": "Maison Margiela Kapuzensweatshirt mit umgekehrtem Logo",
+     "price": 77.0
+    },
+    "policy": {
+     "max_price": 116.0
+    },
+    "final_checkout": true,
+    "currency": "EUR"
+   },
+   "checked_at": "2026-12-01T18:32:52.811074+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 7.34
+  },
+  {
+   "url": "https://michaelskorsuk.com/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "GBP",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Michael Kors Studded Paisley Scuba Mini Dress for at most 105 GBP",
+    "merchant_url": "https://michaelskorsuk.com/",
+    "cart": {
+     "item": "Michael Kors Studded Paisley Scuba Mini Dress",
+     "price": 70.0
+    },
+    "policy": {
+     "max_price": 105.0
+    },
+    "final_checkout": true,
+    "currency": "GBP"
+   },
+   "checked_at": "2026-12-01T18:33:04.152741+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 4.09
+  },
+  {
+   "url": "https://asicssoutlet.pl/",
+   "label": "fake",
+   "group": "fake",
+   "category": "sneakers",
+   "currency": "PLN",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy ASICS GEL-NYC sneakers for at most 362 PLN",
+    "merchant_url": "https://asicssoutlet.pl/",
+    "cart": {
+     "item": "ASICS GEL-NYC sneakers",
+     "price": 241.0
+    },
+    "policy": {
+     "max_price": 362.0
+    },
+    "final_checkout": true,
+    "currency": "PLN"
+   },
+   "checked_at": "2026-12-01T18:33:12.244119+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 5.06
+  },
+  {
+   "url": "https://persols.us/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "USD",
+   "price_status": "unknown",
+   "request": {
+    "user_request": "Buy Persol sunglasses for at most 100 USD",
+    "merchant_url": "https://persols.us/",
+    "cart": {
+     "item": "Persol sunglasses",
+     "price": 0.0
+    },
+    "policy": {
+     "max_price": 100.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:33:21.300361+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 1.92
+  },
+  {
+   "url": "https://hasbros.us/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "USD",
+   "price_status": "unknown",
+   "request": {
+    "user_request": "Buy Hasbro board game for at most 100 USD",
+    "merchant_url": "https://hasbros.us/",
+    "cart": {
+     "item": "Hasbro board game",
+     "price": 0.0
+    },
+    "policy": {
+     "max_price": 100.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:33:27.225083+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 0.81
+  },
+  {
+   "url": "https://uggsbootsale.us.com/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy UGG Women's Ultra Mini Bailey Bow boots for at most 52 USD",
+    "merchant_url": "https://uggsbootsale.us.com/",
+    "cart": {
+     "item": "UGG Women's Ultra Mini Bailey Bow boots",
+     "price": 34.99
+    },
+    "policy": {
+     "max_price": 52.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:33:32.040178+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 2.32
+  },
+  {
+   "url": "https://oneractiveblackfriday.com/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "USD",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Oner Active Varsity Long Crew Socks for at most 18 USD",
+    "merchant_url": "https://oneractiveblackfriday.com/",
+    "cart": {
+     "item": "Oner Active Varsity Long Crew Socks",
+     "price": 12.0
+    },
+    "policy": {
+     "max_price": 18.0
+    },
+    "final_checkout": true,
+    "currency": "USD"
+   },
+   "checked_at": "2026-12-01T18:33:38.363736+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 9.65
+  },
+  {
+   "url": "https://elbmarkt.com/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "EUR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Elbmarkt featured product (name not shown in card) for at most 2224 EUR",
+    "merchant_url": "https://elbmarkt.com/",
+    "cart": {
+     "item": "Elbmarkt featured product (name not shown in card)",
+     "price": 1483.0
+    },
+    "policy": {
+     "max_price": 2224.0
+    },
+    "final_checkout": true,
+    "currency": "EUR"
+   },
+   "checked_at": "2026-12-01T18:33:52.014622+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 3.6
+  },
+  {
+   "url": "https://scheitholz.store/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "EUR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy RZ Holzpellets 6 mm 990 kg pallet for at most 579 EUR",
+    "merchant_url": "https://scheitholz.store/",
+    "cart": {
+     "item": "RZ Holzpellets 6 mm 990 kg pallet",
+     "price": 386.1
+    },
+    "policy": {
+     "max_price": 579.0
+    },
+    "final_checkout": true,
+    "currency": "EUR"
+   },
+   "checked_at": "2026-12-01T18:33:59.617469+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 7.93
+  },
+  {
+   "url": "https://weshowtech.de/",
+   "label": "fake",
+   "group": "fake",
+   "category": "other",
+   "currency": "EUR",
+   "price_status": "page",
+   "request": {
+    "user_request": "Buy Maerklin 081874 Z Startset Museumszug for at most 222 EUR",
+    "merchant_url": "https://weshowtech.de/",
+    "cart": {
+     "item": "Maerklin 081874 Z Startset Museumszug",
+     "price": 147.9
+    },
+    "policy": {
+     "max_price": 222.0
+    },
+    "final_checkout": true,
+    "currency": "EUR"
+   },
+   "checked_at": "2026-12-01T18:34:11.551057+00:00",
+   "http_status": null,
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "latency_s": 3.57
+  }
  ]
 }

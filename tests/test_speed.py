@@ -136,3 +136,20 @@ def test_render_does_not_wait_for_slow_scripts(slow_server, monkeypatch):
     out = render_page(slow_server + "/")
     assert time.monotonic() - started < 5  # "load" would wait 8 s for the script
     assert any(g["text"] == "Hidden note for testing." for g in out["groups"])
+
+
+def test_probes_never_share_the_callers_client(monkeypatch):
+    # A probe still running after page_exists() returned must not use the client the caller is about to close.
+    from bs4 import BeautifulSoup
+    seen = []
+
+    def fake_get(url, client=None):
+        seen.append(client)
+        time.sleep(0.2 if url.endswith("/contact") else 0.01)
+        return FetchResult(url=url, status_code=200, content=b"ok")
+    monkeypatch.setattr(scan_mod, "safe_get", fake_get)
+    soup = BeautifulSoup(b'<a href="/pages/contact">Contact</a>', "html.parser")
+    assert scan_mod.page_exists(object(), "https://shop.example/", soup, scan_mod.CONTACT_WORDS,
+                                scan_mod.CONTACT_PATHS)
+    time.sleep(0.3)
+    assert seen and all(c is None for c in seen)
