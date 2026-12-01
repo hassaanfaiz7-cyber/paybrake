@@ -26,6 +26,7 @@ limits:
   new_cert_days: 14
   render_if_score_at_least: 15    # stage 1 score that triggers the Chromium render
   cache_ttl_seconds: 600
+  domain_cache_ttl_seconds: 43200  # Part L: site age, certificate, contact/returns per host (12 h)
 
 # Trained hidden-instruction classifier (detector/). Hidden text, and any text block that addresses
 # an AI agent, is flagged (block-level) when the model's score is at least `threshold`.

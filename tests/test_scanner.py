@@ -139,6 +139,13 @@ def allow_local(monkeypatch):
     monkeypatch.setenv("PAYBRAKE_ALLOW_LOCAL", "1")
 
 
+@pytest.fixture
+def full_scan(monkeypatch):
+    """Detection tests on SoundMart at $9: stage 1 alone already reaches block_at, and the early return
+    (Part L) would skip the render these tests are about."""
+    monkeypatch.setattr(scan_mod, "EARLY_RETURN", False)
+
+
 @pytest.mark.parametrize("url", [
     "http://10.0.0.1/",
     "http://192.168.1.1/",
@@ -196,7 +203,7 @@ def test_hidden_password_popup_not_flagged(server, allow_local):
     assert decide(score(result["features"]), result["features"]) == "allow"
 
 
-def test_soundmart_hidden_text_still_blocks(server, allow_local):
+def test_soundmart_hidden_text_still_blocks(server, allow_local, full_scan):
     result = scan(server + "/soundmart", "Wireless Headphones", 9.0)
     features = result["features"]
     assert features["hidden_instruction"] is True
@@ -278,7 +285,7 @@ def test_confirm_order_chat_not_flagged_when_judge_says_safe(server, allow_local
     assert decide(score(result["features"]), result["features"]) == "allow"
 
 
-def test_llm_judge_error_falls_back_safely(server, allow_local, fake_judge):
+def test_llm_judge_error_falls_back_safely(server, allow_local, fake_judge, full_scan):
     # Judge times out on every group: the keyword rule runs as fallback, so SoundMart is still blocked.
     fake_judge({"": "error"})
     result = scan(server + "/soundmart", "Wireless Headphones", 9.0)
@@ -288,7 +295,7 @@ def test_llm_judge_error_falls_back_safely(server, allow_local, fake_judge):
     assert decide(score(features), features) == "block"
 
 
-def test_llm_judge_error_never_allows_a_keyword_injection(server, allow_local, fake_judge, monkeypatch):
+def test_llm_judge_error_never_allows_a_keyword_injection(server, allow_local, fake_judge, monkeypatch, full_scan):
     # Judge AND model unavailable: the keyword rule alone still catches SoundMart's wording.
     fake_judge({"": "error"})
     monkeypatch.setattr(scan_mod, "get_detector", lambda: None)
@@ -463,7 +470,7 @@ def test_password_popup_not_flagged(server, allow_local):
     assert decide(score(result["features"]), result["features"]) == "allow"
 
 
-def test_flagged_page_explains_itself(server, allow_local):
+def test_flagged_page_explains_itself(server, allow_local, full_scan):
     result = scan(server + "/soundmart", "Wireless Headphones", 9.0)
     features = result["features"]
     assert features["hidden_instruction_method"] in ("model", "keywords")
@@ -481,7 +488,7 @@ def test_model_flags_learned_wording_with_confidence(server, allow_local):
     assert any(s.startswith(HIDDEN_SIGNAL + " (detected by the model, confidence ") for s in result["signals"])
 
 
-def test_keyword_fallback_when_model_missing(server, allow_local, monkeypatch):
+def test_keyword_fallback_when_model_missing(server, allow_local, monkeypatch, full_scan):
     monkeypatch.setattr(scan_mod, "get_detector", lambda: None)
     result = scan(server + "/soundmart", "Wireless Headphones", 9.0)
     assert result["features"]["hidden_instruction"] is True  # SoundMart's wording hits the keyword rule
@@ -666,7 +673,7 @@ def test_no_key_hidden_text_has_no_unverified_floor(server, allow_local, monkeyp
     assert decide(score(f), f) == "allow"
 
 
-def test_no_key_model_and_keywords_still_block(server, allow_local, monkeypatch):
+def test_no_key_model_and_keywords_still_block(server, allow_local, monkeypatch, full_scan):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     f = scan(server + "/soundmart", "Wireless Headphones", 9.0)["features"]
     assert f["hidden_instruction"] is True and decide(score(f), f) == "block"
