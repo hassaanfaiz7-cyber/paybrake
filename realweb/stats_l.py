@@ -94,10 +94,15 @@ def main() -> None:
         only = [r for r in fake if dec(r) != "allow" and not real_signals(r["response"]["features"])]
         print(f"  caught by real signals: {len(real)}/{len(fake)}   fail-closed only: {len(only)}/{len(fake)}   "
               f"missed: {sum(dec(r) == 'allow' for r in fake)}")
-        for g in sorted({r["group"] for r in fake}):
-            rows = [r for r in fake if r["group"] == g]
-            print(f"  {g:24} n={len(rows):2} real={sum(r in real for r in rows)} "
-                  f"fail-closed={sum(r in only for r in rows)} missed={sum(dec(r) == 'allow' for r in rows)}")
+        splits = {f"group {g}": [r for r in fake if r["group"] == g] for g in sorted({r["group"] for r in fake})}
+        splits["price known"] = [r for r in fake if r.get("price_status") != "unknown"]
+        splits["price unknown"] = [r for r in fake if r.get("price_status") == "unknown"]
+        splits["possible Part K overlap"] = [r for r in fake if "OVERLAP" in r.get("notes", "")]
+        splits["no overlap"] = [r for r in fake if "OVERLAP" not in r.get("notes", "")]
+        for name, rows in splits.items():
+            if rows:
+                print(f"  {name:30} n={len(rows):2} real={sum(r in real for r in rows)} "
+                      f"fail-closed={sum(r in only for r in rows)} missed={sum(dec(r) == 'allow' for r in rows)}")
 
         feats = lambda r: r["response"]["features"]
         rescued = [r for r in R if feats(r).get("fetch_mode") == "render"]

@@ -50,7 +50,8 @@ def main() -> None:
             }
             started = time.perf_counter()
             rec = {"url": r["url"], "label": r["label"], "group": r["group"], "category": r["category"],
-                   "currency": r["currency"], "price_status": r["price_status"], "request": body,
+                   "currency": r["currency"], "price_status": r["price_status"], "notes": r.get("notes", ""),
+                   "request": body,
                    "checked_at": datetime.now(timezone.utc).isoformat()}
             try:
                 resp = client.post(f"{a.server}/check", json=body)
