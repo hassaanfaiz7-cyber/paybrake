@@ -49,7 +49,10 @@ are in that currency (the over-the-limit rule compares them directly). Only the 
 check converts the price to USD, using daily rates from [open.er-api.com](https://open.er-api.com) (free, no key;
 fallback: the free [fawazahmed0 currency-api](https://github.com/fawazahmed0/exchange-api)). If a rate isn't
 available or the code is unknown, only that check is skipped, with the reason "Couldn't convert currency, price
-not compared".
+not compared". The reference prices are US market prices, so the check only runs for currencies with similar
+price levels (USD, EUR, GBP, CAD, AUD, NZD, CHF, DKK, SEK, NOK). For others, such as PKR, it is skipped with the
+reason "Price not compared: no reference price for this market (PKR)"; per-market reference prices are not
+built yet.
 
 ## How a decision is made
 

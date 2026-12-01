@@ -18,6 +18,10 @@ PRIMARY_URL = "https://open.er-api.com/v6/latest/USD"
 FALLBACK_URL = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json"
 CACHE_S = 24 * 3600
 CODE = re.compile(r"^[A-Z]{3}$")
+# Reference prices are US market prices. They are only meaningful where prices are at a similar level:
+# converted PKR prices of legit Pakistani stores looked 75-82 % "below the usual price" (Part L dev run 0).
+# Other currencies skip the price-ratio check, with a visible reason.
+COMPARABLE = {"USD", "EUR", "GBP", "CAD", "AUD", "NZD", "CHF", "DKK", "SEK", "NOK"}
 
 _rates: dict[str, float] | None = None
 _rates_at = 0.0
@@ -55,6 +59,11 @@ def usd_rates() -> dict[str, float] | None:
 
 def normalize(code: str | None) -> str:
     return (code or "USD").strip().upper()
+
+
+def comparable(code: str | None) -> bool:
+    """True if US reference prices are a fair yardstick for prices in this currency's market."""
+    return normalize(code) in COMPARABLE
 
 
 def to_usd(amount: float, code: str | None) -> float | None:
