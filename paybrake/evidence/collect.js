@@ -121,6 +121,17 @@
     links.push({text: cap((a.textContent || "").replace(/\s+/g, " ").trim(), 200), href: cap(href, 2000)});
   }
 
+  // Logo labels (payment icons are usually images or inline SVGs): img alt, svg <title>, aria-label.
+  const labels = [];
+  const MAX_LABELS = opts.maxLabels || 0;
+  for (const el of document.querySelectorAll("img[alt], svg title, [role=img][aria-label], svg[aria-label]")) {
+    if (MAX_LABELS && labels.length >= MAX_LABELS) break;
+    const t = (el.tagName.toLowerCase() === "img" ? el.getAttribute("alt")
+               : el.tagName.toLowerCase() === "title" ? el.textContent : el.getAttribute("aria-label")) || "";
+    const v = t.replace(/\s+/g, " ").trim();
+    if (v) labels.push(cap(v, 200));
+  }
+
   const visible = document.body ? (document.body.innerText || "") : "";
   return {
     final_url: location.href,
@@ -128,5 +139,6 @@
     visible_text: cap(visible.replace(/[ \t\f\v\r]+/g, " ").replace(/\n\s*\n+/g, "\n").trim(), MAX_VISIBLE),
     hidden_snippets: hidden,
     links: links,
+    image_labels: labels,
   };
 }

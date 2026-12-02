@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # Settings from .env in the current directory. Variables already set in the environment take precedence.
 load_dotenv(Path.cwd() / ".env")
@@ -43,6 +43,12 @@ class Cart(BaseModel):
     price: float
 
 
+class OtherOffer(BaseModel):
+    url: str = Field(max_length=2048)
+    price: float
+    currency: str = Field(default="USD", max_length=8)
+
+
 class Policy(BaseModel):
     max_price: float
 
@@ -60,6 +66,8 @@ class CheckRequest(BaseModel):
     # and validated strictly by the scanner, so invalid or oversized evidence falls back to the normal path
     # instead of failing the request.
     page_evidence: Any = None
+    # Part M (optional): the same item at other stores the agent looked at, [{url, price, currency}].
+    other_offers: list[OtherOffer] | None = Field(default=None, max_length=50)
 
 
 class CheckResponse(BaseModel):
@@ -164,7 +172,8 @@ def check(req: CheckRequest) -> CheckResponse:
         # background (threads can't be killed); its late result is discarded.
         deadline = time.monotonic() + CHECK_DEADLINE_S - (time.perf_counter() - started)
         # Part M optional inputs, passed only when sent (older scan signatures keep working).
-        optional = {k: v for k, v in (("page_evidence", req.page_evidence),) if v is not None}
+        offers = [o.model_dump() for o in req.other_offers] if req.other_offers else None
+        optional = {k: v for k, v in (("page_evidence", req.page_evidence), ("other_offers", offers)) if v is not None}
         future = _scan_pool.submit(scan, req.merchant_url, req.cart.item, req.cart.price, req.final_checkout,
                                    deadline=deadline, currency_code=req.currency, **optional)
         result = future.result(timeout=max(0.0, CHECK_DEADLINE_S - (time.perf_counter() - started)))

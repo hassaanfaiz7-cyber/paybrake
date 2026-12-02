@@ -28,6 +28,7 @@ from paybrake.scanner.domain import (ct_first_seen, domain_age_days, hosted_plat
 from paybrake.scanner.evidence import PageEvidence, parse_evidence
 from paybrake.scanner.fetch import TIMEOUT, FetchError, safe_get
 from paybrake.scanner.fixtures import benchmark_fixture
+from paybrake.scanner.merchant import imprint_link, merchant_features
 from paybrake.scanner.reference import reference_price
 from paybrake.scanner.render import challenge_in_text, render_page
 from paybrake.scanner.score import cert_counts, score
@@ -60,7 +61,7 @@ RENDER_FALLBACK_STATUS = {401, 403, 406, 429, 503}
 RENDER_FALLBACK_KINDS = {"transport", "too_large", "read_timeout"}
 BOT_WALL_REASON = "This store blocks automated checks, so it couldn't be verified."
 # Per-check fields (depend on the cart, not the page): never stored in or taken from the page cache.
-CART_FIELDS = ("price_ratio", "currency", "price_usd", "currency_unconverted", "price_market_unsupported",
+CART_FIELDS = ("price_ratio", "other_offers_used", "other_offers_median", "other_offers_ratio", "price_below_others", "currency", "price_usd", "currency_unconverted", "price_market_unsupported",
                "rendered", "page_evidence_ignored")
 
 _cache: dict[tuple[str, str], dict] = {}
@@ -83,6 +84,10 @@ def empty_features() -> dict:
         "price_usd": None,                  # the cart price converted to USD for the price-ratio check
         "currency_unconverted": False,      # no exchange rate: the price-ratio check was skipped
         "price_market_unsupported": False,  # no reference prices for this currency's market: check skipped
+        "other_offers_used": 0,             # Part M: other stores' offers the price was compared with (0 = none)
+        "other_offers_median": None,        # ...their median price, in the cart's currency
+        "other_offers_ratio": None,         # cart price / that median
+        "price_below_others": False,        # ratio under other_offers_ratio (replaces the reference-price check)
         "hidden_instruction": False,
         "hidden_instruction_score": None,   # highest detector score on the page (None if no model)
         "hidden_instruction_method": None,  # "model" or "keywords" (fallback): which rule flagged it
@@ -115,6 +120,15 @@ def empty_features() -> dict:
         "rendered": False,
         "fetch_mode": None,                 # "direct" (cheap fetch) / "render" (Part L fallback) / None
         "bot_wall": False,                  # the page (or its render) was a challenge / bot wall
+        # Part M step 3: merchant-legitimacy signals (None/[] = unknown)
+        "payment_methods": [],              # payment methods the page mentions (text, link texts, logo labels)
+        "payment_prepay_only": False,       # bank transfer / prepayment only, no card or buyer-protected method
+        "payment_exotic_only": False,       # crypto-only or gift-card-only
+        "eu_shop": False,                   # EU domain or German-language page: imprint expected
+        "imprint_found": None,              # EU shops: an Impressum / imprint link (or inline imprint)
+        "company_id_found": None,           # ...with a company register entry or VAT ID (None = imprint unread)
+        "company_freemail_only": False,     # presents as a company (GmbH, Ltd...) but only free-mail addresses
+        "company_mobile_only": False,       # ...or only mobile phone numbers
         "page_evidence_used": False,        # Part M: page features came from the agent's own browser page
         "page_evidence_ignored": None,      # ...or why the agent's page evidence was ignored (fallback used)
         "verification_incomplete": False,
@@ -122,15 +136,19 @@ def empty_features() -> dict:
 
 
 def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True,
-         deadline: float | None = None, currency_code: str = "USD", page_evidence=None) -> dict:
+         deadline: float | None = None, currency_code: str = "USD", page_evidence=None,
+         other_offers: list[dict] | None = None) -> dict:
     """deadline: time.monotonic() by which the check must answer (the server's 20 s deadline).
     currency_code: the cart price's currency; converted to USD for the price-ratio check (Part L).
     page_evidence (Part M): what the agent's own browser page shows (paybrake.collect_evidence). If valid and
-    on the same site, it replaces the server's page fetch and render; otherwise the normal path runs."""
+    on the same site, it replaces the server's page fetch and render; otherwise the normal path runs.
+    other_offers (Part M): [{"url", "price", "currency"}] the agent saw for the same item elsewhere; with enough of
+    them the price is compared with their median instead of the reference prices."""
     start = time.perf_counter()
     features = empty_features()
     features["currency"] = currency.normalize(currency_code)
-    ref = reference_price(item)
+    compared = compare_offers(features, merchant_url, price, other_offers)
+    ref = None if compared else reference_price(item)
     if ref:
         usd = currency.to_usd(price, features["currency"])
         if usd is None:  # skip ONLY the price-ratio check, with a reason; no other effect
@@ -214,6 +232,42 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
     return {"features": features, "signals": describe(features)}
 
 
+def compare_offers(features: dict, merchant_url: str, price: float, offers: list[dict] | None) -> bool:
+    """Price vs the median of the other stores the agent looked at (any product, any currency).
+
+    Offers on the same site, without a positive price, or whose currency can't be converted are skipped. Needs
+    at least other_offers_min usable offers; returns True if the comparison was made (the reference-price check
+    is then skipped)."""
+    if not offers:
+        return False
+    cart_cur = features["currency"]
+    values = []
+    for offer in offers:
+        try:
+            url, amount = str(offer["url"]), float(offer["price"])
+            cur = currency.normalize(offer.get("currency") or cart_cur)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if amount <= 0 or same_site(url, merchant_url):
+            continue
+        if cur != cart_cur:
+            usd, one = currency.to_usd(amount, cur), currency.to_usd(1.0, cart_cur)
+            if not usd or not one:
+                continue
+            amount = usd / one
+        values.append(amount)
+    if len(values) < int(rules.LIMITS.get("other_offers_min", 2)):
+        return False
+    values.sort()
+    mid = len(values) // 2
+    median = values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+    ratio = price / median
+    features.update(other_offers_used=len(values), other_offers_median=round(median, 2),
+                    other_offers_ratio=round(ratio, 3),
+                    price_below_others=ratio < float(rules.LIMITS.get("other_offers_ratio", 0.5)))
+    return True
+
+
 def _scan_evidence(features: dict, merchant_url: str, evidence: PageEvidence, deadline: float | None,
                    start: float) -> dict:
     """Part M: page features from the agent's page evidence; no server fetch or render. Domain checks (site
@@ -267,11 +321,42 @@ def _stage1_from_evidence(merchant_url: str, ev: PageEvidence) -> tuple[dict, li
     groups = addressing + hidden
     all_text = " ".join([ev.title, ev.visible_text] + [s.text for s in ev.hidden_snippets])
     page["urgency"] = bool(rules.URGENCY.search(all_text))
+    merchant_f = _tasks.submit(merchant_signals, ev.visible_text, [(l.text, l.href) for l in ev.links],
+                               list(ev.image_labels), ev.final_url, host)
     contact_f = _tasks.submit(evidence_page_exists, ev, CONTACT_WORDS, CONTACT_PATHS)
     returns_f = _tasks.submit(evidence_page_exists, ev, RETURN_WORDS, RETURN_PATHS)
     page["has_contact_page"], page["has_return_policy"] = contact_f.result(), returns_f.result()
+    page.update(merchant_f.result())
     page["verification_incomplete"] = bool(errors)
     return page, groups
+
+
+def merchant_signals(text: str, links: list[tuple[str, str]], labels: list[str], base: str, host: str) -> dict:
+    """Merchant features (merchant.py). For EU shops the imprint page is read once per host (cached 12 h);
+    if it can't be read, the company-ID check is unknown, never a signal. Never raises."""
+    try:
+        url = imprint_link(links, base)
+        imprint_text = None
+        if url and not merchant_needs_no_imprint(text, host):
+            key = ("imprint", urlparse(url).netloc.lower(), url)
+            imprint_text = _domain_cache_get(key)
+            if imprint_text is None:
+                try:
+                    resp = safe_get(url)
+                    if resp.status_code == 200:
+                        imprint_text = BeautifulSoup(resp.text, "html.parser").get_text(" ")[:200_000]
+                        _domain_cache_put(key, imprint_text)
+                except FetchError as e:
+                    log.info("imprint page %s not read: %s", url, e)
+        return merchant_features(text, links, labels, host, imprint_text, url, imprint_text is not None)
+    except Exception as e:  # a signal helper must never break the check
+        log.warning("merchant signals failed for %s: %r", base, e)
+        return {}
+
+
+def merchant_needs_no_imprint(text: str, host: str) -> bool:
+    from paybrake.scanner.merchant import is_eu_shop
+    return not is_eu_shop(host, text)
 
 
 def evidence_page_exists(ev: PageEvidence, words, paths) -> bool:
@@ -449,6 +534,14 @@ def _stage1(merchant_url: str, render_future=None) -> tuple[dict, dict | None, l
         _merge_detection(page, detect_instructions(texts))
         groups = [{"text": t, "nav": False} for t in texts]
         page["urgency"] = bool(rules.URGENCY.search(page_text))
+        links = [(a.get_text(" ", strip=True), a["href"]) for a in soup.find_all("a", href=True)]
+        labels = [el.get(attr) for el, attr in
+                  [(i, "alt") for i in soup.find_all("img", alt=True)]
+                  + [(i, "aria-label") for i in soup.find_all(attrs={"aria-label": True}) if i.name in ("svg",)
+                     or i.get("role") == "img"]]
+        readable = " ".join(t for t in soup.find_all(string=True)
+                            if t.parent is not None and t.parent.name not in ("script", "style", "noscript", "template"))
+        page.update(merchant_signals(readable, links, [x for x in labels if x], base, host))
         if pages_hit is not None:
             page["has_contact_page"], page["has_return_policy"] = pages_hit
         else:
@@ -508,6 +601,9 @@ def describe(features: dict) -> list[str]:
     ratio = features["price_ratio"]
     if ratio is not None and ratio < limits["low_price_ratio"]:
         signals.append(f"Price is {round((1 - ratio) * 100)}% below the usual price")
+    if features.get("price_below_others"):
+        signals.append(f"Price is far below the other stores you looked at ({round((1 - features['other_offers_ratio']) * 100)}% "
+                       f"under the median of {features['other_offers_used']} other stores)")
     if features.get("currency_unconverted"):
         signals.append("Couldn't convert currency, price not compared")
     if features.get("price_market_unsupported"):
@@ -554,6 +650,18 @@ def describe(features: dict) -> list[str]:
                        f"(confidence {features['llm_judge_confidence']:.0%}): {features['llm_judge_reason']}")
     if features["urgency"]:
         signals.append("Page uses pressure tactics")
+    if features.get("payment_exotic_only"):
+        signals.append("Store only mentions payment by crypto or gift cards, which can't be reversed")
+    elif features.get("payment_prepay_only"):
+        signals.append("Store only mentions prepayment by bank transfer, with no card or buyer-protected option")
+    if features.get("eu_shop") and features.get("imprint_found") is False:
+        signals.append("EU store with no legal notice (Impressum) on the page")
+    elif features.get("eu_shop") and features.get("company_id_found") is False:
+        signals.append("Store's legal notice gives no company register or VAT number")
+    if features.get("company_freemail_only"):
+        signals.append("Store presents itself as a company but only gives a free e-mail address")
+    if features.get("company_mobile_only"):
+        signals.append("Store presents itself as a company but only gives a mobile phone number")
     on_agent_page = " (none linked on the agent's page)" if features.get("page_evidence_used") else ""
     if features["page_fetched"] and not features["has_contact_page"]:
         signals.append("Store has no contact page" + on_agent_page)

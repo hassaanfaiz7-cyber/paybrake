@@ -21,6 +21,7 @@ COLLECT_OPTIONS = {
     "maxSnippets": 150,
     "maxVisibleChars": 60_000,
     "maxLinks": 400,
+    "maxLabels": 300,
 }
 MAX_EVIDENCE_BYTES = 200_000  # the server ignores anything bigger (UTF-8 JSON)
 HIDING_METHODS = ("display_none", "aria_hidden", "offscreen", "tiny_font", "low_contrast", "clipped", "opacity")
@@ -51,6 +52,7 @@ def _finish(raw: dict) -> dict:
         else:
             evidence["hidden_snippets"] = [{**s, "text": s["text"][:500]} for s in evidence["hidden_snippets"]]
             evidence["visible_text"] = evidence["visible_text"][:2000]
+            evidence["image_labels"] = evidence.get("image_labels", [])[:50]
             break
     return evidence
 
