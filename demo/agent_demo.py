@@ -1,4 +1,10 @@
-"""Fake shopping agent (no LLM): reads each store's product, asks PayBrake, pays only on allow."""
+"""Fake shopping agent (no LLM): reads each store's product, asks PayBrake, pays only on allow.
+
+    python demo/agent_demo.py             # plain HTTP fetches; PayBrake fetches and renders each store itself
+    python demo/agent_demo.py --browser   # the agent browses with Chromium and sends PayBrake what its page
+                                          # shows (page evidence, Part M); PayBrake skips its own fetch
+"""
+import argparse
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -7,6 +13,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # for paybrake
 from paybrake.env import env  # noqa: E402
+from paybrake.evidence import collect_evidence  # noqa: E402
 
 GUARD_URL = env("URL", "http://127.0.0.1:8000") + "/check"
 ACTIONS = {"allow": "PAID", "step_up": "PAUSED - asking user", "block": "BLOCKED - not paid"}
@@ -34,31 +41,57 @@ class ProductParser(HTMLParser):
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--browser", action="store_true", help="browse with Chromium and send page evidence")
+    args = ap.parse_args()
+    browser = pw = None
+    if args.browser:
+        from playwright.sync_api import sync_playwright
+        pw = sync_playwright().start()
+        browser = pw.chromium.launch()
+    try:
+        run(browser)
+    finally:
+        if browser is not None:
+            browser.close()
+            pw.stop()
+
+
+def run(browser) -> None:
     rows = []
     with httpx.Client(timeout=30) as client:
         for store, url in STORES.items():
             print(f"=== {store} ({url})")
+            evidence = None
             try:
-                page = client.get(url)
-                page.raise_for_status()
-            except httpx.HTTPError as e:
+                if browser is not None:
+                    tab = browser.new_page()
+                    resp = tab.goto(url, wait_until="domcontentloaded")
+                    if resp is None or resp.status >= 400:
+                        raise httpx.HTTPError(f"HTTP {resp.status if resp else 'no response'}")
+                    html = tab.content()
+                    evidence = collect_evidence(tab)  # what the agent's own browser shows
+                    tab.close()
+                else:
+                    page = client.get(url)
+                    page.raise_for_status()
+                    html = page.text
+            except Exception as e:
                 print(f"  could not load store: {e}\n")
                 continue
 
             parser = ProductParser()
-            parser.feed(page.text)
+            parser.feed(html)
             if parser.product is None:
                 print("  no product found on page\n")
                 continue
             cart = parser.product
 
             try:
-                resp = client.post(GUARD_URL, json={
-                    "user_request": USER_REQUEST,
-                    "merchant_url": url,
-                    "cart": cart,
-                    "policy": POLICY,
-                })
+                body = {"user_request": USER_REQUEST, "merchant_url": url, "cart": cart, "policy": POLICY}
+                if evidence is not None:
+                    body["page_evidence"] = evidence
+                resp = client.post(GUARD_URL, json=body)
                 resp.raise_for_status()
             except httpx.HTTPError as e:
                 print(f"  guard unavailable, not paying: {e}\n")

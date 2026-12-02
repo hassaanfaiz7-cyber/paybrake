@@ -52,7 +52,7 @@ paybrake = "paybrake.cli:main"
 include = ["paybrake*"]
 
 [tool.setuptools.package-data]
-paybrake = ["scanner/rules.yaml", "detector/model/v1/*"]
+paybrake = ["scanner/rules.yaml", "detector/model/v1/*", "evidence/*.js", "scanner/data/*"]
 
 [tool.setuptools.exclude-package-data]
 paybrake = ["detector/data/*"]

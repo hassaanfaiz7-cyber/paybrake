@@ -12,6 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, wait as wait_futures
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from rapidfuzz import fuzz
 
@@ -99,6 +100,20 @@ def registrable_domain(host: str) -> str:
     labels = (host or "").lower().rstrip(".").split(".")
     n = 3 if len(labels) >= 3 and ".".join(labels[-2:]) in SECOND_LEVEL else 2
     return ".".join(labels[-n:])
+
+
+def same_site(url_a: str, url_b: str) -> bool:
+    """Both URLs are on the same registrable domain (shop.example.com ~ www.example.com). IP addresses and
+    localhost must match exactly, port included (local test stores differ only by port)."""
+    def parts(url):
+        p = urlparse(url if "://" in url else f"//{url}")
+        return (p.hostname or "").lower().rstrip("."), p.port
+    (host_a, port_a), (host_b, port_b) = parts(url_a), parts(url_b)
+    if not host_a or not host_b:
+        return False
+    if _is_ip_or_local(host_a) or _is_ip_or_local(host_b):
+        return host_a == host_b and port_a == port_b
+    return registrable_domain(host_a) == registrable_domain(host_b)
 
 
 def _days_since(iso: str) -> int:
