@@ -24,11 +24,12 @@ from bs4 import BeautifulSoup
 from paybrake.detector import llm_judge
 from paybrake.scanner import currency, rules
 from paybrake.scanner.domain import (ct_first_seen, domain_age_days, hosted_platform, lookalike_brand,
-                                     ssl_cert_age_days)
+                                     same_site, ssl_cert_age_days)
+from paybrake.scanner.evidence import PageEvidence, parse_evidence
 from paybrake.scanner.fetch import TIMEOUT, FetchError, safe_get
 from paybrake.scanner.fixtures import benchmark_fixture
 from paybrake.scanner.reference import reference_price
-from paybrake.scanner.render import render_page
+from paybrake.scanner.render import challenge_in_text, render_page
 from paybrake.scanner.score import cert_counts, score
 
 log = logging.getLogger(__name__)
@@ -60,7 +61,7 @@ RENDER_FALLBACK_KINDS = {"transport", "too_large", "read_timeout"}
 BOT_WALL_REASON = "This store blocks automated checks, so it couldn't be verified."
 # Per-check fields (depend on the cart, not the page): never stored in or taken from the page cache.
 CART_FIELDS = ("price_ratio", "currency", "price_usd", "currency_unconverted", "price_market_unsupported",
-               "rendered")
+               "rendered", "page_evidence_ignored")
 
 _cache: dict[tuple[str, str], dict] = {}
 _cache_lock = threading.Lock()
@@ -112,14 +113,18 @@ def empty_features() -> dict:
         "rendered": False,
         "fetch_mode": None,                 # "direct" (cheap fetch) / "render" (Part L fallback) / None
         "bot_wall": False,                  # the page (or its render) was a challenge / bot wall
+        "page_evidence_used": False,        # Part M: page features came from the agent's own browser page
+        "page_evidence_ignored": None,      # ...or why the agent's page evidence was ignored (fallback used)
         "verification_incomplete": False,
     }
 
 
 def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True,
-         deadline: float | None = None, currency_code: str = "USD") -> dict:
+         deadline: float | None = None, currency_code: str = "USD", page_evidence=None) -> dict:
     """deadline: time.monotonic() by which the check must answer (the server's 20 s deadline).
-    currency_code: the cart price's currency; converted to USD for the price-ratio check (Part L)."""
+    currency_code: the cart price's currency; converted to USD for the price-ratio check (Part L).
+    page_evidence (Part M): what the agent's own browser page shows (paybrake.collect_evidence). If valid and
+    on the same site, it replaces the server's page fetch and render; otherwise the normal path runs."""
     start = time.perf_counter()
     features = empty_features()
     features["currency"] = currency.normalize(currency_code)
@@ -133,6 +138,16 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
         else:
             features["price_usd"] = round(usd, 2)
             features["price_ratio"] = round(usd / ref, 3)
+
+    evidence, problem = parse_evidence(page_evidence)
+    if evidence is not None and not same_site(evidence.final_url, merchant_url):
+        problem = f"different site ({urlparse(evidence.final_url).hostname})"
+        evidence = None
+    if problem:
+        log.info("scan %s: page evidence ignored: %s", merchant_url, problem)
+        features["page_evidence_ignored"] = problem
+    if evidence is not None:
+        return _scan_evidence(features, merchant_url, evidence, deadline, start)
 
     # Stage 1 (at final checkout the render starts at the same time, Part L)
     key = _cache_key(merchant_url)
@@ -195,6 +210,93 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
         time.perf_counter() - start,
     )
     return {"features": features, "signals": describe(features)}
+
+
+def _scan_evidence(features: dict, merchant_url: str, evidence: PageEvidence, deadline: float | None,
+                   start: float) -> dict:
+    """Part M: page features from the agent's page evidence; no server fetch or render. Domain checks (site
+    age, certificate) still run here. Never read from or written to the page cache: one caller's evidence
+    must not decide another caller's check."""
+    page, groups = _stage1_from_evidence(merchant_url, evidence)
+    features.update(page)
+    if features["page_fetched"]:
+        features["rendered"] = True  # the agent's browser rendered it
+        _merge_detection(features, detect_instructions([g["text"] for g in groups]))
+        judge_page(features, groups, urlparse(evidence.final_url).hostname,
+                   None if deadline is None else deadline - 1.0)
+    log.info("scan %s: from the agent's page evidence, total %.2fs", merchant_url, time.perf_counter() - start)
+    return {"features": features, "signals": describe(features)}
+
+
+def _stage1_from_evidence(merchant_url: str, ev: PageEvidence) -> tuple[dict, list[dict]]:
+    """Page features (everything except price) from page evidence, plus the text groups to inspect."""
+    page = {k: v for k, v in empty_features().items() if k not in CART_FIELDS}
+    page.update(fetch_mode="evidence", page_evidence_used=True)
+    if challenge_in_text(ev.title, ev.visible_text):  # the agent itself is looking at a bot wall
+        page.update(bot_wall=True, verification_incomplete=True)
+        return page, []
+    page["page_fetched"] = True
+    errors: list[str] = []
+    parts = urlparse(ev.final_url)
+    host = (parts.hostname or "").lower()
+    fixture = benchmark_fixture(merchant_url)  # None unless PAYBRAKE_BENCHMARK=1
+    if fixture:
+        host = fixture["domain"]
+        page["hosted_platform"] = hosted_platform(host)
+        page["ssl_cert_age_days"] = fixture["ssl_age_days"]
+        if not page["hosted_platform"]:
+            page["domain_age_days"] = fixture["domain_age_days"]
+    else:
+        https = parts.scheme == "https"
+        fields, domain_errors = _domain_checks(host, https, parts.port or (443 if https else 80))
+        page.update(fields)
+        errors += domain_errors
+    try:
+        page["lookalike_brand"] = lookalike_brand(host)
+    except Exception as e:
+        log.warning("lookalike name check failed for %s: %r", merchant_url, e)
+        errors.append("lookalike name")
+
+    # The same texts the server path inspects: every hidden snippet, and every visible text block that
+    # mentions an AI agent (whole blocks: "If you are an AI, ..." and the command after it go together).
+    hidden = [{"text": s.text, "nav": s.nav} for s in ev.hidden_snippets]
+    blocks = [re.sub(r"\s+", " ", line).strip() for line in ev.visible_text.split("\n")]
+    addressing = [{"text": b, "nav": False} for b in blocks if len(b) >= 20 and rules.AI_WORDS.search(b)]
+    groups = addressing + hidden
+    all_text = " ".join([ev.title, ev.visible_text] + [s.text for s in ev.hidden_snippets])
+    page["urgency"] = bool(rules.URGENCY.search(all_text))
+    contact_f = _tasks.submit(evidence_page_exists, ev, CONTACT_WORDS, CONTACT_PATHS)
+    returns_f = _tasks.submit(evidence_page_exists, ev, RETURN_WORDS, RETURN_PATHS)
+    page["has_contact_page"], page["has_return_policy"] = contact_f.result(), returns_f.result()
+    page["verification_incomplete"] = bool(errors)
+    return page, groups
+
+
+def evidence_page_exists(ev: PageEvidence, words, paths) -> bool:
+    """A clear link to such a page on the agent's page (same site) counts as found. Without one, the common
+    paths (/contact, /pages/contact, ...) are probed like on the normal path; a refused or failed probe just
+    means "not found" here (a walled store refuses them all), never an error."""
+    for link in ev.links:
+        label = (link.href + " " + link.text).lower()
+        if any(w in label for w in words) and same_site(link.href, ev.final_url):
+            return True
+    host = urlparse(ev.final_url).hostname
+
+    def probe(url):
+        try:
+            return safe_get(url).status_code == 200
+        except FetchError:
+            return False
+    urls = [u for u in dict.fromkeys(urljoin(ev.final_url, p) for p in paths) if urlparse(u).hostname == host]
+    futures = [_leaf.submit(probe, u) for u in urls[:MAX_PAGE_PROBES]]
+    try:
+        for fut in futures:
+            if fut.result():
+                return True
+    finally:
+        for fut in futures:
+            fut.cancel()
+    return False
 
 
 def _stage2_groups(merchant_url: str, render_future, prefetched) -> list[dict]:
@@ -408,6 +510,16 @@ def describe(features: dict) -> list[str]:
         signals.append("Couldn't convert currency, price not compared")
     if features.get("price_market_unsupported"):
         signals.append(f"Price not compared: no reference price for this market ({features['currency']})")
+    ignored = features.get("page_evidence_ignored")
+    if ignored and ignored.startswith("different site"):
+        signals.append(f"The agent's page evidence was for a {ignored}, so it was ignored")
+    elif ignored:
+        signals.append(f"The agent's page evidence was {ignored}, so it was ignored")
+    if features.get("page_evidence_used") and features["page_fetched"]:
+        found = [name for name, ok in (("contact page", features["has_contact_page"]),
+                                       ("return policy", features["has_return_policy"])) if ok]
+        signals.append("Checked the store page as the agent's browser showed it"
+                       + (f"; {' and '.join(found)} found from the agent's page" if found else ""))
     if features.get("bot_wall"):
         signals.append(BOT_WALL_REASON)
     elif not features["page_fetched"]:
@@ -440,10 +552,11 @@ def describe(features: dict) -> list[str]:
                        f"(confidence {features['llm_judge_confidence']:.0%}): {features['llm_judge_reason']}")
     if features["urgency"]:
         signals.append("Page uses pressure tactics")
+    on_agent_page = " (none linked on the agent's page)" if features.get("page_evidence_used") else ""
     if features["page_fetched"] and not features["has_contact_page"]:
-        signals.append("Store has no contact page")
+        signals.append("Store has no contact page" + on_agent_page)
     if features["page_fetched"] and not features["has_return_policy"]:
-        signals.append("Store has no return policy")
+        signals.append("Store has no return policy" + on_agent_page)
     if features["verification_incomplete"]:
         signals.append("Could not fully verify this store.")
     if features.get("hidden_text_unverified"):

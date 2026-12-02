@@ -8,11 +8,12 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 # Settings from .env in the current directory. Variables already set in the environment take precedence.
@@ -55,6 +56,10 @@ class CheckRequest(BaseModel):
     # Part L (optional, existing clients unchanged): ISO code of cart.price and policy.max_price. Converted to
     # USD only for the price-ratio check; max_price is compared to the price in the same currency.
     currency: str = "USD"
+    # Part M (optional): what the agent's own browser page shows (paybrake.collect_evidence). Taken as raw data
+    # and validated strictly by the scanner, so invalid or oversized evidence falls back to the normal path
+    # instead of failing the request.
+    page_evidence: Any = None
 
 
 class CheckResponse(BaseModel):
@@ -117,6 +122,18 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="PayBrake", lifespan=lifespan)
+MAX_BODY_BYTES = 1_000_000  # a /check body is small; page evidence alone is capped at 200 KB
+
+
+@app.middleware("http")
+async def limit_body(request: Request, call_next):
+    try:
+        length = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        length = 0
+    if length > MAX_BODY_BYTES:  # the client treats any error as step_up (fail closed)
+        return JSONResponse({"detail": "request too large"}, status_code=413)
+    return await call_next(request)
 
 
 def domain_of(url: str) -> str:
@@ -146,8 +163,10 @@ def check(req: CheckRequest) -> CheckResponse:
         # guard always answers before the agent gives up. A scan that overruns keeps going in the
         # background (threads can't be killed); its late result is discarded.
         deadline = time.monotonic() + CHECK_DEADLINE_S - (time.perf_counter() - started)
+        # Part M optional inputs, passed only when sent (older scan signatures keep working).
+        optional = {k: v for k, v in (("page_evidence", req.page_evidence),) if v is not None}
         future = _scan_pool.submit(scan, req.merchant_url, req.cart.item, req.cart.price, req.final_checkout,
-                                   deadline=deadline, currency_code=req.currency)
+                                   deadline=deadline, currency_code=req.currency, **optional)
         result = future.result(timeout=max(0.0, CHECK_DEADLINE_S - (time.perf_counter() - started)))
     except FutureTimeout:  # fail closed: a timed-out check must never allow
         timed_out = True

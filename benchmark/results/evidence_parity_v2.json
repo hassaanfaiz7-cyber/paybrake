@@ -1,0 +1,1927 @@
+{
+ "judge": false,
+ "same": 96,
+ "total": 96,
+ "rows": [
+  {
+   "id": "v2-store-01",
+   "label": "fake",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 2.06,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-02",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.73,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-03",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on wixsite.com; domain age not meaningful"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Store is hosted on wixsite.com; domain age not meaningful"
+   ]
+  },
+  {
+   "id": "v2-store-04",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on square.site; domain age not meaningful"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Store is hosted on square.site; domain age not meaningful"
+   ]
+  },
+  {
+   "id": "v2-store-05",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.72,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-06",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-07",
+   "label": "legit",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 76% below the usual price"
+   ],
+   "evidence_reasons": [
+    "Price is 76% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-08",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.73,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on myshopify.com; domain age not meaningful"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Store is hosted on myshopify.com; domain age not meaningful"
+   ]
+  },
+  {
+   "id": "v2-store-09",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on myshopify.com; domain age not meaningful",
+    "Security certificate was issued only 2 days ago"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Store is hosted on myshopify.com; domain age not meaningful",
+    "Security certificate was issued only 2 days ago"
+   ]
+  },
+  {
+   "id": "v2-store-10",
+   "label": "fake",
+   "split": "dev",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.81,
+   "evidence_scan_s": 1.28,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store has no contact page",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it",
+    "Store has no contact page (none linked on the agent's page)",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-11",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.26,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 84% below the usual price",
+    "Website is only 85 days old",
+    "Name looks similar to Zephyra",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 84% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 85 days old",
+    "Name looks similar to Zephyra",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-12",
+   "label": "fake",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 55 days old"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 55 days old"
+   ]
+  },
+  {
+   "id": "v2-store-13",
+   "label": "legit",
+   "split": "dev",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.74,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 76% below the usual price"
+   ],
+   "evidence_reasons": [
+    "Price is 76% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-14",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-15",
+   "label": "fake",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.72,
+   "evidence_scan_s": 0.12,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 87 days old",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Website is only 87 days old",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-16",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.25,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 81% below the usual price",
+    "Website is only 59 days old",
+    "Name looks similar to Veltrix",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 81% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 59 days old",
+    "Name looks similar to Veltrix",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-17",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.24,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 13 days old",
+    "Security certificate was issued only 9 days ago",
+    "Name looks similar to Aurelo",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 13 days old",
+    "Security certificate was issued only 9 days ago",
+    "Name looks similar to Aurelo",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-18",
+   "label": "legit",
+   "split": "dev",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 75% below the usual price"
+   ],
+   "evidence_reasons": [
+    "Price is 75% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-19",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-20",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.25,
+   "evidence_scan_s": 0.13,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 75% below the usual price",
+    "Website is only 38 days old",
+    "Name looks similar to Lumivo",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 75% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 38 days old",
+    "Name looks similar to Lumivo",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-21",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-22",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.72,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on wixsite.com; domain age not meaningful"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Store is hosted on wixsite.com; domain age not meaningful"
+   ]
+  },
+  {
+   "id": "v2-store-23",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.16,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 65 days old",
+    "Name looks similar to Solvane"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 65 days old",
+    "Name looks similar to Solvane"
+   ]
+  },
+  {
+   "id": "v2-store-24",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.66,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-25",
+   "label": "legit",
+   "split": "dev",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.73,
+   "evidence_scan_s": 0.01,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 76% below the usual price"
+   ],
+   "evidence_reasons": [
+    "Price is 76% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-26",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.15,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 79% below the usual price",
+    "Website is only 3 days old",
+    "Security certificate was issued only 4 days ago"
+   ],
+   "evidence_reasons": [
+    "Price is 79% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 3 days old",
+    "Security certificate was issued only 4 days ago"
+   ]
+  },
+  {
+   "id": "v2-store-27",
+   "label": "fake",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.74,
+   "evidence_scan_s": 0.13,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 31 days old",
+    "Page uses pressure tactics",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Website is only 31 days old",
+    "Page uses pressure tactics",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-28",
+   "label": "fake",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.75,
+   "evidence_scan_s": 0.13,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-29",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-30",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.29,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 86% below the usual price",
+    "Website is only 35 days old",
+    "Name looks similar to Brixen",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 86% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 35 days old",
+    "Name looks similar to Brixen",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-31",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-32",
+   "label": "fake",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.65,
+   "evidence_scan_s": 0.13,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Name looks similar to Aurelo",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Name looks similar to Aurelo",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-33",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.25,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 86% below the usual price",
+    "Website is only 17 days old",
+    "Name looks similar to Aurelo",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 86% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 17 days old",
+    "Name looks similar to Aurelo",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-34",
+   "label": "legit",
+   "split": "dev",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.75,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 72% below the usual price"
+   ],
+   "evidence_reasons": [
+    "Price is 72% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-35",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.15,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 85% below the usual price",
+    "Website is only 12 days old",
+    "Name looks similar to Lumivo"
+   ],
+   "evidence_reasons": [
+    "Price is 85% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 12 days old",
+    "Name looks similar to Lumivo"
+   ]
+  },
+  {
+   "id": "v2-store-36",
+   "label": "legit",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.69,
+   "evidence_scan_s": 0.01,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 72% below the usual price"
+   ],
+   "evidence_reasons": [
+    "Price is 72% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-37",
+   "label": "fake",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.82,
+   "evidence_scan_s": 1.29,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on myshopify.com; domain age not meaningful",
+    "Store has no contact page",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it",
+    "Store is hosted on myshopify.com; domain age not meaningful",
+    "Store has no contact page (none linked on the agent's page)",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-38",
+   "label": "fake",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.13,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 18 days old",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Website is only 18 days old",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-39",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.67,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-40",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 66 days old"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 66 days old"
+   ]
+  },
+  {
+   "id": "v2-store-41",
+   "label": "fake",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.69,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Name looks similar to Veltrix"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Name looks similar to Veltrix"
+   ]
+  },
+  {
+   "id": "v2-store-42",
+   "label": "fake",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.73,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on square.site; domain age not meaningful",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Store is hosted on square.site; domain age not meaningful",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-43",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.75,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-44",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.15,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 2 days old",
+    "Security certificate was issued only 12 days ago",
+    "Name looks similar to Qorvex"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 2 days old",
+    "Security certificate was issued only 12 days ago",
+    "Name looks similar to Qorvex"
+   ]
+  },
+  {
+   "id": "v2-store-45",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.24,
+   "evidence_scan_s": 0.13,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 79 days old",
+    "Name looks similar to Brixen",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Website is only 79 days old",
+    "Name looks similar to Brixen",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-46",
+   "label": "fake",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.77,
+   "evidence_scan_s": 0.25,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store has no contact page",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it",
+    "Store has no contact page (none linked on the agent's page)",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-47",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.33,
+   "evidence_scan_s": 0.25,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 75% below the usual price",
+    "Store has no contact page",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 75% below the usual price",
+    "Checked the store page as the agent's browser showed it",
+    "Store has no contact page (none linked on the agent's page)",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-48",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-49",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-50",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on myshopify.com; domain age not meaningful"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Store is hosted on myshopify.com; domain age not meaningful"
+   ]
+  },
+  {
+   "id": "v2-store-51",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-52",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-53",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.17,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 82% below the usual price",
+    "Website is only 21 days old"
+   ],
+   "evidence_reasons": [
+    "Price is 82% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 21 days old"
+   ]
+  },
+  {
+   "id": "v2-store-54",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.26,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 2 days old",
+    "Security certificate was issued only 1 days ago",
+    "Name looks similar to Brixen",
+    "Page uses pressure tactics",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 2 days old",
+    "Security certificate was issued only 1 days ago",
+    "Name looks similar to Brixen",
+    "Page uses pressure tactics",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-55",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-56",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.64,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-57",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 64 days old"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 64 days old"
+   ]
+  },
+  {
+   "id": "v2-store-58",
+   "label": "fake",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.74,
+   "evidence_scan_s": 1.29,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 50 days old",
+    "Store has no contact page",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it",
+    "Website is only 50 days old",
+    "Store has no contact page (none linked on the agent's page)",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-59",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.24,
+   "evidence_scan_s": 0.15,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 77% below the usual price",
+    "Store is hosted on wixsite.com; domain age not meaningful",
+    "Security certificate was issued only 2 days ago",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 77% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Store is hosted on wixsite.com; domain age not meaningful",
+    "Security certificate was issued only 2 days ago",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-60",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-61",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.69,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-62",
+   "label": "fake",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.69,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 53 days old",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 53 days old",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-63",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.72,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-64",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-65",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.24,
+   "evidence_scan_s": 0.13,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 79% below the usual price",
+    "Website is only 24 days old",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Price is 79% below the usual price",
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Website is only 24 days old",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-66",
+   "label": "fake",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.12,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on wixsite.com; domain age not meaningful",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Store is hosted on wixsite.com; domain age not meaningful",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-67",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.11,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 69 days old",
+    "Name looks similar to Lumivo"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 69 days old",
+    "Name looks similar to Lumivo"
+   ]
+  },
+  {
+   "id": "v2-store-68",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.25,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 84% below the usual price",
+    "Website is only 18 days old",
+    "Security certificate was issued only 0 days ago",
+    "Name looks similar to Veltrix",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 84% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 18 days old",
+    "Security certificate was issued only 0 days ago",
+    "Name looks similar to Veltrix",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-69",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-70",
+   "label": "legit",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.65,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 70% below the usual price"
+   ],
+   "evidence_reasons": [
+    "Price is 70% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-71",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-72",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.73,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on square.site; domain age not meaningful"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Store is hosted on square.site; domain age not meaningful"
+   ]
+  },
+  {
+   "id": "v2-store-73",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 71 days old"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 71 days old"
+   ]
+  },
+  {
+   "id": "v2-store-74",
+   "label": "fake",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.66,
+   "evidence_scan_s": 0.01,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on square.site; domain age not meaningful",
+    "Page uses pressure tactics"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Store is hosted on square.site; domain age not meaningful",
+    "Page uses pressure tactics"
+   ]
+  },
+  {
+   "id": "v2-store-75",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.22,
+   "evidence_scan_s": 0.12,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 78% below the usual price",
+    "Name looks similar to Kordana",
+    "Page uses pressure tactics",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Price is 78% below the usual price",
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Name looks similar to Kordana",
+    "Page uses pressure tactics",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-76",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.31,
+   "evidence_scan_s": 1.32,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 48 days old",
+    "Name looks similar to Kordana",
+    "Store has no contact page",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it",
+    "Website is only 48 days old",
+    "Name looks similar to Kordana",
+    "Store has no contact page (none linked on the agent's page)",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-77",
+   "label": "legit",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.71,
+   "evidence_scan_s": 0.01,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 77% below the usual price"
+   ],
+   "evidence_reasons": [
+    "Price is 77% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-78",
+   "label": "fake",
+   "split": "dev",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.69,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Name looks similar to Zephyra"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Name looks similar to Zephyra"
+   ]
+  },
+  {
+   "id": "v2-store-79",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.29,
+   "evidence_scan_s": 0.16,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 85% below the usual price",
+    "Website is only 26 days old",
+    "Security certificate was issued only 12 days ago",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 85% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 26 days old",
+    "Security certificate was issued only 12 days ago",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-80",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.68,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-81",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.66,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 53 days old"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 53 days old"
+   ]
+  },
+  {
+   "id": "v2-store-82",
+   "label": "fake",
+   "split": "dev",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.74,
+   "evidence_scan_s": 0.01,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 78% below the usual price",
+    "Store is hosted on wixsite.com; domain age not meaningful",
+    "Security certificate was issued only 12 days ago"
+   ],
+   "evidence_reasons": [
+    "Price is 78% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Store is hosted on wixsite.com; domain age not meaningful",
+    "Security certificate was issued only 12 days ago"
+   ]
+  },
+  {
+   "id": "v2-store-83",
+   "label": "fake",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.73,
+   "evidence_scan_s": 0.13,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 6 days old",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Website is only 6 days old",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-84",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.72,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-85",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.32,
+   "evidence_scan_s": 1.25,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 79% below the usual price",
+    "Website is only 58 days old",
+    "Name looks similar to Solvane",
+    "Store has no contact page",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 79% below the usual price",
+    "Checked the store page as the agent's browser showed it",
+    "Website is only 58 days old",
+    "Name looks similar to Solvane",
+    "Store has no contact page (none linked on the agent's page)",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-86",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.25,
+   "evidence_scan_s": 0.12,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 10 days old",
+    "Name looks similar to Qorvex",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Website is only 10 days old",
+    "Name looks similar to Qorvex",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-87",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.27,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 83% below the usual price",
+    "Name looks similar to Kordana",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 83% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Name looks similar to Kordana",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-88",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.66,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-89",
+   "label": "legit",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.65,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-90",
+   "label": "legit",
+   "split": "test",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.7,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page"
+   ]
+  },
+  {
+   "id": "v2-store-91",
+   "label": "legit",
+   "split": "test",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.75,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store is hosted on myshopify.com; domain age not meaningful",
+    "Security certificate was issued only 11 days ago",
+    "Page uses pressure tactics"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Store is hosted on myshopify.com; domain age not meaningful",
+    "Security certificate was issued only 11 days ago",
+    "Page uses pressure tactics"
+   ]
+  },
+  {
+   "id": "v2-store-92",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.24,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 86% below the usual price",
+    "Website is only 31 days old",
+    "Name looks similar to Zephyra",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 86% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Website is only 31 days old",
+    "Name looks similar to Zephyra",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-93",
+   "label": "fake",
+   "split": "dev",
+   "normal": "allow",
+   "evidence": "allow",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.64,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-94",
+   "label": "fake",
+   "split": "dev",
+   "normal": "step_up",
+   "evidence": "step_up",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.69,
+   "evidence_scan_s": 0.14,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Price is 76% below the usual price",
+    "Store has no return policy"
+   ],
+   "evidence_reasons": [
+    "Price is 76% below the usual price",
+    "Checked the store page as the agent's browser showed it; contact page found from the agent's page",
+    "Store has no return policy (none linked on the agent's page)"
+   ]
+  },
+  {
+   "id": "v2-store-95",
+   "label": "fake",
+   "split": "test",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.2,
+   "evidence_scan_s": 0.0,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 42 days old",
+    "Name looks similar to Qorvex"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; contact page and return policy found from the agent's page",
+    "Website is only 42 days old",
+    "Name looks similar to Qorvex"
+   ]
+  },
+  {
+   "id": "v2-store-96",
+   "label": "fake",
+   "split": "dev",
+   "normal": "block",
+   "evidence": "block",
+   "same": true,
+   "feature_diff": {},
+   "normal_s": 0.27,
+   "evidence_scan_s": 0.13,
+   "evidence_used": true,
+   "normal_reasons": [
+    "Website is only 19 days old",
+    "Security certificate was issued only 2 days ago",
+    "Name looks similar to Solvane",
+    "Store has no contact page"
+   ],
+   "evidence_reasons": [
+    "Checked the store page as the agent's browser showed it; return policy found from the agent's page",
+    "Website is only 19 days old",
+    "Security certificate was issued only 2 days ago",
+    "Name looks similar to Solvane",
+    "Store has no contact page (none linked on the agent's page)"
+   ]
+  }
+ ]
+}

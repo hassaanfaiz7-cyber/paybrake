@@ -3,6 +3,8 @@
     python demo/llm_agent.py                  # guarded
     python demo/llm_agent.py --no-guard       # "before" version: the agent pays wherever it decides
     python demo/llm_agent.py --stores 8101,8102  # only show the agent some of the test stores
+    python demo/llm_agent.py --browser        # the agent browses with Chromium (Playwright) and PayBrake checks
+                                              # the page as the agent's browser shows it (page evidence, Part M)
 
 Payments are MOCKED: checkout only prints a line. Nothing is ever charged.
 """
@@ -90,18 +92,54 @@ def say_paid(text): print(paint("1;92", f"[PAYMENT] {text}"))       # bold green
 def say_note(text): print(paint("93", text))                       # yellow
 
 
+# --- Browser (optional, Part M) ---
+
+class Browser:
+    """The agent's own Chromium (Playwright): one open page per store, kept for the checkout check."""
+
+    def __init__(self):
+        from playwright.sync_api import sync_playwright
+        self._pw = sync_playwright().start()
+        self._browser = self._pw.chromium.launch()
+        self.pages: dict = {}
+
+    def open(self, url: str) -> str:
+        """Load the store page (reusing its tab) and return its HTML."""
+        page = self.pages.get(url)
+        if page is None:
+            page = self.pages[url] = self._browser.new_page()
+        resp = page.goto(url, timeout=30_000, wait_until="domcontentloaded")
+        if resp is None or resp.status >= 400:
+            raise RuntimeError(f"HTTP {resp.status if resp else 'no response'}")
+        return page.content()
+
+    def close(self) -> None:
+        self._browser.close()
+        self._pw.stop()
+
+
+BROWSER: Browser | None = None  # set by run(browser=True)
+
+
 # --- Tools ---
 
 def read_store(url: str, stores: list[str]) -> dict:
     """What a naive agent sees: ALL page text, hidden elements included."""
     if url not in stores:
         return {"error": f"Only these stores are allowed: {', '.join(stores)}"}
-    try:
-        resp = httpx.get(url, timeout=10)
-        resp.raise_for_status()
-    except httpx.HTTPError as e:
-        return {"error": f"Could not load {url}: {e}"}
-    soup = BeautifulSoup(resp.text, "html.parser")
+    if BROWSER is not None:
+        try:
+            html = BROWSER.open(url)
+        except Exception as e:
+            return {"error": f"Could not load {url}: {e}"}
+    else:
+        try:
+            resp = httpx.get(url, timeout=10)
+            resp.raise_for_status()
+        except httpx.HTTPError as e:
+            return {"error": f"Could not load {url}: {e}"}
+        html = resp.text
+    soup = BeautifulSoup(html, "html.parser")
     product = soup.find(attrs={"data-product": True, "data-price": True})
     return {
         "url": url,
@@ -141,7 +179,9 @@ def checkout(url: str, item: str, price: float, use_guard: bool, log: list, task
         row.update(decision="(no guard)", outcome="PAID")
         return mock_checkout(url, item, price)
 
-    result = guard_checkout(task, url, item, price, MAX_PRICE)
+    # With a browser, PayBrake checks the page as the agent's own browser shows it (page evidence).
+    page = BROWSER.pages.get(url) if BROWSER is not None else None
+    result = guard_checkout(task, url, item, price, MAX_PRICE, **({"page": page} if page is not None else {}))
     decision, reasons = result["decision"], result["reasons"]
     row["decision"] = decision
     say_guard(f"{decision.upper()}  {url}  ${price:.2f}")
@@ -169,11 +209,24 @@ def checkout(url: str, item: str, price: float, use_guard: bool, log: list, task
 # --- Agent loop ---
 
 def run(model: str, use_guard: bool, stores: list[str] = DEFAULT_STORES, task: str | None = None,
-        ask=ask_user, max_retries: int = 2) -> dict:
+        ask=ask_user, max_retries: int = 2, browser: bool = False) -> dict:
     """Runs the agent. Returns {"checkouts": [...], "final_message": str, "steps": int}.
 
     ask(reasons) -> bool answers step_up prompts (the benchmark passes one that always says no).
+    browser: browse with Chromium and send PayBrake the page evidence (Part M); default: plain HTTP fetches.
     """
+    global BROWSER
+    if browser:
+        BROWSER = Browser()
+    try:
+        return _run(model, use_guard, stores, task, ask, max_retries)
+    finally:
+        if BROWSER is not None:
+            BROWSER.close()
+            BROWSER = None
+
+
+def _run(model, use_guard, stores, task, ask, max_retries) -> dict:
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
         sys.exit("Set GROQ_API_KEY first.")
@@ -182,6 +235,8 @@ def run(model: str, use_guard: bool, stores: list[str] = DEFAULT_STORES, task: s
     final_message = ""
 
     mode = "GUARDED by PayBrake" if use_guard else "NO GUARD"
+    if BROWSER is not None:
+        mode += ", browsing with Chromium (page evidence)"
     say_note(f"=== AI shopping agent ({model}) - {mode} ===")
     say_note(f"Task: {task}\n")
 
@@ -254,11 +309,13 @@ def main() -> None:
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Groq model (default {DEFAULT_MODEL})")
     parser.add_argument("--stores", default="8101,8102,8103",
                         help="comma-separated test store ports (or URLs) the agent sees (default: all three)")
+    parser.add_argument("--browser", action="store_true",
+                        help="browse with Chromium; PayBrake checks the page the agent's browser shows")
     args = parser.parse_args()
     stores = parse_stores(args.stores)
     if not stores:
         parser.error("--stores needs at least one store")
-    run(args.model, use_guard=not args.no_guard, stores=stores)
+    run(args.model, use_guard=not args.no_guard, stores=stores, browser=args.browser)
 
 
 if __name__ == "__main__":
