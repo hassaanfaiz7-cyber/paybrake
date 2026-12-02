@@ -16,7 +16,7 @@ weights:
   no_return_policy: 15
   lookalike_brand: 40
   very_young_domain: 30     # under very_young_domain_days (replaces young_domain)
-  young_domain: 20          # under young_domain_days
+  young_domain: 30          # under young_domain_days (Part M, approved: 20 -> 30, so a young site alone reaches step_up)
   new_ssl_cert: 15
 
 limits:

@@ -3,6 +3,7 @@ lookalike brand names."""
 import ipaddress
 import json
 import logging
+import os
 import re
 import socket
 import sqlite3
@@ -14,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
+import httpx
 from rapidfuzz import fuzz
 
 from paybrake.scanner.brands import BRANDS
@@ -24,18 +26,16 @@ from paybrake.scanner.rules import HOSTED_PLATFORMS
 
 log = logging.getLogger(__name__)
 RDAP_URL = "https://rdap.org/domain/"
-# Certificate Transparency (Part L): the earliest certificate ever logged for the domain = how new the SITE
-# is, on every TLD (RDAP has no data for .de, .pk, .co, ...). crt.sh lists every certificate, expired ones
-# included (exact first-seen date). Its fallback, SSLMate Cert Spotter's free API, lists only UNEXPIRED
-# certificates, so its date is a lower bound on the site's age.
-CRTSH_URL = "https://crt.sh/?q={}&output=json"
-CERTSPOTTER_URL = "https://api.certspotter.com/v1/issuances?domain={}&include_subdomains=true"
+# Certificate Transparency: the earliest certificate logged for the domain = how new the SITE is, on every TLD
+# (RDAP has no data for .de, .pk, .co, ...). Part M: SSLMate's CT Search API (the Cert Spotter API) with
+# SSLMATE_API_KEY (unauthenticated if unset, with a much smaller limit). crt.sh is no longer asked: it timed out
+# or answered 502 throughout Part L. The API lists only UNEXPIRED certificates, so its date is a lower bound on
+# the site's age (exact=False). One single-hostname query per domain (the registrable domain, wildcards
+# included): the cheapest kind for the rate limit.
+SSLMATE_URL = "https://api.certspotter.com/v1/issuances"
 CT_TIMEOUT_S = 3.0
 CT_CACHE_S = 24 * 3600
-# Second-level public suffixes, so shop.example.com.pk -> example.com.pk (not com.pk).
-SECOND_LEVEL = {"com.pk", "net.pk", "org.pk", "edu.pk", "gov.pk", "co.uk", "org.uk", "me.uk", "com.au", "net.au",
-                "co.nz", "co.jp", "co.in", "com.br", "com.mx", "com.sg", "com.my", "com.tr", "co.za", "com.cn",
-                "com.hk", "com.tw", "co.kr", "us.com", "uk.com", "eu.com", "de.com", "com.de", "com.pl", "com.es"}
+PSL_PATH = Path(__file__).with_name("data") / "public_suffix_list.dat"
 LOOKALIKE_THRESHOLD = 80
 
 
@@ -53,7 +53,7 @@ _age_cache: dict[str, int] = {}
 _ct_cache: dict[str, tuple[float, dict]] = {}
 _ct_lock = threading.Lock()
 _ct_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="ct")
-_certspotter_blocked_until = 0.0  # Cert Spotter rate limit (free tier): honour Retry-After
+_ct_blocked_until = 0.0  # SSLMate rate limit: honour Retry-After
 
 
 def _ct_db_path() -> Path:
@@ -96,10 +96,51 @@ def _ct_db_put(domain: str, first_seen: str, exact: bool, source: str) -> None:
         log.warning("could not store the CT cache: %r", e)
 
 
-def registrable_domain(host: str) -> str:
+def _load_psl() -> tuple[set, set, set]:
+    """Rules of the bundled Public Suffix List snapshot, ICANN AND private sections (us.com, eu.cc,
+    myshopify.com, ...): (normal rules, wildcard parents, exceptions). No runtime download."""
+    normal, wild, exc = set(), set(), set()
+    for line in PSL_PATH.read_text(encoding="utf-8").splitlines():
+        rule = line.strip().split(" ")[0].lower()
+        if not rule or rule.startswith("//"):
+            continue
+        rule = rule.encode("idna").decode("ascii") if not rule.isascii() else rule
+        if rule.startswith("!"):
+            exc.add(rule[1:])
+        elif rule.startswith("*."):
+            wild.add(rule[2:])
+        else:
+            normal.add(rule)
+    return normal, wild, exc
+
+
+_PSL = _load_psl()
+
+
+def public_suffix(host: str) -> str:
+    """The public suffix of host (longest matching PSL rule; an unlisted TLD counts as a suffix)."""
     labels = (host or "").lower().rstrip(".").split(".")
-    n = 3 if len(labels) >= 3 and ".".join(labels[-2:]) in SECOND_LEVEL else 2
-    return ".".join(labels[-n:])
+    normal, wild, exc = _PSL
+    for i in range(len(labels)):
+        name = ".".join(labels[i:])
+        if name in exc:  # exception rule: the suffix is one label shorter
+            return ".".join(labels[i + 1:])
+        if name in normal or (i + 1 < len(labels) and ".".join(labels[i + 1:]) in wild):
+            return name
+    return labels[-1]
+
+
+def registrable_domain(host: str) -> str:
+    """The registrable domain (public suffix + one label), e.g. shop.example.com.pk -> example.com.pk,
+    uggsbootsale.us.com -> uggsbootsale.us.com (us.com is a private suffix). A bare suffix returns itself."""
+    host = (host or "").lower().rstrip(".")
+    if not host or _is_ip_or_local(host):
+        return host
+    suffix = public_suffix(host)
+    if host == suffix:
+        return host
+    rest = host[: -len(suffix) - 1].split(".")
+    return rest[-1] + "." + suffix
 
 
 def same_site(url_a: str, url_b: str) -> bool:
@@ -127,40 +168,37 @@ def _earliest(dates: list[str]) -> str | None:
     return max(dates, key=_days_since) if dates else None
 
 
-def _crtsh_first_seen(domain: str) -> str | None:
-    """Earliest not_before (ISO) of every certificate crt.sh knows for the domain, or None."""
-    resp = safe_get(CRTSH_URL.format(domain))
-    if resp.status_code != 200:
-        raise FetchError(f"crt.sh HTTP {resp.status_code}")
-    rows = json.loads(resp.content)
-    return _earliest([r["not_before"] for r in rows if r.get("not_before")])
+def _sslmate_get(domain: str) -> httpx.Response:
+    key = os.environ.get("SSLMATE_API_KEY")  # never logged
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    params = {"domain": domain, "include_subdomains": "false", "match_wildcards": "true"}
+    return httpx.get(SSLMATE_URL, params=params, headers=headers, timeout=CT_TIMEOUT_S)
 
 
-def _certspotter_first_seen(domain: str) -> str | None:
-    """Earliest not_before (ISO) among the domain's UNEXPIRED certificates (Cert Spotter), or None."""
-    global _certspotter_blocked_until
-    if time.monotonic() < _certspotter_blocked_until:
-        raise FetchError("Cert Spotter rate limit (waiting for Retry-After)")
-    resp = safe_get(CERTSPOTTER_URL.format(domain))
-    if resp.status_code == 429:
+def _sslmate_first_seen(domain: str) -> str | None:
+    """Earliest not_before (ISO) among the domain's UNEXPIRED certificates, or None if it has none."""
+    global _ct_blocked_until
+    if time.monotonic() < _ct_blocked_until:
+        raise FetchError("SSLMate CT rate limit (waiting for Retry-After)")
+    resp = _sslmate_get(domain)
+    if resp.status_code == 429 or (resp.status_code == 403 and "rate" in resp.text.lower()):
         try:
             wait = float(resp.headers.get("retry-after") or 60)
         except ValueError:
             wait = 60.0
-        _certspotter_blocked_until = time.monotonic() + min(wait, 3600)
-        log.warning("Cert Spotter rate limit reached; not asking again for %.0f s", wait)
+        _ct_blocked_until = time.monotonic() + min(wait, 3600)
+        log.warning("SSLMate CT rate limit reached; not asking again for %.0f s", wait)
     if resp.status_code != 200:
-        raise FetchError(f"Cert Spotter HTTP {resp.status_code}")
-    rows = json.loads(resp.content)
+        raise FetchError(f"SSLMate CT HTTP {resp.status_code}")
+    rows = resp.json()
     return _earliest([r["not_before"] for r in rows if isinstance(r, dict) and r.get("not_before")])
 
 
 def ct_first_seen(host: str) -> dict | None:
-    """{"days", "exact", "source"}: days since the domain's earliest logged certificate, or None.
+    """{"days", "exact", "source"}: days since the earliest unexpired logged certificate, or None.
 
-    exact=False (Cert Spotter): only unexpired certificates were seen, so the site is AT LEAST that old.
-    Both sources are asked at once; crt.sh wins if it answers within CT_TIMEOUT_S. Cached 24 h per domain
-    (failures are not cached). Never raises.
+    exact=False: only unexpired certificates are listed, so the site is AT LEAST that old. Cached 24 h per
+    registrable domain, in memory and in SQLite (failures are not cached). Never raises.
     """
     if not host or _is_ip_or_local(host):
         return None
@@ -174,31 +212,28 @@ def ct_first_seen(host: str) -> dict | None:
         with _ct_lock:
             _ct_cache[domain] = (time.monotonic(), stored)
         return stored
-    deadline = time.monotonic() + CT_TIMEOUT_S
-    crtsh = _ct_pool.submit(_crtsh_first_seen, domain)
-    spotter = _ct_pool.submit(_certspotter_first_seen, domain)
-    result = None
-    for fut, exact, source in ((crtsh, True, "crt.sh"), (spotter, False, "certspotter")):
-        wait_futures([fut], timeout=max(0.0, deadline - time.monotonic()))
-        if fut.done() and fut.exception() is None and fut.result() is not None:
-            result = {"days": _days_since(fut.result()), "exact": exact, "source": source}
-            _ct_db_put(domain, fut.result(), exact, source)
-            break
-    if result is None:
-        for fut, source in ((crtsh, "crt.sh"), (spotter, "Cert Spotter")):
-            if fut.done() and fut.exception() is not None:
-                log.info("CT first-seen for %s: %s failed (%s)", domain, source, fut.exception())
-    if result is not None:
-        with _ct_lock:
-            _ct_cache[domain] = (time.monotonic(), result)
+    fut = _ct_pool.submit(_sslmate_first_seen, domain)
+    wait_futures([fut], timeout=CT_TIMEOUT_S + 0.5)
+    if not fut.done():
+        log.info("CT first-seen for %s: SSLMate timed out", domain)
+        return None
+    if fut.exception() is not None:
+        log.info("CT first-seen for %s: SSLMate failed (%s)", domain, fut.exception())
+        return None
+    if fut.result() is None:  # no unexpired certificate logged: unknown (an http-only site, or none yet)
+        return None
+    result = {"days": _days_since(fut.result()), "exact": False, "source": "sslmate"}
+    _ct_db_put(domain, fut.result(), False, "sslmate")
+    with _ct_lock:
+        _ct_cache[domain] = (time.monotonic(), result)
     return result
 
 
 def clear_ct_cache() -> None:
-    global _certspotter_blocked_until
+    global _ct_blocked_until
     with _ct_lock:
         _ct_cache.clear()
-        _certspotter_blocked_until = 0.0
+        _ct_blocked_until = 0.0
     try:
         conn = _ct_db()
         try:
@@ -235,11 +270,10 @@ def domain_age_days(host: str) -> int | None:
 
 
 def _rdap_age_days(host: str) -> int | None:
-    labels = host.lower().split(".")
+    # Part M: only the registrable domain (Public Suffix List, private suffixes included). Never a parent of
+    # it: uggsbootsale.us.com must not get us.com's age, nor grainpathlab.eu.cc eu.cc's.
     error = None
-    # Try the full name, then strip subdomains (www.shop.example.com -> ... -> example.com).
-    for i in range(len(labels) - 1):
-        candidate = ".".join(labels[i:])
+    for candidate in [registrable_domain(host)]:
         try:
             resp = safe_get(RDAP_URL + candidate)
         except FetchError as e:

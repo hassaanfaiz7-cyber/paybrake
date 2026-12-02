@@ -92,56 +92,75 @@ def test_rdap_error_and_no_ct_stays_unverified(monkeypatch):
 
 # --- ct_first_seen itself ---
 
-def fake_ct(monkeypatch, crtsh, spotter):
+class FakeResp:
+    def __init__(self, status, body, headers=None):
+        self.status_code, self._body, self.headers = status, body, headers or {}
+        self.text = json.dumps(body)
+
+    def json(self):
+        return self._body
+
+
+def fake_ct(monkeypatch, *answers):
+    """SSLMate answers in order (the last one repeats): (status, body[, headers]) or an exception."""
     calls = []
 
-    def get(url, client=None):
-        calls.append(url)
-        answer = crtsh if "crt.sh" in url else spotter
+    def get(domain):
+        calls.append(domain)
+        answer = answers[min(len(calls), len(answers)) - 1]
         if isinstance(answer, Exception):
             raise answer
-        status, body = answer
-        return FetchResult(url=url, status_code=status, content=json.dumps(body).encode())
-    monkeypatch.setattr(domain_mod, "safe_get", get)
+        return FakeResp(*answer)
+    monkeypatch.setattr(domain_mod, "_sslmate_get", get)
     domain_mod.clear_ct_cache()
     return calls
 
 
-def test_ct_prefers_crtsh_exact_first_seen(monkeypatch):
-    fake_ct(monkeypatch, (200, [{"not_before": "2015-03-01T00:00:00"}, {"not_before": "2026-11-01T00:00:00"}]),
-            (200, [{"not_before": "2026-10-01T00:00:00Z"}]))
-    ct = domain_mod.ct_first_seen("www.shop.example.com.pk")
-    assert ct["exact"] is True and ct["source"] == "crt.sh" and ct["days"] > 365 * 10
-
-
-def test_ct_falls_back_to_cert_spotter_lower_bound(monkeypatch):
-    calls = fake_ct(monkeypatch, (502, "Bad Gateway"), (200, [{"not_before": "2026-10-01T00:00:00Z"}]))
+def test_ct_uses_sslmate_lower_bound(monkeypatch):
+    calls = fake_ct(monkeypatch, (200, [{"not_before": "2026-11-01T00:00:00Z"}, {"not_before": "2026-10-01T00:00:00Z"}]))
     ct = domain_mod.ct_first_seen("shop.example.de")
-    assert ct["exact"] is False and ct["source"] == "certspotter"
-    assert any("domain=example.de" in u for u in calls)  # registrable domain, subdomains included
-    assert domain_mod.ct_first_seen("shop.example.de") == ct  # cached per domain
-    assert len(calls) == 2
+    assert ct["exact"] is False and ct["source"] == "sslmate" and ct["days"] >= 60
+    assert calls == ["example.de"]  # the registrable domain
+    assert domain_mod.ct_first_seen("shop.example.de") == ct and len(calls) == 1  # cached per domain
 
 
-def test_ct_both_down_is_none_and_not_cached(monkeypatch):
-    calls = fake_ct(monkeypatch, FetchError("timed out", "timeout"), (429, "slow down"))
+def test_ct_sends_the_key_without_logging_it(monkeypatch, caplog):
+    seen = {}
+    monkeypatch.setenv("SSLMATE_API_KEY", "test-key-123")
+    monkeypatch.setattr(domain_mod.httpx, "get", lambda url, params, headers, timeout:
+                        seen.update(params=params, headers=headers) or FakeResp(200, []))
+    domain_mod.clear_ct_cache()
+    assert domain_mod.ct_first_seen("example.de") is None  # no unexpired certificate: unknown
+    assert seen["headers"] == {"Authorization": "Bearer test-key-123"}
+    assert seen["params"]["include_subdomains"] == "false"  # single-hostname query: the cheap kind
+    assert "test-key-123" not in caplog.text
+
+
+def test_ct_rate_limit_is_none_not_cached_and_retry_after_honoured(monkeypatch):
+    calls = fake_ct(monkeypatch, (429, {"code": "rate_limited"}, {"retry-after": "300"}))
     assert domain_mod.ct_first_seen("example.de") is None
-    assert domain_mod.ct_first_seen("example.de") is None  # not cached: crt.sh is asked again...
-    assert sum("crt.sh" in u for u in calls) == 2
-    assert sum("certspotter" in u for u in calls) == 1     # ...but Cert Spotter's 429 Retry-After is honoured
+    assert domain_mod.ct_first_seen("example.de") is None  # not cached, and not asked again during Retry-After
+    assert len(calls) == 1
+
+
+def test_ct_failure_is_none(monkeypatch):
+    fake_ct(monkeypatch, FetchError("timed out", "timeout"))
+    assert domain_mod.ct_first_seen("example.de") is None
 
 
 def test_ct_cache_survives_a_restart(monkeypatch):
-    calls = fake_ct(monkeypatch, (502, "Bad Gateway"), (200, [{"not_before": "2026-10-01T00:00:00Z"}]))
+    calls = fake_ct(monkeypatch, (200, [{"not_before": "2026-10-01T00:00:00Z"}]))
     first = domain_mod.ct_first_seen("example.de")
     with domain_mod._ct_lock:
         domain_mod._ct_cache.clear()  # what a restart loses; the SQLite cache stays
-    assert domain_mod.ct_first_seen("example.de") == first and len(calls) == 2
+    assert domain_mod.ct_first_seen("example.de") == first and len(calls) == 1
 
 
 @pytest.mark.parametrize("host, expected", [
     ("www.outfitters.com.pk", "outfitters.com.pk"), ("electronics.sony.com", "sony.com"),
     ("weshowtech.de", "weshowtech.de"), ("uggsbootsale.us.com", "uggsbootsale.us.com"),
+    ("grainpathlab.eu.cc", "grainpathlab.eu.cc"), ("www.bbc.co.uk", "bbc.co.uk"),
+    ("cool-store.myshopify.com", "cool-store.myshopify.com"), ("a.b.example.github.io", "example.github.io"),
 ])
 def test_registrable_domain(host, expected):
     assert domain_mod.registrable_domain(host) == expected
@@ -175,3 +194,19 @@ def test_unknown_age_from_a_failed_ct_lookup_is_not_cached(monkeypatch):
     second = scan("https://weshow-audio.de/", "Wireless Headphones", 40.0, final_checkout=False)["features"]
     assert first["site_age_unknown"] is True                       # CT down (rate limit)...
     assert second["domain_age_days"] == 10 and len(calls) == 2     # ...asked again next time, not cached 12 h
+
+
+@pytest.mark.parametrize("host, asked", [
+    ("uggsbootsale.us.com", "uggsbootsale.us.com"), ("www.grainpathlab.eu.cc", "grainpathlab.eu.cc"),
+    ("shop.example.com", "example.com"),
+])
+def test_rdap_stops_at_the_registrable_domain(monkeypatch, host, asked):
+    """Part M: a private suffix's own registration (us.com, 33 years) is never used as the shop's age."""
+    calls = []
+
+    def get(url, client=None):
+        calls.append(url.rsplit("/", 1)[1])
+        return FetchResult(url=url, status_code=404)
+    monkeypatch.setattr(domain_mod, "safe_get", get)
+    assert domain_mod._rdap_age_days(host) is None
+    assert calls == [asked]
