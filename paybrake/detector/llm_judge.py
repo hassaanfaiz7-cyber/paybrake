@@ -33,7 +33,8 @@ log = logging.getLogger(__name__)
 load_dotenv(Path.cwd() / ".env")  # variables already set in the environment take precedence
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
-PROMPT_VERSION = "4"  # bump whenever SYSTEM_PROMPT changes: it invalidates cached verdicts
+PROMPT_VERSION = "5"  # bump whenever SYSTEM_PROMPT or how verdicts are cached changes: it invalidates cached
+                     # verdicts (5 = Part M: flags are cached only once a second call confirmed them)
 DELIM_OPEN, DELIM_CLOSE = "<<<SNIPPETS JSON>>>", "<<<END SNIPPETS JSON>>>"
 RETRYABLE = ("RateLimitError", "APITimeoutError", "timeout", "InternalServerError")
 
@@ -154,7 +155,10 @@ def _cache_get_stale(hashes: list[str]) -> dict[str, dict]:
                                 hashes).fetchall()
         finally:
             conn.close()
-    return {h: {"injection": bool(i), "confidence": c, "reason": r} for h, i, c, r in rows}  # latest wins
+    # latest wins; an old flag is never reused: it may be a one-off false positive (Part M only caches
+    # confirmed flags, but older rows can't be told apart)
+    latest = {h: (bool(i), c, r) for h, i, c, r in rows}
+    return {h: {"injection": i, "confidence": c, "reason": r} for h, (i, c, r) in latest.items() if not i}
 
 
 def _cache_get(keys: list[str]) -> dict[str, dict]:
@@ -262,6 +266,67 @@ def prepare(snippet: str) -> str:
     return re.sub(r"\s+", " ", snippet).strip()[: int(settings().get("max_chars", 300))]
 
 
+def _ask(texts: list[str], deadline: float, max_deadline: float | None, first_attempt_timeout, stats: dict,
+         reverse: bool = False) -> tuple[list[dict | None] | None, str | None, float]:
+    """One judge request for texts (plus retries). Returns (verdict or None per text | None if no reply,
+    error, the deadline after any rate-limit extension). reverse: ask in reverse order with fresh ids
+    (the confirmation call is a separate, independent request)."""
+    order = list(range(len(texts)))[::-1] if reverse else list(range(len(texts)))
+    prefix = "c" if reverse else "s"
+    ids = [f"{prefix}{n + 1}" for n in range(len(texts))]
+    payload = json.dumps([{"id": ids[i], "text": texts[i]} for i in order], ensure_ascii=False)
+    s = settings()
+
+    def call():
+        return _get_client().chat.completions.create(
+            model=s.get("model", "openai/gpt-oss-20b"),
+            messages=[{"role": "system", "content": SYSTEM_PROMPT},
+                      {"role": "user", "content": f"{DELIM_OPEN}\n{payload}\n{DELIM_CLOSE}"}],
+            response_format={"type": "json_object"}, temperature=0,
+            max_tokens=int(s.get("max_tokens", 300)) + 60 * len(texts),
+            **({"reasoning_effort": s["reasoning_effort"]} if s.get("reasoning_effort") else {}),
+        )
+
+    error = None
+    attempts = 1 + int(s.get("retries", 1))
+    for attempt in range(attempts):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.05:
+            error = error or "timeout"
+            break
+        if attempt:
+            stats["retries"] += 1
+        stats["calls"] += 1
+        # The first attempt gets a shorter limit so that one retry still fits inside the check's budget.
+        limit = remaining
+        if attempt < attempts - 1 and first_attempt_timeout:
+            limit = min(remaining, float(first_attempt_timeout))
+        wait = None
+        try:
+            # The SDK timeout is per network step; this enforces the limit on the whole call.
+            resp = _pool.submit(call).result(timeout=limit)
+            parsed = parse_batch(resp.choices[0].message.content or "", ids)
+            return [parsed[i] for i in ids], None, deadline
+        except FutureTimeout:
+            error = "timeout"
+        except Exception as e:
+            error = type(e).__name__
+            if error == "RateLimitError":
+                wait = _retry_after(e)
+                wait = 0.5 * 2 ** attempt if wait is None else wait
+        if error not in RETRYABLE:
+            break
+        if wait is not None and attempt < attempts - 1:
+            # Rate limited: back off, then retry, as long as a call still fits before max_deadline.
+            latest = max(deadline, max_deadline or deadline)
+            wait = max(0.2, wait)
+            if time.monotonic() + wait + 1.0 > latest:
+                break
+            time.sleep(wait)
+            deadline = latest
+    return None, error, deadline
+
+
 def judge_batch(snippets: list[str], deadline: float, use_cache: bool = True,
                 first_attempt_timeout: float | None = -1, max_deadline: float | None = None,
                 domain: str | None = None) -> dict:
@@ -272,7 +337,8 @@ def judge_batch(snippets: list[str], deadline: float, use_cache: bool = True,
     then run until `max_deadline` (default: `deadline`). `domain` adds a per-store cache key.
 
     Returns {"verdicts": [per snippet: {"status": "ok"|"error", "injection", "confidence", "reason",
-    "cached"}], "calls", "retries", "cache_hits", "stale_hits", "ms"}. status "error" = could not verify.
+    "cached"}], "calls", "retries", "cache_hits", "stale_hits", "confirm_calls", "disagreements", "ms"}.
+    status "error" = could not verify. A flag counts only once a second, independent call confirms it (Part M).
     first_attempt_timeout: limit for the first attempt so one retry fits (default from rules.yaml).
     """
     start = time.perf_counter()
@@ -287,80 +353,64 @@ def judge_batch(snippets: list[str], deadline: float, use_cache: bool = True,
          else {**cached[d], "status": "ok", "cached": True} if d in cached else None)
         for k, d in zip(keys, dkeys)]
     todo = [i for i, v in enumerate(verdicts) if v is None]
-    stats = {"calls": 0, "retries": 0, "cache_hits": len(texts) - len(todo), "stale_hits": 0}
+    stats = {"calls": 0, "retries": 0, "cache_hits": len(texts) - len(todo), "stale_hits": 0,
+             "confirm_calls": 0, "disagreements": 0}
 
     error = None
+    unconfirmable: set[int] = set()  # flagged once, second call failed: no stale "harmless" verdict either
     if todo and not available():
         error = "no GROQ_API_KEY"
     elif todo:
-        ids = [f"s{n + 1}" for n in range(len(todo))]
-        payload = json.dumps([{"id": sid, "text": texts[i]} for sid, i in zip(ids, todo)], ensure_ascii=False)
-        s = settings()
-
-        def call():
-            return _get_client().chat.completions.create(
-                model=s.get("model", "openai/gpt-oss-20b"),
-                messages=[{"role": "system", "content": SYSTEM_PROMPT},
-                          {"role": "user", "content": f"{DELIM_OPEN}\n{payload}\n{DELIM_CLOSE}"}],
-                response_format={"type": "json_object"}, temperature=0,
-                max_tokens=int(s.get("max_tokens", 300)) + 60 * len(todo),
-                **({"reasoning_effort": s["reasoning_effort"]} if s.get("reasoning_effort") else {}),
-            )
-
-        parsed = None
-        attempts = 1 + int(s.get("retries", 1))
-        for attempt in range(attempts):
-            remaining = deadline - time.monotonic()
-            if remaining <= 0.05:
-                error = error or "timeout"
-                break
-            if attempt:
-                stats["retries"] += 1
-            stats["calls"] += 1
-            # The first attempt gets a shorter limit so that one retry still fits inside the check's budget.
-            limit = remaining
-            if attempt < attempts - 1 and first_attempt_timeout:
-                limit = min(remaining, float(first_attempt_timeout))
-            wait = None
-            try:
-                # The SDK timeout is per network step; this enforces the limit on the whole call.
-                resp = _pool.submit(call).result(timeout=limit)
-                parsed = parse_batch(resp.choices[0].message.content or "", ids)
-                error = None
-                break
-            except FutureTimeout:
-                error = "timeout"
-            except Exception as e:
-                error = type(e).__name__
-                if error == "RateLimitError":
-                    wait = _retry_after(e)
-                    wait = 0.5 * 2 ** attempt if wait is None else wait
-            if error not in RETRYABLE:
-                break
-            if wait is not None and attempt < attempts - 1:
-                # Rate limited: back off, then retry, as long as a call still fits before max_deadline.
-                latest = max(deadline, max_deadline or deadline)
-                wait = max(0.2, wait)
-                if time.monotonic() + wait + 1.0 > latest:
-                    break
-                time.sleep(wait)
-                deadline = latest
+        parsed, error, deadline = _ask([texts[i] for i in todo], deadline, max_deadline, first_attempt_timeout, stats)
         if parsed is not None:
+            # Part M: a "flagged" verdict counts only if a SECOND, independent call agrees. On disagreement it
+            # is not flagged (logged); if the second call fails, the snippet stays unverified. Only confirmed
+            # flags are cached, so one unlucky call can't become a repeatable step_up.
+            threshold = float(settings().get("threshold", 0.8))
+            flagged = [n for n, v in enumerate(parsed) if v is not None and v["injection"]
+                       and v["confidence"] >= threshold]
+            if flagged:
+                stats["confirm_calls"] += 1
+                second, error2, deadline = _ask([texts[todo[n]] for n in flagged], deadline, max_deadline,
+                                                first_attempt_timeout, stats, reverse=True)
+                for k, n in enumerate(flagged):
+                    v2 = second[k] if second is not None else None
+                    if v2 is None:
+                        parsed[n] = None  # couldn't confirm: unverified, never silently allowed or flagged
+                        unconfirmable.add(todo[n])
+                        error = error2 or "missing or invalid verdict"
+                    elif v2["injection"] and v2["confidence"] >= threshold:
+                        parsed[n] = {**parsed[n], "confidence": min(parsed[n]["confidence"], v2["confidence"]),
+                                     "confirmed": True}
+                    else:
+                        stats["disagreements"] += 1
+                        log.warning("LLM judge: a flag was not confirmed by the second call (%.2f, then %s %.2f); "
+                                    "not flagged", parsed[n]["confidence"],
+                                    "injection" if v2["injection"] else "no injection", v2["confidence"])
+                        parsed[n] = {**v2, "injection": False, "unconfirmed": True,
+                                     "reason": _clean_reason("flag not confirmed by a second check")}
             fresh = {}
-            for sid, i in zip(ids, todo):
-                v = parsed[sid]
-                if v is not None:
-                    verdicts[i] = {**v, "status": "ok", "cached": False}
-                    fresh[keys[i]] = {**v, "_snippet_hash": snippet_hash(texts[i])}
-                    if dkeys[i]:
-                        fresh[dkeys[i]] = {**v}
+            for n, i in enumerate(todo):
+                v = parsed[n]
+                if v is None:
+                    continue
+                verdicts[i] = {**v, "status": "ok", "cached": False}
+                if v.get("unconfirmed"):
+                    continue  # a disagreement is re-checked next time, not cached
+                if v["injection"] and not v.get("confirmed"):
+                    continue  # (below threshold) flags are never cached unconfirmed
+                fresh[keys[i]] = {**v, "_snippet_hash": snippet_hash(texts[i])}
+                if dkeys[i]:
+                    fresh[dkeys[i]] = {**v}
             if use_cache:
-                _cache_put(fresh)  # only valid verdicts are cached
+                _cache_put(fresh)  # only valid verdicts, and only confirmed flags, are cached
             if any(verdicts[i] is None for i in todo):
-                error = "missing or invalid verdict"
+                error = error or "missing or invalid verdict"
+            elif error:
+                error = None
 
     # Last resort before "could not verify": the latest verdict for the same snippet from any earlier run.
-    missing = [i for i, v in enumerate(verdicts) if v is None]
+    missing = [i for i, v in enumerate(verdicts) if v is None and i not in unconfirmable]
     if missing and use_cache:
         stale = _cache_get_stale([snippet_hash(texts[i]) for i in missing])
         for i in missing:

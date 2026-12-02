@@ -50,3 +50,23 @@ def test_unknown_product_gets_no_price_points():
         "page_fetched": True, "has_contact_page": True, "has_return_policy": True, "price_ratio": None}
     assert score(features) == 0
     assert not any(s.startswith("Price is") for s in scan_mod.describe(features))
+
+
+@pytest.mark.parametrize("name", [
+    "SNOCKS sneaker socks multipack",     # Part M holdout: was priced as sneakers ($80)
+    "Sneaker socks 6-pack", "Sneaker laces", "Sneaker cleaning kit", "Shoe tree for sneakers",
+    "Sneaker crease guards", "Sneaker protector spray", "Smartwatch bands 3-pack", "Smartwatch straps",
+    "Smartwatch charger", "Earbuds cases", "Headphone earpads", "Headphone stands", "Perfume sample set",
+    "Perfume travel atomizer", "Bluetooth speaker cover", "Air fryer liners",
+])
+def test_accessories_never_get_the_parent_price(name):
+    assert reference_price(name) is None
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("SNOCKS Sneakers", 80.0),            # the brand name alone isn't an accessory word
+    ("Socksless running shoes", 80.0),    # whole words: "socksless" isn't "socks"
+    ("Power bank chargers 10000mAh", 30.0),
+])
+def test_word_boundaries(name, expected):
+    assert reference_price(name) == expected

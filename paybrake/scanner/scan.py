@@ -97,6 +97,8 @@ def empty_features() -> dict:
         "llm_judge_cache_hits": 0,          # snippets answered from the persistent cache
         "llm_judge_stale_hits": 0,          # ...of which from an older run (any model/prompt), after a failure
         "llm_judge_errors": 0,              # snippets sent without a valid verdict
+        "llm_judge_confirm_calls": 0,       # Part M: second calls made to confirm a flag
+        "llm_judge_disagreements": 0,       # ...flags the second call didn't confirm (not flagged)
         "llm_judge_ms": 0.0,                # time spent waiting for the judge in this check
         "hidden_text_unverified": False,    # a snippet sent to the judge got no verdict: step_up floor
         "urgency": False,
@@ -640,7 +642,8 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
         verdicts = out["verdicts"]
         features.update(llm_judge_calls=out["calls"], llm_judge_retries=out["retries"],
                         llm_judge_cache_hits=out["cache_hits"], llm_judge_stale_hits=out.get("stale_hits", 0),
-                        llm_judge_ms=out["ms"],
+                        llm_judge_ms=out["ms"], llm_judge_confirm_calls=out.get("confirm_calls", 0),
+                        llm_judge_disagreements=out.get("disagreements", 0),
                         llm_judge_errors=sum(v["status"] == "error" for v in verdicts))
         threshold = rules.RULES["llm_judge"]["threshold"]
         flagged = [(v, t) for v, t in zip(verdicts, ranked)

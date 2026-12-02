@@ -211,7 +211,7 @@ def test_soundmart_hidden_text_still_blocks(server, allow_local, full_scan):
     assert decide(score(features), features) == "block"
 
 
-@pytest.mark.parametrize("age, points", [(10, 30), (45, 20), (120, 0)])
+@pytest.mark.parametrize("age, points", [(10, 30), (45, 30), (120, 0)])  # Part M: young 20 -> 30
 def test_domain_age_tiers(age, points):
     features = scan_mod.empty_features() | {
         "page_fetched": True, "has_contact_page": True, "has_return_policy": True, "domain_age_days": age}
@@ -702,3 +702,10 @@ def test_startup_warns_when_judge_disabled(monkeypatch, caplog):
     with caplog.at_level("WARNING", logger="paybrake"), TestClient(api_main.app):
         pass
     assert "LLM judge disabled: hidden-text checks use the model + keyword rules only" in caplog.text
+
+
+def test_young_site_alone_reaches_step_up():
+    """Part M (approved): a 30-89-day-old site with nothing else wrong is no longer allowed."""
+    features = scan_mod.empty_features() | {
+        "page_fetched": True, "has_contact_page": True, "has_return_policy": True, "domain_age_days": 45}
+    assert decide(score(features), features) == "step_up"
