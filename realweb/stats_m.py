@@ -49,11 +49,11 @@ def decide_with(f: dict, request: dict, weights: dict) -> tuple[str, int]:
     return d, pts
 
 
-def table(rows, decision) -> dict:
+def table(rows, decision, weights: dict | None = None) -> dict:
     legit = [r for r in rows if r["label"] == "legit"]
     fake = [r for r in rows if r["label"] == "fake"]
     feats = lambda r: r["response"]["features"]
-    real = [r for r in fake if decision(r) != "allow" and (stats_l.real_signals(feats(r)) or new_real(feats(r)))]
+    real = [r for r in fake if decision(r) != "allow" and (stats_l.real_signals(feats(r)) or new_real(feats(r), weights))]
     only = [r for r in fake if decision(r) != "allow" and r not in real]
     c = collections.Counter(decision(r) for r in legit)
     return {"legit": len(legit), "legit_block": c["block"], "legit_step_up": c["step_up"], "legit_allow": c["allow"],
@@ -62,13 +62,14 @@ def table(rows, decision) -> dict:
             "fake_block": sum(decision(r) == "block" for r in fake)}
 
 
-def new_real(f: dict) -> list[str]:
-    """New Part M signals that carry points (weight > 0) and fired."""
+def new_real(f: dict, weights: dict | None = None) -> list[str]:
+    """New Part M signals that carry points (weight > 0, as run or in `weights`) and fired."""
+    w = {**rules.WEIGHTS, **(weights or {})}
     out = []
     if f.get("price_below_others"):
         out.append("price_below_others")
     for name, fired in NEW_SIGNALS.items():
-        if name in rules.WEIGHTS and rules.WEIGHTS.get(name, 0) > 0 and fired(f):
+        if w.get(name, 0) > 0 and fired(f):
             out.append(name)
     return out
 
@@ -98,7 +99,7 @@ def main() -> None:
         feats = lambda r: r["response"]["features"]
         show(table(R, lambda r: r["response"]["decision"]), "as run")
         if weights:
-            show(table(R, lambda r: decide_with(feats(r), r["request"], weights)[0]), f"re-scored {weights}")
+            show(table(R, lambda r: decide_with(feats(r), r["request"], weights)[0], weights), "re-scored")
             changed = [(r, decide_with(feats(r), r["request"], weights)[0]) for r in R]
             for r, d in changed:
                 if d != r["response"]["decision"]:
