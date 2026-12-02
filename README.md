@@ -54,6 +54,25 @@ price levels (USD, EUR, GBP, CAD, AUD, NZD, CHF, DKK, SEK, NOK). For others, suc
 reason "Price not compared: no reference price for this market (PKR)"; per-market reference prices are not
 built yet.
 
+**Check the page your agent's browser sees:** the agent is usually already on the store page, past any bot
+wall. Pass its Playwright page (sync; Browser Use exposes one too) and PayBrake checks what that page shows
+instead of fetching it from the server:
+
+```python
+result = guard_checkout(task, page.url, "Wireless Headphones", 42.00, max_price=50, page=page)
+# async agents: await paybrake.guard_checkout_async(..., page=page)
+# or collect it yourself: evidence = paybrake.collect_evidence(page)  ->  guard_checkout(..., page_evidence=evidence)
+```
+
+The evidence (visible text, hidden snippets with how they're hidden, links, logo labels) is collected by the same
+JavaScript the server's own render uses (`paybrake/evidence/collect.js`), validated strictly on the server
+(200 KB cap) and never executed. Site age and certificate checks still run on the server. If the evidence is
+invalid, too big or from another site, it's ignored (with a reason) and PayBrake fetches the page itself.
+
+**Other stores the agent looked at:** `other_offers=[{"url": ..., "price": ..., "currency": ...}, ...]`. With at
+least two, a price under half their median gives "Price is far below the other stores you looked at", for any
+product and currency; without them the built-in reference prices are used.
+
 ## How a decision is made
 
 PayBrake fetches the store itself (it never trusts page data sent by the agent) and checks it in two stages:
