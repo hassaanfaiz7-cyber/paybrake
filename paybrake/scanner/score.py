@@ -45,6 +45,8 @@ def score(features: dict) -> int:
         points += WEIGHTS["llm_judge_injection"]
     if features["price_ratio"] is not None and features["price_ratio"] < LIMITS["low_price_ratio"]:
         points += WEIGHTS["low_price"]
+    if features.get("price_below_others"):  # Part M step 4: same weight as low_price
+        points += WEIGHTS.get("price_below_other_offers", 0)
     if not features["page_fetched"]:
         points += WEIGHTS["page_not_fetched"]
     else:
@@ -64,6 +66,17 @@ def score(features: dict) -> int:
                 points += WEIGHTS["young_domain"]
         if cert_counts(features):
             points += WEIGHTS["new_ssl_cert"]
+        # Part M step 3: merchant-legitimacy signals
+        if features.get("payment_exotic_only"):
+            points += WEIGHTS.get("payment_exotic_only", 0)
+        elif features.get("payment_prepay_only"):
+            points += WEIGHTS.get("payment_prepay_only", 0)
+        if features.get("eu_shop") and features.get("imprint_found") is False:
+            points += WEIGHTS.get("no_imprint", 0)
+        elif features.get("eu_shop") and features.get("company_id_found") is False:
+            points += WEIGHTS.get("no_company_id", 0)
+        if features.get("company_freemail_only") or features.get("company_mobile_only"):
+            points += WEIGHTS.get("weak_company_contact", 0)
     return points
 
 

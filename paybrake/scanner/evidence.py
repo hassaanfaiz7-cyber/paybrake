@@ -37,6 +37,7 @@ class PageEvidence(_Strict):
     visible_text: str = Field(max_length=60_000)
     hidden_snippets: list[HiddenSnippet] = Field(max_length=150)
     links: list[Link] = Field(max_length=400)
+    image_labels: list[str] = Field(default_factory=list, max_length=300)  # img alt / svg title (payment logos)
     collector_version: str = Field(min_length=1, max_length=32)
     captured_at: str = Field(max_length=40)
 
@@ -46,6 +47,13 @@ class PageEvidence(_Strict):
         parts = urlparse(v)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError("final_url must be an http(s) URL")
+        return v
+
+    @field_validator("image_labels")
+    @classmethod
+    def _short_labels(cls, v: list[str]) -> list[str]:
+        if any(len(x) > 200 for x in v):
+            raise ValueError("image label longer than 200 characters")
         return v
 
     @field_validator("captured_at")

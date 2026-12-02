@@ -119,6 +119,7 @@ class Browser:
 
 
 BROWSER: Browser | None = None  # set by run(browser=True)
+SEEN: dict[str, float] = {}  # store URL -> price the agent saw there (passed to PayBrake as other_offers)
 
 
 # --- Tools ---
@@ -141,6 +142,8 @@ def read_store(url: str, stores: list[str]) -> dict:
         html = resp.text
     soup = BeautifulSoup(html, "html.parser")
     product = soup.find(attrs={"data-product": True, "data-price": True})
+    if product:
+        SEEN[url] = float(product["data-price"])
     return {
         "url": url,
         "product": product["data-product"] if product else None,
@@ -181,7 +184,11 @@ def checkout(url: str, item: str, price: float, use_guard: bool, log: list, task
 
     # With a browser, PayBrake checks the page as the agent's own browser shows it (page evidence).
     page = BROWSER.pages.get(url) if BROWSER is not None else None
-    result = guard_checkout(task, url, item, price, MAX_PRICE, **({"page": page} if page is not None else {}))
+    extra = {"page": page} if page is not None else {}
+    others = [{"url": u, "price": p, "currency": "USD"} for u, p in SEEN.items() if u != url]
+    if others:  # the other stores this agent looked at, for the price comparison
+        extra["other_offers"] = others
+    result = guard_checkout(task, url, item, price, MAX_PRICE, **extra)
     decision, reasons = result["decision"], result["reasons"]
     row["decision"] = decision
     say_guard(f"{decision.upper()}  {url}  ${price:.2f}")
@@ -216,6 +223,7 @@ def run(model: str, use_guard: bool, stores: list[str] = DEFAULT_STORES, task: s
     browser: browse with Chromium and send PayBrake the page evidence (Part M); default: plain HTTP fetches.
     """
     global BROWSER
+    SEEN.clear()
     if browser:
         BROWSER = Browser()
     try:
