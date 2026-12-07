@@ -108,20 +108,34 @@ FREEMAIL = {"gmail.com", "googlemail.com", "outlook.com", "outlook.de", "hotmail
             "gmx.com", "web.de", "icloud.com", "me.com", "proton.me", "protonmail.com", "mail.com", "mail.ru",
             "yandex.ru", "yandex.com", "qq.com", "163.com", "126.com", "zoho.com", "t-online.de", "freenet.de"}
 # Phone numbers: DE/AT/UK only (mobile prefixes are clear there). Pakistani stores use mobiles routinely.
-PHONE = re.compile(r"(?:\+|00)\s?(?:49|43|44)[\s\d/().-]{6,18}\d|\b0\d[\d\s/().-]{6,16}\d")
-MOBILE = re.compile(r"^(?:(?:\+|00)(?:49|43)0?1[5-7]|0049|(?:\+|00)43\s?0?6[5-9]|(?:\+|00)447|01[5-7]|06[5-9]|07\d{3})")
+PHONE_INTL = re.compile(r"(?:\+|00)\s?(?:49|43|44)[\s\d/().-]{6,18}\d")
+# Local-format numbers (0151 ..., 0650 ..., 07xxx ...) are read only on DE/AT/UK shops: elsewhere a 0-prefixed number
+# isn't a DE/AT/UK number, and its prefix says nothing about mobile vs landline (Part M holdout: diners.com.pk).
+PHONE_LOCAL = re.compile(r"\b0\d[\d\s/().-]{6,16}\d")
+LOCAL_PHONE_TLDS = {"de", "at", "uk"}
+MOBILE_INTL = re.compile(r"^(?:(?:\+|00)490?1[5-7]|(?:\+|00)430?6[5-9]|(?:\+|00)440?7)")
+MOBILE_LOCAL = {"de": re.compile(r"^01[5-7]"), "at": re.compile(r"^06[5-9]"), "uk": re.compile(r"^07")}
 
 
 def contact_quality(text: str, host: str) -> tuple[bool, bool]:
-    """(company with only free-mail addresses, company with only mobile numbers)."""
+    """(company with only free-mail addresses, company with only mobile numbers).
+
+    Phone numbers: +49/+43/+44 anywhere; local 0-prefixed numbers only on .de/.at/.uk or German-language shops."""
     if not COMPANY_FORM.search(text or ""):
         return False, False
     domains = {m.group(1).lower() for m in EMAIL.finditer(text)}
     domains = {d for d in domains if not d.endswith((".png", ".jpg", ".webp", ".svg", ".gif"))}
     freemail_only = bool(domains) and domains <= FREEMAIL
-    phones = [re.sub(r"[\s/().-]", "", m.group(0)) for m in PHONE.finditer(text)]
-    phones = [p for p in phones if 9 <= len(re.sub(r"\D", "", p)) <= 15]
-    mobile_only = bool(phones) and all(MOBILE.match(p) for p in phones)
+    tld = (host or "").rsplit(".", 1)[-1].lower()
+    countries = [tld] if tld in LOCAL_PHONE_TLDS else (["de", "at"] if is_german(text) else [])
+    clean = lambda m: re.sub(r"[\s/().-]", "", m.group(0))
+    ok_len = lambda p: 9 <= len(re.sub(r"\D", "", p)) <= 15
+    intl = [p for p in map(clean, PHONE_INTL.finditer(text)) if ok_len(p)]
+    local = [p for p in map(clean, PHONE_LOCAL.finditer(text)) if ok_len(p)] if countries else []
+    is_mobile = lambda p: (bool(MOBILE_INTL.match(p)) if p.startswith(("+", "00"))
+                           else any(MOBILE_LOCAL[c].match(p) for c in countries))
+    phones = intl + local
+    mobile_only = bool(phones) and all(is_mobile(p) for p in phones)
     return freemail_only, mobile_only
 
 

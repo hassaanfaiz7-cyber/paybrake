@@ -83,6 +83,14 @@ def test_company_with_freemail_only():
 def test_company_with_mobile_only():
     assert contact_quality("Beispiel GmbH, Telefon: +49 151 23456789", "laden.de") == (False, True)
     assert contact_quality("Beispiel GmbH, Telefon: +49 30 1234567, mobil +49 151 23456789", "laden.de") == (False, False)
+    assert contact_quality("Beispiel GmbH, Telefon: 0151 23456789", "laden.de") == (False, True)  # local, on a .de shop
+
+
+def test_local_numbers_ignored_outside_de_at_uk():
+    """Part M holdout: a Pakistani store (Pvt Ltd) was read as 'only a mobile number' from a local-format number."""
+    assert contact_quality("Example Apparel (Pvt.) Ltd. Call 0161 2345678", "shop.com.pk") == (False, False)
+    assert contact_quality("Example Ltd. Call 0161 2345678", "shop.co.uk") == (False, False)  # UK landline
+    assert contact_quality("Example Ltd. Call 07700 900123", "shop.co.uk") == (False, True)   # UK mobile
 
 
 def test_merchant_features_unknown_imprint_is_no_signal():
