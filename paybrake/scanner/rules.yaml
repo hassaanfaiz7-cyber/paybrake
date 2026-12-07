@@ -18,13 +18,12 @@ weights:
   very_young_domain: 30     # under very_young_domain_days (replaces young_domain)
   young_domain: 30          # under young_domain_days (Part M, approved: 20 -> 30, so a young site alone reaches step_up)
   new_ssl_cert: 15
-  # Part M step 3, merchant-legitimacy signals: 0 = measured and shown as a reason, but no points until the
-  # weights are approved (proposal in realweb/REPORT-M.md).
-  payment_prepay_only: 0      # bank transfer / prepayment only, no card or buyer-protected method
-  payment_exotic_only: 0      # crypto-only or gift-card-only
-  no_imprint: 0               # EU shop with no Impressum / imprint
-  no_company_id: 0            # EU shop whose imprint gives no company register or VAT ID
-  weak_company_contact: 0     # a company with only free-mail addresses or only mobile numbers
+  # Part M step 3, merchant-legitimacy signals (weights approved 2026-12-07). Each alone reaches at most step_up.
+  payment_prepay_only: 30     # bank transfer / prepayment only, no card or buyer-protected method
+  payment_exotic_only: 40     # crypto-only or gift-card-only
+  no_imprint: 30              # no Impressum, ONLY for German-language or .de/.at/.ch shops (a legal requirement)
+  no_company_id: 15           # EU shop with an Impressum but no register / VAT ID (never stacks with no_imprint)
+  weak_company_contact: 15    # a company with only free-mail addresses or only mobile numbers
   # Part M step 4 (approved): same weight as low_price
   price_below_other_offers: 40  # price under other_offers_ratio of the median of the other stores the agent saw
 
