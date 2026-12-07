@@ -5,7 +5,8 @@ Steps 1–4 of `realweb/TASK-M.md` are done, and so is the dev re-run (Step 5.1)
 
 ## Waiting for your OK
 1. Step 3 weights (proposal in REPORT-M.md section 4; currently 0 in rules.yaml).
-2. Holdout v3 list `realweb/holdout_v3_sites.csv` (30 legit, 9 fakes; section 6).
+2. Holdout v3 list `realweb/holdout_v3_sites.csv` (30 legit, 33 fresh fakes from 2–4 Dec, plus 9 older Bfore fakes
+   reported separately; section 6). Refreshed 2026-12-07; refresh again if more days pass before the run.
 
 ## Then
 ```bash

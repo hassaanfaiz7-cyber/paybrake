@@ -1,6 +1,7 @@
 # Part M: the agent's own page, quick fixes, merchant signals
 
-**Status (2026-12-02): Steps 1–4 are done, and the dev re-run (Step 5.1) is done. Two things wait for your OK:**
+**Status (2026-12-07): Steps 1–4 are done, and the dev re-run (Step 5.1) is done. The holdout v3 fakes were
+refreshed on 7 Dec (section 6). Two things wait for your OK:**
 
 1. **the Step 3 weights** (proposal in section 4; until then the merchant signals show reasons but add 0 points);
 2. **the holdout v3 list** (counts in section 6).
@@ -184,7 +185,9 @@ Effect on dev, re-scoring the saved features (no new requests):
 
 ## 6. Holdout v3: the list (needs your OK before running)
 
-`realweb/holdout_v3_sites.csv`. No domain was in any Part K or Part L list.
+`realweb/holdout_v3_sites.csv`. No domain was in any Part K or Part L list. **Updated 2026-12-07:** the original
+9 fakes (Bfore, reported 26–27 Nov) are now outside the 7-day window, so the fresh fakes are new Fakeshop-Finder
+reports from 2–4 Dec.
 
 | Group | Count | Notes |
 |---|---|---|
@@ -193,20 +196,16 @@ Effect on dev, re-scoring the saved features (no new requests):
 | EU (EUR) | **5** | ankerkraut.de, purelei.com, waterdrop.com, holy.com, oceansapart.com (plus 3 walled EU stores above) |
 | Small Shopify (USD) | **8** | peakdesign, mvmt, chubbies, brooklinen, gymshark, outdoorvoices, tentree, taylorstitch |
 | **Legit total** | **30** | |
-| Fakes: Bfore "Black Friday sale" kit | 4 | 4fshops.shop, 4homesalepl.shop, elfalehmarket.shop, newyorkerfashion.shop. **Same kit as 8 Part L holdout fakes.** |
-| Fakes: Bfore brand lookalikes / cloaked | 5 | currentbodyblackfriday.com, loveblackfridaydeals.com, ouraringirelandblackfriday.com, joesnewbalanceoutlet.com (all behind Cloudflare), suzukipolarisyamaha.com |
-| **Fake total** | **9** | reported 26–27 Nov 2026; prices unknown (sent as 0, as in Part L) |
+| **Fresh fakes (Fakeshop-Finder, 2–4 Dec 2026)** | **33** | All live at list time; 4 behind a Cloudflare challenge. 7 are firewood/pellet shops, flagged as a possible overlap with that network type from Part K/L (reported separately). balkonstrim.com and balkunstrom.com are the same site on two domains. Prices unknown (sent as 0, as in Part L) |
+| Older fakes (Bfore, 26–27 Nov) | 9 | Outside the 7-day window: kept for non-German coverage but **reported separately, not in the headline**. 4 from the "Black Friday sale" kit (the same kit as 8 Part L fakes) and 5 brand lookalikes (4 behind Cloudflare) |
 
-**Why so few fakes:**
+**Not counted:**
+- 10 fresh entries that were dead: DNS failure, connection error, refused, closed store, or "app not live".
+- 1 slow host (luxwaynordic.de timed out): unreachable sites were left out in Part L too.
+- 2 that aren't shops: an AI consultancy page and a law-firm impersonation.
 
-- Every Fakeshop-Finder entry from the last 7 days (25–30 Nov) is already in the Part L list, and the list hasn't
-  been updated since 30 Nov.
-- Watchlist Internet's shop list refuses automated fetches (403), so I didn't use it.
-- tmpilot.ai says itself that it is not a fraud list.
-- Of 16 fresh Bfore and Watchlist candidates, 7 were dead, gambling pages or 404s.
-
-A holdout with 9 fakes, 5 of them walled, mostly measures the fail-closed path for fakes. The legit side
-(30 stores) is the more useful half.
+**Caveat:** all 33 fresh fakes are German-language. Fresh non-German reports with domains were scarce: Watchlist
+Internet's list refuses automated fetches (403), and tmpilot.ai says itself it's not a fraud list.
 
 ## 7. Evidence-path test on your PC (pending: you run it)
 
@@ -215,7 +214,7 @@ stealth or spoofing) on:
 
 - the 8 walled holdout stores;
 - newegg.com and thomann.de (walled in Part L);
-- 5 holdout fakes (the 4 walled brand lookalikes first).
+- 5 fresh holdout fakes (the 4 that wall the codespace first).
 
 It collects the evidence with the SDK and checks each store twice on your server: with the evidence, and without
 it (the server fetches the page itself). Page loads may take up to 120 s plus 5 s to settle. It never clicks or
