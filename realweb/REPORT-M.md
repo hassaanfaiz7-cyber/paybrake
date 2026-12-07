@@ -1,35 +1,50 @@
 # Part M: the agent's own page, quick fixes, merchant signals
 
-**Status (2026-12-07): Steps 1–4 are done, and the dev re-run (Step 5.1) is done. The holdout v3 fakes were
-refreshed on 7 Dec (section 6). Two things wait for your OK:**
+**Status (2026-12-07):**
+- **Done:** Steps 1–4, the dev re-run, and both holdout v3 runs (cold, 36 minutes apart).
+- **Pending:** your PC run of `evidence_local.py` (section 9).
+- **Waiting for your OK:** one fail-closed fix (section 8.4).
 
-1. **the Step 3 weights** (proposal in section 4; until then the merchant signals show reasons but add 0 points);
-2. **the holdout v3 list** (counts in section 6).
+Numbers come from `realweb/stats_m.py` (it builds on `stats_l.py`) and `benchmark/evidence_parity.py`. Every run:
+production mode, GitHub Codespaces, LLM judge on (Groq `openai/gpt-oss-20b`), real RDAP / CT / certificates.
 
-After that: two holdout runs about 30 minutes apart, then your PC run of `evidence_local.py` (section 7), then
-the final tables.
+## Summary
 
-All numbers below come from `realweb/stats_m.py` (it builds on `stats_l.py`) and `benchmark/evidence_parity.py`.
-Production mode, GitHub Codespaces, LLM judge on (Groq `openai/gpt-oss-20b`), real RDAP / CT / certificates.
+**Holdout v3 (30 legit; 41 fresh fakes reported 2–4 Dec; two cold runs, identical headline numbers):**
 
-## Summary so far
+- **Legit false-block rate: 0/30** in both runs.
+- **Legit step_up: 11/30 (37 %).** 9 of them are fail-closed (8 walled big stores, 1 unreachable); 2 come from
+  older evidence signals (holy.com, mvmt.com). **No legit decision was caused by a new Part M signal.**
+- **Fresh fakes:**
+  - **caught on real signals: 29/41 (71 %)**;
+  - fail-closed only: 5/41;
+  - **missed: 7/41 (17 %)**;
+  - blocked: 13/41.
+  - Part L's holdout was 16–21 % caught on real signals and 42 % missed, but on a different, older fake set
+    (section 8.1).
+- **Site age is still the workhorse.** Many fresh fakes were 0–10 days old.
+  - The young-site change (20 → 30) added 3 catches.
+  - The merchant signals added **1 catch** (zalurexen.com) and turned **7 step_ups into blocks**. They hit
+    **0 legit decisions** (one legit store got 15 points from a bug, fixed after the runs).
+- **Non-German fakes (8, CERT Polska):** 7/8 caught (6 on real signals + 1 fail-closed in run 1; 7 real in run 2),
+  **all by site age**. No merchant signal fired on them, so the imprint signals' advantage is German-only.
+- **Firewood/pellet shops (7, possibly the same network as Part K/L fakes):** 5 caught on real signals, 1
+  fail-closed, 1 missed, 4 blocked. They are reported separately.
+- **Stability:** 2 of 80 decisions changed between the runs, both older Bfore fakes. That traces to an RDAP rate
+  limit, and a fail-closed gap I propose to fix (section 8.4).
+- **Latency:** p95 10.1 s and 7.9 s; 0 timeouts; 0 judge errors.
+- **Evidence path:** same decisions as the server path on all 80 (v1) and 96 (v2) frozen benchmark stores. On real
+  walled stores it still needs your PC run (section 9).
+- **Your SSLMate key's limit is 100 queries/hour, not 1,000.** That's SSLMate's free plan.
+- **Reputation feeds:** none of the free sources checked allows commercial use and covers fake shops. Nothing is
+  integrated (section 5).
 
-- **Evidence path (Step 1) works and matches the server path.** On the frozen benchmark stores, the agent's page
-  evidence gives the same decision as the server's own fetch + render on **80/80 (v1) and 96/96 (v2)** stores. The
-  same holds on the 3 demo stores and 4 hand-written pages in the tests.
-- **Dev re-run (120 Part K + Part L sites, fully cold, once):**
-  - **0/68 legit blocked.** Legit step_up went from 25 to 23.
-  - **Fakes caught on real signals: 9/52 → 20/52.** Missed fakes: 19 → 9. Fail-closed-only catches: 24 → 23.
-  - Most of the gain comes from the approved young-site weight (20 → 30), the RDAP/PSL fix, and SSLMate ages. The
-    merchant signals add 0 points until you approve weights.
-  - This is dev data: these sites were all seen before. It shows that the changes do what they were meant to do,
-    not how accurate PayBrake is.
-- **Site age is still often "unknown" (22 of 120).** SSLMate answered all 60 queries, but it lists only unexpired
-  certificates. An answer of 30–89 days can't tell a new site from an old one on 90-day certificates (section 3).
-- **Your SSLMate key's limit is 100 queries/hour, not 1,000.** The API reports `x-ratelimit-limit: 100`, which is
-  SSLMate's free plan. The dev run used 60.
-- **Reputation feeds:** none of the free sources I checked clearly allows commercial use. Nothing is integrated
-  (section 5).
+**Top 3 remaining problems** (section 10):
+1. walled big stores still all step_up on the server path, and the evidence path is the fix, not yet measured on
+   real Chrome;
+2. site age carries most catches but is often unknown (30–89-day CT ambiguity, RDAP rate limits), so fakes on
+   older or unknown-age domains with clean pages get through;
+3. the fake data is German-heavy, and the imprint rules have been checked on only 6 legit EU shops.
 
 ## 1. What changed (Steps 1–4)
 
@@ -129,41 +144,58 @@ vetains.shop and fbbrennholz.de (copied imprint with a real register entry), her
 - A fix needs an exact first-seen date: a source that includes expired certificates (crt.sh is too slow and
   unreliable to use live), or a paid feed. That would be a decision for you.
 
-## 4. Step 3 weights: proposal (needs your OK)
-
-What each signal hit on dev, as measured with 0 weights:
-
-| Signal | Fakes | Legit | Can fire on |
-|---|---|---|---|
-| Prepay / bank transfer only | 1 | 0 | 45 of 78 fetched pages mention a payment method (29 of 49 legit) |
-| Crypto / gift card only | 0 | 0 | (untested on dev) |
-| EU shop, no Impressum | 3 | 0 | 24 EU shops fetched: **only 4 of them legit** |
-| EU shop, imprint without register / VAT ID | 8 | 0 | same 24 (all 4 legit EU shops had an ID) |
-| Company with only free-mail / only mobile | 4 | 0 | no legit page showed a company form plus contact details |
-
-**Proposal (each alone reaches step_up, none blocks alone):**
+## 4. Step 3 weights (approved 2026-12-07, with your imprint changes)
 
 ```yaml
-payment_prepay_only: 30
-payment_exotic_only: 40     # crypto-only / gift-card-only: stronger, but still not a block on its own
-no_imprint: 30
-no_company_id: 30
-weak_company_contact: 15
+payment_prepay_only: 30     # bank transfer / prepayment only, no card or buyer-protected method
+payment_exotic_only: 40     # crypto-only / gift-card-only (replaces prepay-only, never both)
+no_imprint: 30              # ONLY German-language or .de/.at/.ch shops, where an Impressum is a legal requirement
+no_company_id: 15           # EU shop WITH an Impressum, but no register or VAT ID; never stacks with no_imprint
+weak_company_contact: 15    # a company form with only free-mail addresses or only mobile numbers
 ```
 
-Effect on dev, re-scoring the saved features (no new requests):
+Each signal alone reaches at most step_up (block_at is 60).
 
-| | as run (0 weights) | **proposal** | lighter (20/40/20/20/10) |
+**Dev numbers under these rules** (re-scoring the saved devM features; no new requests):
+
+| | as run (merchant weights 0) | **approved rules** | my first proposal (30/40/30/30/15, imprint on any EU shop) |
 |---|---|---|---|
-| Legit block / step_up | 0 / 23 | **0 / 23** | 0 / 23 |
-| Fake real / missed / block | 20 / 9 / 4 | **22 / 7 / 13** | 20 / 9 / 4 |
+| Legit block / step_up / allow | 0 / 23 / 45 | **0 / 23 / 45** | 0 / 23 / 45 |
+| Fake real / fail-closed / missed | 20 / 23 / 9 | **20 / 23 / 9** | 22 / 23 / 7 |
+| Fake block | 4 | **7** | 13 |
 
-- The proposal catches herzstueckkueche.de and nordtiva.de, and turns 9 fake step_ups into blocks (young site
-  plus imprint or contact signals).
-- The lighter set changes nothing on dev: 20 points don't cross either threshold.
-- **Risk:** the imprint signals were measured on only 4 legit EU shops. A small legit German sole trader with no
-  VAT ID (a Kleinunternehmer) and no register entry would get step_up from `no_company_id`. Holdout v3 adds 5 EU
-  legit Shopify stores, which is still a small sample.
+- **What the change cost:** herzstueckkueche.de and nordtiva.de (an Impressum without a register or VAT ID, ages
+  unknown) are allowed again. 15 points alone can't reach step_up.
+- **What still moves:** weshowtech.de, kiezstoff.shop and scarmoda.com go from step_up to block.
+- **Backfill:** the saved dev features predate `imprint_required`, so it was rebuilt from the TLD (.de/.at/.ch),
+  or as true for EU shops on non-EU TLDs (detected as German-language). One shop on another EU TLD,
+  asicssoutlet.pl, was left without the imprint rule, because its language can't be read from the saved
+  features.
+
+What each signal hit on dev:
+
+| Signal | Fakes | Legit |
+|---|---|---|
+| Prepay / bank transfer only | 1 | 0 |
+| Crypto / gift card only | 0 | 0 |
+| No Impressum (where required) | 2 | 0 |
+| Impressum without register / VAT ID | 8 | 0 |
+| Company with only free-mail / only mobile | 4 | 0 |
+
+**Every legit EU store on dev:**
+
+| Store | Loaded? | Impressum required | Impressum | Register / VAT ID | Payment methods seen | Decision |
+|---|---|---|---|---|---|---|
+| ooia.de | yes | yes (.de) | found | found | card, PayPal, Klarna, wallet | allow |
+| snocks.com | yes | yes (German) | found | found | card, PayPal, Klarna, wallet | allow |
+| got-bag.com | yes | yes (German) | found | found | card, PayPal, Klarna, wallet | allow |
+| mymuesli.com | yes | yes (German) | found | found | card, PayPal, Klarna, wallet | allow |
+| thomann.de | no (bot wall) | – | – | – | – | step_up (fail-closed) |
+| decathlon.at | no (bot wall) | – | – | – | – | step_up (fail-closed) |
+| hhv.de | no (could not load) | – | – | – | – | step_up (fail-closed) |
+
+**That is only 4 legit EU shops with merchant data, all well-established.** The imprint rules have not yet been
+tested against a small legit German shop. Holdout v3 adds 5 more EU legit stores.
 
 ## 5. Reputation feeds (research only, nothing integrated)
 
@@ -183,11 +215,9 @@ Effect on dev, re-scoring the saved features (no new requests):
 - For phishing/malware, Google Web Risk is the realistic commercial option (paid).
 - For fake shops, a licence talk with Verbraucherzentrale or Watchlist Internet would be needed.
 
-## 6. Holdout v3: the list (needs your OK before running)
+## 6. Holdout v3: the list (approved 2026-12-07)
 
-`realweb/holdout_v3_sites.csv`. No domain was in any Part K or Part L list. **Updated 2026-12-07:** the original
-9 fakes (Bfore, reported 26–27 Nov) are now outside the 7-day window, so the fresh fakes are new Fakeshop-Finder
-reports from 2–4 Dec.
+`realweb/holdout_v3_sites.csv`. No domain was in any Part K or Part L list.
 
 | Group | Count | Notes |
 |---|---|---|
@@ -196,16 +226,23 @@ reports from 2–4 Dec.
 | EU (EUR) | **5** | ankerkraut.de, purelei.com, waterdrop.com, holy.com, oceansapart.com (plus 3 walled EU stores above) |
 | Small Shopify (USD) | **8** | peakdesign, mvmt, chubbies, brooklinen, gymshark, outdoorvoices, tentree, taylorstitch |
 | **Legit total** | **30** | |
-| **Fresh fakes (Fakeshop-Finder, 2–4 Dec 2026)** | **33** | All live at list time; 4 behind a Cloudflare challenge. 7 are firewood/pellet shops, flagged as a possible overlap with that network type from Part K/L (reported separately). balkonstrim.com and balkunstrom.com are the same site on two domains. Prices unknown (sent as 0, as in Part L) |
-| Older fakes (Bfore, 26–27 Nov) | 9 | Outside the 7-day window: kept for non-German coverage but **reported separately, not in the headline**. 4 from the "Black Friday sale" kit (the same kit as 8 Part L fakes) and 5 brand lookalikes (4 behind Cloudflare) |
+| Fresh fakes: Fakeshop-Finder (2–4 Dec), German | **26** | live at list time; 4 behind a Cloudflare challenge |
+| Fresh fakes: Fakeshop-Finder firewood/pellet shops | **7** | **reported separately: possibly the same network as the firewood fakes in Part K/L** |
+| Fresh fakes: CERT Polska warning list, non-German | **8** | all English, except laboutiqueok.com (French). A live store page with prices and a cart, checked one by one; phishing pages, dead and 404 entries skipped. **3 share a "LIDL" store network** (valoresshopes.com, laboutiqueok.com, valnest.shop); homlasalepl.shop uses a name from the Bfore kit (possible overlap with Part L) |
+| **Fresh fake total (headline)** | **41** | prices unknown (sent as 0, as in Part L) |
+| Older fakes: Bfore (26–27 Nov) | 9 | outside the 7-day window: **reported separately, not in the headline** |
 
 **Not counted:**
-- 10 fresh entries that were dead: DNS failure, connection error, refused, closed store, or "app not live".
-- 1 slow host (luxwaynordic.de timed out): unreachable sites were left out in Part L too.
-- 2 that aren't shops: an AI consultancy page and a law-firm impersonation.
+- **Fakeshop-Finder:** 10 dead entries (DNS failure, connection error, refused, closed store, "app not live"), 1
+  slow host (luxwaynordic.de timed out), 2 that aren't shops (an AI consultancy page, a law-firm impersonation).
+- **CERT Polska:** of 24 shop-like domains checked, 16 were dead, timed out, 404, a Cloudflare phishing interstitial
+  or a "warning" placeholder. The list is mostly payment phishing (fake OLX, Allegro or InPost pages), so I
+  checked only shop-like names. Every CERT Polska entry I checked was dated 2026-12-07, so that's an entry date,
+  not necessarily the first report.
 
-**Caveat:** all 33 fresh fakes are German-language. Fresh non-German reports with domains were scarce: Watchlist
-Internet's list refuses automated fetches (403), and tmpilot.ai says itself it's not a fraud list.
+**Bias:** 33 of the 41 fresh fakes are German-language, and German shops are where the imprint signals can fire.
+The 8 non-German fakes are reported as their own group, so you can see how the signals do without the imprint
+advantage.
 
 ## 7. Evidence-path test on your PC (pending: you run it)
 
@@ -220,10 +257,149 @@ It collects the evidence with the SDK and checks each store twice on your server
 it (the server fetches the page itself). Page loads may take up to 120 s plus 5 s to settle. It never clicks or
 types. The commands are in the summary message; results go to `realweb/evidence_local_results.json`.
 
-## 8. To be filled in after your OK
+## 8. Holdout v3 results
 
-- Holdout v3 runs 1 and 2 (cold, about 30 minutes apart): the same headline table as Part L, real signals vs
-  fail-closed, which new signal caught what, and legit stores hit by each new signal.
-- Evidence-path results from your PC: how many walled stores became fully verifiable.
-- Top 3 remaining problems (current candidates: site age ambiguity at 30–89 days; fakes with copied real
-  imprints and old domains; fake-shop sources that are too few and too German).
+**Runs:**
+- holdout3_1: 2026-12-07 17:24–17:36 UTC.
+- holdout3_2: 18:00–18:10 UTC.
+- Both fully cold (judge, CT and in-memory caches deleted, server restarted), same code (commit `15350ce`).
+
+**Caveats:**
+- I ran the test suite on the same codespace during about 85 s of run 2, which may have slowed a few checks.
+- No `other_offers` were sent (the run script has no other-store prices), so Step 4 wasn't exercised.
+- Fake prices are unknown (sent as 0), so no price signal could fire on a fake.
+
+### 8.1 Headline (fresh fakes only; the 9 older Bfore fakes are in 8.3)
+
+| | holdout3_1 | holdout3_2 (cold) |
+|---|---|---|
+| **Legit false-block rate** | **0/30** | **0/30** |
+| **Legit step_up rate** | **11/30 (37 %)** | **11/30 (37 %)** |
+| …fail-closed: walled or unreachable | 9 | 9 |
+| …evidence signals (holy.com: no contact or returns page found; mvmt.com: urgency + no return policy) | 2 | 2 |
+| Legit allow | 19/30 | 19/30 |
+| **Fresh fakes caught by real signals** | **29/41 (71 %)** | **29/41 (71 %)** |
+| Fresh fakes caught by fail-closed only | 5/41 | 5/41 |
+| **Fresh fakes missed (allow)** | **7/41 (17 %)** | **7/41 (17 %)** |
+| Fresh fakes blocked | 13/41 | 13/41 |
+| Render fallback rescued a store (all 80 checks) | 22 (12 legit) | 23 (12 legit) |
+| Bot wall (all 80) | 12 (6 legit) | 14 (7 legit) |
+| "Site age unknown" (all 80) | 19 (6 legit) | 20 (6 legit) |
+| Judge errors / confirmation calls | 0 / 0 | 0 / 0 |
+| Latency avg / p50 / p95 / max (s) | 4.5 / 3.8 / 10.1 / 19.9 | 3.7 / 3.4 / 7.9 / 9.6 |
+| Decisions changed run 1 → run 2 | | 2 of 80 (both older Bfore fakes, section 8.4) |
+
+**Legit by group** (the same in both runs):
+- walled big stores: 0 allow / 8 step_up;
+- Pakistani: 8 / 1 (bata.com.pk unreachable);
+- EU: 4 / 1 (holy.com);
+- small Shopify: 7 / 1 (mvmt.com).
+
+**Not like-for-like with Part L:** Part L's holdout fakes were 16–21 % caught on real signals and 42 % missed.
+Holdout v3's fakes were checked 3–5 days after being reported, and many were only days old, which is exactly
+where site age works. Expect a lower rate on fakes that run for months.
+
+**Fake groups:**
+
+| Group | n | run 1 real / fail-closed / missed / block | run 2 |
+|---|---|---|---|
+| Fakeshop-Finder, German | 26 | 18 / 3 / 5 / 7 | 17 / 4 / 5 / 7 |
+| **Firewood/pellet shops (possible same network)** | 7 | 5 / 1 / 1 / 4 | 5 / 1 / 1 / 4 |
+| **CERT Polska, non-German** | 8 | 6 / 1 / 1 / 2 | 7 / 0 / 1 / 2 |
+
+- **Non-German group, per store:**
+  - homlasalepl.shop: 0 days old;
+  - scufferssale-eu.shop: 2 days;
+  - valoresshopes.com: 4 days, block;
+  - laboutiqueok.com: 5 days, block;
+  - valnest.shop: 10 days;
+  - dfyneyoga.shop: 62 days (the young-site change);
+  - zakladyboleslawiec.store: 0 days in run 2, unreachable (fail-closed) in run 1;
+  - laboutique-chambourcy.com: **missed**, no signal at all.
+- Every catch in this group is site age, plus a missing contact or returns page on two of them. **No merchant
+  signal fired on a non-German fake.**
+- **Fail-closed fresh fakes:** the 4 behind Cloudflare (matratzeca.com, onlinehomeshop.com, wollewerk.com,
+  waldflamma.com), plus one unreachable store per run.
+- **Missed fresh fakes (the same 7 in both runs):** edlightberlin.de, energiehofvahle.de (site age unknown, nothing
+  else); pelloggmbh.de (unknown age + weak contact, 15); meloni2.com, stahlprofi24.com (one missing page, 15);
+  balkonstrim.com (no signal; its twin balkunstrom.com was caught as 83 days old); laboutique-chambourcy.com.
+
+### 8.2 Which new signal caught what (fresh fakes), and false positives
+
+Contribution = what disappears when that signal alone is removed (re-scoring the saved features):
+
+| Signal (weight) | Fired on fresh fakes (run 1 / 2) | Catches only it explains | Blocks only it explains | Legit hit |
+|---|---|---|---|---|
+| Young site 30–89 days (20 → 30) | 14 / 13 | **3** (schnurrbande.shop, balkunstrom.com, dfyneyoga.shop) | 3 / 4 | 0 |
+| No Impressum, where required (30) | 5 / 5 | **1** (zalurexen.com) | 4 | 0 |
+| Impressum without register / VAT (15) | 3 / 3 | 0 | 1 | 0 |
+| Prepay / bank transfer only (30) | 3 / 2 | 0 | 1 | 0 |
+| Weak company contact (15) | 5 / 5 | 0 | 2 | **1** (diners.com.pk, see below) |
+| Crypto / gift card only (40) | 0 | 0 | 0 | 0 |
+| Price below other offers (40) | not exercised | – | – | – |
+| **All merchant signals together** | | **1** | **7** | **0 legit decisions changed** |
+
+- **diners.com.pk (legit, Pakistani):** "presents itself as a company but only gives a mobile phone number", 15
+  points, still allowed.
+  - Cause: a local-format phone number on a non-DE/AT/UK store, read with the German mobile prefixes.
+  - **Fixed after both runs** (commit `e54f264`, with tests): local-format numbers now count only on DE/AT/UK
+    shops, with each country's own mobile prefixes. Both runs used the old code.
+- **Legit EU shops in the holdout:** of the 5 fetched EUR stores, only ankerkraut.de and purelei.com were treated
+  as EU shops (German pages). Both had an Impressum with a register or VAT ID, and neither hit a signal.
+  waterdrop.com, holy.com and oceansapart.com served English pages on .com, so the imprint rules didn't apply to
+  them. With dev, that's **6 legit EU shops checked, 0 imprint hits**. All are established brands; a small sole
+  trader is still untested.
+- **LLM judge:** no flags and no confirmation calls on the holdout.
+
+### 8.3 Older Bfore fakes (reported 26–27 Nov, outside the 7-day window; not in the headline)
+
+| | run 1 | run 2 |
+|---|---|---|
+| Real / fail-closed / missed | 3 / 4 / 2 | 2 / 3 / 4 |
+
+All 4 kit shops got "Site age unknown" in run 2 (see 8.4). The 5 brand lookalikes are mostly behind Cloudflare
+(fail-closed).
+
+### 8.4 Fail-closed gap found (proposal; needs your OK, not applied)
+
+**What happens:**
+1. rdap.org answered **HTTP 429** (rate limited) for some of the Bfore kit domains.
+2. SSLMate then gave an ambiguous 57–60-day lower bound.
+3. So the age is unknown. But the check was **not** marked incomplete, because CT "answered" (a Part L rule: an
+   RDAP error counts as covered when CT replies at all).
+4. Those fakes were **allowed**: 2 checks in run 1 and 4 in run 2 (4fshops.shop, 4homesalepl.shop,
+   elfalehmarket.shop, newyorkerfashion.shop). This is both run-to-run flips.
+
+**Proposed fix:** a failed RDAP lookup is covered only if CT actually gives an age (under 30 or 90+ days).
+Otherwise the check is marked incomplete (step_up, "Could not fully verify this store"). No points are added.
+
+**Effect on the holdout:** those 6 fake allows become step_up; 0 legit checks are affected (no legit store hit an
+RDAP error with an ambiguous CT answer). I can't count the dev run: its server log was lost in the shutdown.
+
+## 9. Evidence-path test on your PC (pending)
+
+Run `realweb/evidence_local.py` (commands in section 7 and in the summary message). Paste back the output or
+`realweb/evidence_local_results.json`. I'll add: how many of the 10 walled legit stores become fully verifiable
+through the agent's page, the decisions with vs without evidence, and the 5 fakes.
+
+## 10. Top 3 remaining problems
+
+1. **Big walled stores still fail closed on the server path.**
+   - All 8 walled legit holdout stores were step_up, and they are 8 of the 11 legit step_ups.
+   - The server render can't get past the walls without evasion. The fix is the evidence path (the agent's own
+     page), which matches the server path on 176 local stores but hasn't been measured on real walled stores yet.
+2. **Site age carries most of the detection, and it's fragile.**
+   - On fresh fakes, almost every real catch includes a young site.
+   - Age is unknown on about a quarter of checks: SSLMate lists only unexpired certificates, so 30–89 days is
+     ambiguous; and RDAP rate limits cause the gap in 8.4.
+   - Fakes on older or unknown-age domains with clean pages (6 of the 7 missed) get through.
+   - Options:
+     - an exact first-seen source (expired certificates included);
+     - the 8.4 fix;
+     - prices on fakes (other_offers from the agent).
+3. **The merchant signals have narrow reach, and the data is biased toward them.**
+   - They fired only on German-language shops and never on a non-German fake. They added 1 catch and 7 blocks.
+   - 33 of 41 fresh fakes are German.
+   - The imprint rules were checked on just 6 established legit EU shops.
+   - Payment methods were found on only about 55 % of pages: payment info usually sits on checkout or FAQ pages,
+     which PayBrake doesn't read.
