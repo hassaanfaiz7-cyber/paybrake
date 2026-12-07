@@ -22,14 +22,34 @@ from paybrake.scanner import score as score_mod  # noqa: E402
 NEW_SIGNALS = {
     "payment_prepay_only": lambda f: bool(f.get("payment_prepay_only")) and not f.get("payment_exotic_only"),
     "payment_exotic_only": lambda f: bool(f.get("payment_exotic_only")),
-    "no_imprint": lambda f: bool(f.get("eu_shop")) and f.get("imprint_found") is False,
-    "no_company_id": lambda f: bool(f.get("eu_shop")) and f.get("imprint_found") is not False
+    "no_imprint": lambda f: bool(f.get("imprint_required")) and f.get("imprint_found") is False,
+    "no_company_id": lambda f: bool(f.get("eu_shop")) and bool(f.get("imprint_found"))
                                and f.get("company_id_found") is False,
     "weak_company_contact": lambda f: bool(f.get("company_freemail_only") or f.get("company_mobile_only")),
     "price_below_others": lambda f: bool(f.get("price_below_others")),
     "young_site_30_89": lambda f: f.get("page_fetched") and f.get("domain_age_days") is not None
                                   and 30 <= f["domain_age_days"] < 90,
 }
+
+
+EU_TLDS = {"de", "at", "ch", "fr", "it", "es", "nl", "be", "lu", "pl", "cz", "sk", "hu", "pt", "ie", "dk", "se",
+           "fi", "gr", "ro", "bg", "hr", "si", "ee", "lv", "lt", "cy", "mt", "eu"}
+
+
+def backfill(f: dict, url: str) -> list[str]:
+    """Features saved before the 2026-12-07 imprint rule lack imprint_required: rebuild it from the TLD
+    (.de/.at/.ch) or "EU shop on a non-EU TLD" (= detected as German-language). Returns notes on guesses."""
+    if "imprint_required" in f or not f.get("eu_shop"):
+        return []
+    tld = url.split("/")[2].rsplit(".", 1)[-1].lower()
+    if tld in ("de", "at", "ch"):
+        f["imprint_required"] = True
+    elif tld not in EU_TLDS:
+        f["imprint_required"] = True  # EU shop only because the page is German-language
+    else:
+        f["imprint_required"] = False  # other EU TLD: German-language unknown from saved features
+        return [f"{url.split('/')[2]}: .{tld} shop, German-language unknown; imprint rule NOT applied"]
+    return []
 
 
 def decide_with(f: dict, request: dict, weights: dict) -> tuple[str, int]:
@@ -93,8 +113,12 @@ def main() -> None:
     data = json.loads(path.read_text())
     for run in runs:
         R = [r for r in data[run] if "response" in r]
+        guesses = []
         for r in R:
             r["response"]["features"]["_timed_out"] = "Check timed out." in r["response"]["reasons"]
+            guesses += backfill(r["response"]["features"], r["url"])
+        for g in guesses:
+            print("  backfill:", g)
         print(f"\n######## {run}: Part M additions")
         feats = lambda r: r["response"]["features"]
         show(table(R, lambda r: r["response"]["decision"]), "as run")

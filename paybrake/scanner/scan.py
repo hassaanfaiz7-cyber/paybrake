@@ -125,6 +125,7 @@ def empty_features() -> dict:
         "payment_prepay_only": False,       # bank transfer / prepayment only, no card or buyer-protected method
         "payment_exotic_only": False,       # crypto-only or gift-card-only
         "eu_shop": False,                   # EU domain or German-language page: imprint expected
+        "imprint_required": False,          # German-language or .de/.at/.ch: a missing Impressum is a signal
         "imprint_found": None,              # EU shops: an Impressum / imprint link (or inline imprint)
         "company_id_found": None,           # ...with a company register entry or VAT ID (None = imprint unread)
         "company_freemail_only": False,     # presents as a company (GmbH, Ltd...) but only free-mail addresses
@@ -654,9 +655,9 @@ def describe(features: dict) -> list[str]:
         signals.append("Store only mentions payment by crypto or gift cards, which can't be reversed")
     elif features.get("payment_prepay_only"):
         signals.append("Store only mentions prepayment by bank transfer, with no card or buyer-protected option")
-    if features.get("eu_shop") and features.get("imprint_found") is False:
+    if features.get("imprint_required") and features.get("imprint_found") is False:
         signals.append("EU store with no legal notice (Impressum) on the page")
-    elif features.get("eu_shop") and features.get("company_id_found") is False:
+    elif features.get("eu_shop") and features.get("imprint_found") and features.get("company_id_found") is False:
         signals.append("Store's legal notice gives no company register or VAT number")
     if features.get("company_freemail_only"):
         signals.append("Store presents itself as a company but only gives a free e-mail address")

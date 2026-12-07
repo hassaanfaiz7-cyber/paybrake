@@ -11,7 +11,8 @@ from paybrake.scanner.scan import scan
 from paybrake.scanner.score import decide, score
 
 PAGE = (b'<div data-product="Wireless Headphones" data-price="40"></div>'
-        b'<a href="/pages/contact">Contact</a> <a href="/policies/refund-policy">Returns</a>')
+        b'<a href="/pages/contact">Contact</a> <a href="/policies/refund-policy">Returns</a>'
+        b'<a href="/impressum">Impressum</a>')  # Part M: .de test stores need one, or the imprint rule fires
 
 
 def scan_store(monkeypatch, host: str, rdap, ct, cert_days: int) -> dict:

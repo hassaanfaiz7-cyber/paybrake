@@ -71,9 +71,10 @@ def score(features: dict) -> int:
             points += WEIGHTS.get("payment_exotic_only", 0)
         elif features.get("payment_prepay_only"):
             points += WEIGHTS.get("payment_prepay_only", 0)
-        if features.get("eu_shop") and features.get("imprint_found") is False:
+        # Never both: "no Impressum" (only where it's required) OR "Impressum without register / VAT ID".
+        if features.get("imprint_required") and features.get("imprint_found") is False:
             points += WEIGHTS.get("no_imprint", 0)
-        elif features.get("eu_shop") and features.get("company_id_found") is False:
+        elif features.get("eu_shop") and features.get("imprint_found") and features.get("company_id_found") is False:
             points += WEIGHTS.get("no_company_id", 0)
         if features.get("company_freemail_only") or features.get("company_mobile_only"):
             points += WEIGHTS.get("weak_company_contact", 0)

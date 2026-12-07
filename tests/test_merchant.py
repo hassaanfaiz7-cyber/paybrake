@@ -173,14 +173,44 @@ def test_merchant_signals_from_page_evidence(local):
     assert f["payment_prepay_only"] is True  # crypto isn't buyer-protected either
 
 
-def test_merchant_weights_are_zero_until_approved():
-    """Step 3 weights need approval: until then the signals are reasons only, with no points."""
-    f = empty_features() | {"page_fetched": True, "has_contact_page": True, "has_return_policy": True,
-                            "payment_prepay_only": True, "eu_shop": True, "imprint_found": False,
-                            "company_freemail_only": True}
-    for k in ("payment_prepay_only", "payment_exotic_only", "no_imprint", "no_company_id", "weak_company_contact"):
-        assert rules.WEIGHTS[k] == 0
-    assert score(f) == 0
+def base(**kw):
+    return empty_features() | {"page_fetched": True, "has_contact_page": True, "has_return_policy": True} | kw
+
+
+def test_approved_merchant_weights():
+    assert rules.WEIGHTS["payment_prepay_only"] == 30 and rules.WEIGHTS["payment_exotic_only"] == 40
+    assert rules.WEIGHTS["weak_company_contact"] == 15
+    assert rules.WEIGHTS["no_imprint"] == 30 and rules.WEIGHTS["no_company_id"] == 15
+    f = base(payment_prepay_only=True)
+    assert score(f) == 30 and decide(score(f), f) == "step_up"  # each alone: at most step_up
+    f = base(payment_prepay_only=True, payment_exotic_only=True)
+    assert score(f) == 40  # crypto/gift-card only replaces prepay-only, never both
+
+
+def test_no_imprint_counts_only_where_required():
+    """German-language or .de/.at/.ch: 30. Another EU shop (say .fr) with no imprint: no points."""
+    assert score(base(eu_shop=True, imprint_required=True, imprint_found=False)) == 30
+    assert score(base(eu_shop=True, imprint_required=False, imprint_found=False)) == 0
+
+
+def test_imprint_without_company_id_is_15_and_never_stacks():
+    assert score(base(eu_shop=True, imprint_required=True, imprint_found=True, company_id_found=False)) == 15
+    # no imprint at all: company_id_found may also be False/None, but only the 30 counts (same missing page)
+    assert score(base(eu_shop=True, imprint_required=True, imprint_found=False, company_id_found=False)) == 30
+    signals = describe(base(eu_shop=True, imprint_required=True, imprint_found=False, company_id_found=False))
+    assert "EU store with no legal notice (Impressum) on the page" in signals
+    assert not any("company register" in s for s in signals)
+
+
+@pytest.mark.parametrize("host, text, required", [
+    ("laden.de", "", True), ("laden.at", "", True), ("laden.ch", "", True),
+    ("boutique.fr", "Livraison gratuite pour toute commande. " * 10, False),
+    ("shop.com", ("Jetzt bestellen und kostenlos liefern lassen. Der Versand ist für alle Artikel inkl. MwSt "
+                  "und die Lieferung erfolgt mit DHL. ") * 4, True),
+])
+def test_imprint_required(host, text, required):
+    f = merchant_features(text, [], [], host, None, None, False)
+    assert f["imprint_required"] is required
 
 
 # --- other offers (step 4) ---

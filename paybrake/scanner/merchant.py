@@ -64,12 +64,23 @@ COMPANY_ID = re.compile(
     r"(DE|ATU|FR[0-9A-Z]{2}|IT|ES[0-9A-Z]|NL|BE0?|PL|CZ|DK|SE|FI|PT|IE|LU|CHE-?)\s?\d[\d. ]{7,13}\d)\b", re.I)
 
 
-def is_eu_shop(host: str, text: str) -> bool:
-    tld = (host or "").rsplit(".", 1)[-1].lower()
-    if tld in EU_TLDS:
-        return True
+IMPRINT_LAW_TLDS = {"de", "at", "ch"}  # an Impressum is a legal requirement there (and on German-language shops)
+
+
+def is_german(text: str) -> bool:
     words = (text or "").split()
     return len(words) >= 40 and len(GERMAN_WORDS.findall(text)) / len(words) >= 0.03
+
+
+def is_eu_shop(host: str, text: str) -> bool:
+    tld = (host or "").rsplit(".", 1)[-1].lower()
+    return tld in EU_TLDS or is_german(text)
+
+
+def imprint_required(host: str, text: str) -> bool:
+    """Part M (your rule): a missing Impressum counts only where it's a legal requirement: German-language shops
+    and .de / .at / .ch domains."""
+    return (host or "").rsplit(".", 1)[-1].lower() in IMPRINT_LAW_TLDS or is_german(text)
 
 
 def imprint_link(links: list[tuple[str, str]], base: str) -> str | None:
@@ -127,7 +138,8 @@ def merchant_features(text: str, links: list[tuple[str, str]], labels: list[str]
     eu = is_eu_shop(host, text)
     company_text = " ".join([text, imprint_text or ""])
     out = {"payment_methods": methods, "payment_prepay_only": prepay_only, "payment_exotic_only": exotic_only,
-           "eu_shop": eu, "imprint_found": None, "company_id_found": None}
+           "eu_shop": eu, "imprint_required": eu and imprint_required(host, text), "imprint_found": None,
+           "company_id_found": None}
     if eu:
         out["imprint_found"] = imprint_url is not None or bool(re.search(r"\bimpressum\b", text or "", re.I))
         if has_company_id(company_text):
