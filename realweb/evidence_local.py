@@ -36,8 +36,8 @@ MAX_FAKES = 5
 def pick(sites_csv: str) -> list[dict]:
     rows = list(csv.DictReader(open(sites_csv, encoding="utf-8")))
     walled = [r for r in rows if r["label"] == "legit" and r["group"] == "walled_big"]
-    fakes = [r for r in rows if r["label"] == "fake"]
-    fakes.sort(key=lambda r: r["group"] != "fake_bfore_brand")  # the walled brand lookalikes first
+    fakes = [r for r in rows if r["label"] == "fake" and "OLDER" not in r.get("notes", "")]
+    fakes.sort(key=lambda r: "challenge" not in r.get("notes", ""))  # fakes that wall the codespace first
     extra = [r | {"group": "walled_big"} for r in csv.DictReader(open(PART_L, encoding="utf-8"))
              if any(h in r["url"] for h in EXTRA_WALLED_HOSTS)]
     return walled + extra + fakes[:MAX_FAKES]
