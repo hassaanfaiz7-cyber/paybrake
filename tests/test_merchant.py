@@ -173,7 +173,7 @@ def test_german_shop_without_imprint(server, local):
 
 
 def test_merchant_signals_from_page_evidence(local):
-    evidence = {"final_url": "http://127.0.0.1:9/p", "title": "Laden", "visible_text": "Zahlung per Vorkasse",
+    evidence = {"final_url": "http://127.0.0.1:9/p", "title": "Laden", "visible_text": "Kaminholz 20,00 € Zahlung per Vorkasse",
                 "hidden_snippets": [], "links": [{"text": "Kontakt", "href": "http://127.0.0.1:9/kontakt"}],
                 "image_labels": ["Bitcoin"], "collector_version": "1", "captured_at": "2026-12-02T10:00:00Z"}
     f = scan("http://127.0.0.1:9/p", "Kaminholz", 20.0, page_evidence=evidence)["features"]

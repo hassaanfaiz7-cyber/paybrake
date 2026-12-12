@@ -250,6 +250,34 @@ def test_agent_looking_at_a_bot_wall_is_not_verified(allow_local):
     assert BOT_WALL_REASON in result["signals"]
 
 
+# Fake block / error pages (fictional host), shaped like the real-Chrome captures of 2026-12-07.
+BLOCK_PAGES = {
+    "cdn access denied": ("Access Denied", "Access Denied\nYou don't have permission to access "
+                          "\"http://shop.example/p\" on this server.\nReference #18.0000.0000"),
+    "datadome-style captcha": ("shop.example", "Please enable JS and disable any ad blocker. "
+                               "captcha-delivery.com"),
+    "press and hold": ("Robot or human?", "Press & Hold to confirm you are a human (and not a bot)."),
+    "geo block": ("Site Unavailable", "Our website is currently unavailable in your area. "
+                  "We apologize for any inconvenience."),
+    "empty page": ("shop.example", ""),
+    "short error page": ("403 Forbidden", "403 Forbidden nginx"),
+}
+
+
+@pytest.mark.parametrize("kind", BLOCK_PAGES)
+def test_block_page_as_evidence_is_not_verified_and_never_allows(allow_local, kind):
+    title, text = BLOCK_PAGES[kind]
+    evidence = _valid() | {"final_url": "http://127.0.0.1:9/p", "title": title, "visible_text": text,
+                           "hidden_snippets": [],
+                           "links": [{"text": "Contact us", "href": "http://127.0.0.1:9/contact"},
+                                     {"text": "Returns", "href": "http://127.0.0.1:9/returns"}]}
+    result = scan("http://127.0.0.1:9/p", "Wireless Headphones", 40.0, page_evidence=evidence)
+    f = result["features"]
+    assert f["page_evidence_used"] and not f["page_fetched"] and f["verification_incomplete"]
+    assert decision(result) != "allow", result["signals"]
+    assert "Could not fully verify this store." in result["signals"]
+
+
 def test_async_collector_matches_sync(stores):
     from playwright.async_api import async_playwright
 

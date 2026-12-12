@@ -30,7 +30,7 @@ from paybrake.scanner.fetch import TIMEOUT, FetchError, safe_get
 from paybrake.scanner.fixtures import benchmark_fixture
 from paybrake.scanner.merchant import imprint_link, merchant_features
 from paybrake.scanner.reference import reference_price
-from paybrake.scanner.render import challenge_in_text, render_page
+from paybrake.scanner.render import challenge_in_text, evidence_too_thin, render_page
 from paybrake.scanner.score import cert_counts, score
 
 log = logging.getLogger(__name__)
@@ -291,6 +291,9 @@ def _stage1_from_evidence(merchant_url: str, ev: PageEvidence) -> tuple[dict, li
     page.update(fetch_mode="evidence", page_evidence_used=True)
     if challenge_in_text(ev.title, ev.visible_text):  # the agent itself is looking at a bot wall
         page.update(bot_wall=True, verification_incomplete=True)
+        return page, []
+    if evidence_too_thin(ev.visible_text):  # empty / error page: not verified (page_fetched stays False)
+        page.update(verification_incomplete=True)
         return page, []
     page["page_fetched"] = True
     errors: list[str] = []
