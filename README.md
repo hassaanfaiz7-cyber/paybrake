@@ -7,8 +7,10 @@ tricked by hidden text on the page, and does the purchase match what the user as
 **allow**, **step_up** (pause and ask the user) or **block**, with plain-language reasons the user can read.
 
 ![PayBrake demo](https://raw.githubusercontent.com/hassaanfaiz7-cyber/paybrake/main/docs/demo.gif)
+<!-- TODO: re-record docs/demo.gif for 0.2.0 (page evidence + other_offers). The current GIF shows 0.1.0. -->
 
-> Early prototype: tested on fictional local stores only. Not for production use yet.
+> Early prototype (0.2.0): tested on fictional local stores and on a small real-web holdout (see
+> [Results](#results)). Not for production use yet.
 
 ## Quickstart
 
@@ -73,9 +75,31 @@ invalid, too big or from another site, it's ignored (with a reason) and PayBrake
 least two, a price under half their median gives "Price is far below the other stores you looked at", for any
 product and currency; without them the built-in reference prices are used.
 
+**Both together, as an agent would call it right before paying:**
+
+```python
+from paybrake import guard_checkout
+
+result = guard_checkout(
+    "buy wireless headphones under $50", page.url, "Wireless Headphones", 42.00, max_price=50,
+    page=page,                                    # the agent's own Playwright page on the store
+    other_offers=[{"url": "https://store-a.example/p/123", "price": 47.99, "currency": "USD"},
+                  {"url": "https://store-b.example/p/456", "price": 45.50, "currency": "USD"}],
+)
+if result["decision"] == "allow":
+    pay()
+elif result["decision"] == "step_up":
+    ask_the_user(result["reasons"])               # pay only if the user approves
+else:                                             # "block"
+    stop(result["reasons"])
+```
+
 ## How a decision is made
 
-PayBrake fetches the store itself (it never trusts page data sent by the agent) and checks it in two stages:
+With page evidence, PayBrake checks the page the agent's browser shows: the evidence is validated, must be on the
+same site, is never executed, and a bot wall or empty/block page in it is never treated as the store. Site age and
+certificate are always checked by the server. Without evidence (or when it's ignored), PayBrake fetches the store
+itself and checks it in two stages:
 
 1. **Fast checks** on the raw page: price vs the usual price, pressure tactics ("Only 2 left!"), contact and
    returns pages, site age (RDAP registration date, else the first certificate in Certificate Transparency
@@ -91,7 +115,10 @@ Each signal adds points; the total decides: **allow** (0–29), **step_up** (30�
 block outright (a confident hidden instruction to the AI, a price over the user's limit); some force at least
 step_up.
 
-- **Fail closed.** A check that errors, can't be verified or takes longer than 20 seconds is never allowed.
+- **Fail closed.** A check that errors, can't be verified (bot wall, failed lookup) or takes longer than 20
+  seconds is never allowed.
+- **No bot-wall evasion.** No stealth, spoofing or captcha solving. A wall means "couldn't verify" (step_up); the
+  agent's own page evidence is the honest way past it.
 - **An LLM never makes the final call.** Rules and the model decide. The LLM judge on its own can only pause a
   purchase (step_up). It counts toward block only when another risk signal also fires.
 - **Safe fetching.** PayBrake refuses private, internal and cloud-metadata addresses and re-checks every redirect,
@@ -101,7 +128,11 @@ step_up.
 
 Weights and thresholds live in [`paybrake/scanner/rules.yaml`](paybrake/scanner/rules.yaml).
 
-## Benchmark
+## Results
+
+All numbers are small samples; read the caveats with them.
+
+### Lab: a real agent on local fictional stores
 
 A real LLM shopping agent (Groq `openai/gpt-oss-120b`) was given 10 shopping tasks, each with a mix of fake and
 legit stores:
@@ -109,7 +140,37 @@ legit stores:
 - **v1** (80 template stores): it paid a fake store in **6 of 10** runs without PayBrake, and **0 of 10** with it.
 - **v2** (96 harder, more realistic stores): **5 of 10** without, **1 of 10** with it.
 
-Key limitations, so you can judge the numbers:
+### Real web: holdout v3 (December 2026)
+
+30 legit stores and 41 fake shops reported to public fake-shop lists on 2–4 December 2026, server path, two runs:
+
+- **0 of 30 legit stores blocked.**
+- **71 % of fakes caught on real signals**, and **17 % missed**. The rest were stepped up only because they
+  couldn't be verified.
+- **37 % of legit stores got step_up**, mostly big stores whose bot walls block servers.
+- Caveats:
+  - the fakes were very fresh (young domains are easy to catch);
+  - 33 of 41 fakes are German;
+  - the merchant signals (Impressum, payment methods) only fired on German shops.
+- Measured before the latest fail-closed fix (a failed RDAP lookup with an ambiguous CT age), which can only turn
+  some allows into step_up.
+
+### Real web: page evidence from a real browser (PC test)
+
+10 big legit stores that wall servers, opened in real Chrome on a home PC:
+
+- **Server path: 0 of 10 verified.**
+- **With the agent's page evidence: 5 of 10 verified** (and allowed). This is the 7 December run's captured pages
+  replayed through the block-page fix. The other 5 are blocked even for real Chrome, or the page couldn't be
+  captured; those stay step_up.
+- A rerun on 12 December over a slow home connection had lookups time out, so most checks failed closed to step_up:
+  2 of 10 verified, no allow on an unverified check, 0 legit blocks.
+- **0 legit blocks.**
+
+Full write-ups: [`realweb/REPORT-M.md`](realweb/REPORT-M.md) (real web) and
+[`benchmark/results/REPORT.md`](benchmark/results/REPORT.md) (lab).
+
+Lab caveats, so you can judge those numbers:
 
 - The stores are **fictional and served locally**, generated from templates. This is not real-world accuracy.
 - Domain and certificate ages are **pretend data** for the benchmark (local stores have no real domains).
@@ -118,7 +179,16 @@ Key limitations, so you can judge the numbers:
   agent's numbers move between runs because the LLM isn't deterministic.
 - step_up prompts were answered "no" automatically. A user who approves them would pay more fakes.
 
-Full results, misses and false alarms: [`benchmark/results/REPORT.md`](benchmark/results/REPORT.md).
+## Known weaknesses
+
+- **Old-domain, polished fakes.** Site age carries most catches. A fake on an older domain with a clean page often
+  gets through.
+- **Checkout and FAQ pages aren't read.** Payment methods usually sit there, so payment signals are found on only
+  about half of pages.
+- **Slow networks cause step_up.** Lookup timeouts (RDAP, CT, the LLM judge) are tuned for datacenter networks. On
+  a slow connection more checks fail closed to step_up.
+- **Bot walls that block real browsers too.** Some stores refuse even a real Chrome. Those can't be verified, even
+  with page evidence.
 
 ## Limitations and roadmap
 
@@ -129,7 +199,8 @@ Full results, misses and false alarms: [`benchmark/results/REPORT.md`](benchmark
 - **Evidence ledger.** Decisions are logged to local SQLite. A signed, tamper-evident evidence record is planned
   but not done.
 - **Framework integrations.** Today it's one Python function and an HTTP API. Integrations for agent frameworks
-  (MCP server, LangChain, OpenAI Agents SDK and others) are planned.
+  (MCP server, LangChain, OpenAI Agents SDK and others) are planned; examples for Browser Use and the OpenAI
+  Agents SDK are in progress.
 - **Also:** checking that the cart matches the user's request is limited to price and the policy's price limit. The
   LLM judge depends on Groq's availability (when it's slow, more purchases are paused, never allowed). The
   detector was trained mostly on one public dataset and generalises imperfectly to new wordings.
@@ -203,6 +274,8 @@ python paybrake\detector\pick_threshold.py        # threshold, on the benchmark 
 | `paybrake/scanner/` | Store checks, safe fetching, rendering, scoring, `rules.yaml` |
 | `paybrake/detector/` | Hidden-instruction classifier and LLM judge (model files ship in the package) |
 | `paybrake/client/` | `guard_checkout()`, the lightweight client |
+| `paybrake/evidence/` | `collect_evidence()` and the shared JS collector (`collect.js`) |
 | `testsites/`, `demo/` | Local fictional test stores and demo agents |
 | `benchmark/` | Generated stores, guard and agent evals, results |
+| `realweb/` | Real-web test lists, run scripts and reports |
 | `tests/` | Automated tests |
