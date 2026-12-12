@@ -91,6 +91,15 @@ def test_rdap_error_and_no_ct_stays_unverified(monkeypatch):
     assert f["verification_incomplete"] is True and decide(score(f), f) == "step_up"
 
 
+@pytest.mark.parametrize("ct_days", [10, 95])  # clearly young (<30) / clearly old (>=90) lower bounds
+def test_rdap_error_with_a_clear_ct_age_uses_ct_and_stays_verified(monkeypatch, ct_days):
+    r = scan_store(monkeypatch, "kit-audio.shop", rdap=FetchError("RDAP HTTP 429"),
+                   ct={"days": ct_days, "exact": False, "source": "certspotter"}, cert_days=ct_days)
+    f = r["features"]
+    assert f["verification_incomplete"] is False and f["site_age_unknown"] is False
+    assert f["domain_age_days"] == ct_days and f["domain_age_source"] == "ct"
+
+
 def test_rdap_error_and_ambiguous_ct_age_stays_unverified(monkeypatch):
     # Part M 8.4: RDAP rate-limited (429) and SSLMate only gives a 30-89-day lower bound: the age is unknown
     # because a lookup failed, so the check is incomplete (step_up), never allow. No points are added.
