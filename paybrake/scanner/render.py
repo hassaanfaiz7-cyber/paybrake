@@ -83,7 +83,27 @@ def challenge_in_text(title: str, text: str) -> bool:
     words = len((text or "").split())
     if CHALLENGE_TITLE.search(title or "") and words < 400:
         return True
-    return words < SHORT_PAGE_WORDS and bool(CHALLENGE_TEXT.search(text or ""))
+    short = words < SHORT_PAGE_WORDS
+    return short and bool(CHALLENGE_TEXT.search(text or "") or BLOCK_PAGE.search(f"{title or ''} {text or ''}"))
+
+
+# Part M (approved 2026-12-09), page evidence only: block / error pages that aren't challenge pages
+# (Akamai "Access Denied", DataDome, PerimeterX, geo blocks), and pages too thin to be a store page.
+BLOCK_PAGE = re.compile(
+    r"access denied|you don.t have permission to access|errors\.edgesuite\.net|captcha|press (&|and) hold|"
+    r"datadome|captcha-delivery|perimeterx|px-captcha|human verification|request unsuccessful|"
+    r"incapsula incident|\b403 forbidden\b|currently unavailable in your area|not available in your (country|region)",
+    re.I)
+# Real-Chrome captures (realweb/evidence_local_results.json run, 2026-12-07): block pages had 0-37 visible
+# words and no price, real store pages 274+ words. A page under this many words that shows no price can't be
+# verified from the agent's evidence. (The price exemption keeps short fictional test/benchmark stores, 15-66
+# words, verifiable.)
+MIN_EVIDENCE_WORDS = 80
+PRICE_IN_TEXT = re.compile(r"[$€£¥₹]\s?\d|\d(?:[\d.,\s]*\d)?\s?(?:€|£|\$|zł|(?:EUR|USD|GBP|CAD|CHF|PKR|kr)\b)", re.I)
+
+
+def evidence_too_thin(text: str) -> bool:
+    return len((text or "").split()) < MIN_EVIDENCE_WORDS and not PRICE_IN_TEXT.search(text or "")
 
 
 # --- SSRF-vetting forward proxy for Chromium -----------------------------------------------------
