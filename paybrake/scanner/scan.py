@@ -585,8 +585,8 @@ def _site_age(page: dict, host: str, errors: list, rdap_lookup=None) -> bool:
     elif ct is not None and (ct["exact"] or ct["days"] < rules.LIMITS["very_young_domain_days"]
                              or ct["days"] >= rules.LIMITS["young_domain_days"]):
         page["domain_age_days"], page["domain_age_source"] = ct["days"], "ct"
-    elif rdap_error and ct is None:
-        errors.append("domain age")  # the lookup failed (not "no data") and CT had nothing: unverified
+    elif rdap_error:  # Part M 8.4 (approved): the lookup failed and CT gave nothing or only an ambiguous age
+        errors.append("domain age")  # unverified
     if page["domain_age_days"] is None and host and not _is_local(host):
         page["site_age_unknown"] = True
     # False when CT was needed but didn't answer (rate limit, outage): the result must not be cached.

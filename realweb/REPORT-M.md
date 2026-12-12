@@ -2,8 +2,7 @@
 
 **Status (2026-12-07):**
 - **Done:** Steps 1–4, the dev re-run, and both holdout v3 runs (cold, 36 minutes apart).
-- **Pending:** your PC run of `evidence_local.py` (section 9).
-- **Waiting for your OK:** one fail-closed fix (section 8.4).
+- **Done (2026-12-12):** the PC evidence test (section 9), the bot-wall fix, and the fail-closed fix (section 8.4).
 
 Numbers come from `realweb/stats_m.py` (it builds on `stats_l.py`) and `benchmark/evidence_parity.py`. Every run:
 production mode, GitHub Codespaces, LLM judge on (Groq `openai/gpt-oss-20b`), real RDAP / CT / certificates.
@@ -360,7 +359,7 @@ Contribution = what disappears when that signal alone is removed (re-scoring the
 All 4 kit shops got "Site age unknown" in run 2 (see 8.4). The 5 brand lookalikes are mostly behind Cloudflare
 (fail-closed).
 
-### 8.4 Fail-closed gap found (proposal; needs your OK, not applied)
+### 8.4 Fail-closed gap found (approved and applied; test: `test_rdap_error_and_ambiguous_ct_age_stays_unverified`)
 
 **What happens:**
 1. rdap.org answered **HTTP 429** (rate limited) for some of the Bfore kit domains.
@@ -376,11 +375,70 @@ Otherwise the check is marked incomplete (step_up, "Could not fully verify this 
 **Effect on the holdout:** those 6 fake allows become step_up; 0 legit checks are affected (no legit store hit an
 RDAP error with an ambiguous CT answer). I can't count the dev run: its server log was lost in the shutdown.
 
-## 9. Evidence-path test on your PC (pending)
+## 9. PC evidence test
 
-Run `realweb/evidence_local.py` (commands in section 7 and in the summary message). Paste back the output or
-`realweb/evidence_local_results.json`. I'll add: how many of the 10 walled legit stores become fully verifiable
-through the agent's page, the decisions with vs without evidence, and the 5 fakes.
+`realweb/evidence_local.py` on your PC: real Google Chrome (headed, fresh profile, no stealth) opens 10 walled
+legit stores and 5 holdout fakes. Each store is checked twice with the same cart: with the agent's page evidence,
+and without it (the server fetches the page itself). Results files aren't committed.
+
+### 9.1 Dec 7 run (`evidence_local_results_2026-12-07.json`)
+
+- **Server path:** 0 of 10 walled legit stores verified. All 10 were step_up.
+- **Evidence path, as it ran:** 7 of 10 marked verified, but 2 of those were wrong:
+  - Dick's: Chrome got HTTP 418, "Site Unavailable", a geo block of 17 words.
+  - Fnac: Chrome got HTTP 403 and an empty page (0 words).
+  - Both were scored as store pages: step_up 30, from "no contact page" + "no return policy".
+- Waldflamma (a fake) got block 60 on the evidence path, but that score was computed on a "403 Forbidden" page.
+
+### 9.2 The bot-wall fix (commit d4e4df1) and a replay of the Dec 7 pages
+
+The fix: evidence that is a block page (access denied, captcha, press and hold, DataDome / PerimeterX / Akamai
+text, geo block, 403), or that has under 80 visible words and no price, is not verified. It goes through the
+existing "couldn't verify" path; no points changed. On Dec 7, block pages had 0–37 words and no price, and real
+store pages had 274+ words.
+
+Replaying the logged Dec 7 pages through the new rules:
+
+| Walled legit store | Evidence path after the fix |
+|---|---|
+| Lego, Sephora, Zalando, Thomann, Newegg | **verified and allow** (5 of 10) |
+| Dick's, Fnac, MediaMarkt, H&M | not verified, step_up (blocked even in real Chrome) |
+| Wayfair | capture error (`collect.js` failed: `getBoundingClientRect()` returned undefined), step_up on the server path |
+
+- **0 legit blocks**, and no allow on an unverified check.
+- Waldflamma's evidence result moves from **block 60 to step_up 40**. The old block came from scoring its 403 page.
+
+### 9.3 Dec 12 rerun (`evidence_local_results.json`)
+
+On a slow home connection, the site-age lookups (RDAP, SSLMate) and the Groq judge failed during the run (timeouts
+in the server window).
+
+- Lego, Thomann, Newegg and Bravoonex got "Site age unknown" from a failed lookup. On the evidence path they were
+  correctly marked "Could not fully verify" and stepped up. Lego's hidden-text check was also unverified (7 judge
+  errors).
+- Sephora and Zalando still verified, and were allowed.
+- **Totals:** 2 of 10 walled legit verified (both allowed), 8 step_up. No allow on an unverified check, no legit
+  blocks. Bravoonex was step_up 45 on the evidence path and block 60 on the server path.
+- Wollewerk's server path went from block on Dec 7 to step_up ("Could not load the store page").
+- The new block-page rules didn't fire on any real store page: all 4 regressed pages were read as store pages
+  (274–1,186 words, prices found).
+
+### 9.4 Known weaknesses
+
+- **Lookup timeouts are tuned for datacenter networks.** On a slow home connection RDAP / SSLMate / Groq time out,
+  and every affected check fails closed to step_up.
+- **Caching:** RDAP site age is cached only in memory (12 h). A fresh server start, which every PC run is, looks
+  every domain up again, and failed lookups are never cached. CT answers are cached on disk.
+- **Some bot walls also block real Chrome.** MediaMarkt (captcha), H&M (Akamai "Access Denied"), Dick's (geo
+  block) and Fnac (empty 403) can't be verified even from the agent's own page.
+- **Chrome QUIC errors.** `ERR_QUIC_PROTOCOL_ERROR` on Wollewerk (Dec 7) and Matratzeca (Dec 12) stopped Chrome
+  from loading the page. `evidence_local.py` now starts Chrome with `--disable-quic`, so HTTP/2 is used.
+- **Bravoonex: 45 on evidence vs 60 on server (Dec 12).**
+  - The imprint check matched on both paths: both had "EU store with no legal notice (Impressum)" (+30).
+  - The gap is site age. The evidence-path lookup failed ("Site age unknown"), so the 2-day-old certificate
+    counted instead (+15).
+  - The server path's lookup, a moment later, got 56 days (young site, +30).
+  - On Dec 7 both paths scored 60.
 
 ## 10. Top 3 remaining problems
 
@@ -395,7 +453,7 @@ through the agent's page, the decisions with vs without evidence, and the 5 fake
    - Fakes on older or unknown-age domains with clean pages (6 of the 7 missed) get through.
    - Options:
      - an exact first-seen source (expired certificates included);
-     - the 8.4 fix;
+     - the 8.4 fix (now applied);
      - prices on fakes (other_offers from the agent).
 3. **The merchant signals have narrow reach, and the data is biased toward them.**
    - They fired only on German-language shops and never on a non-German fake. They added 1 catch and 7 blocks.
