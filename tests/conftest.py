@@ -8,6 +8,8 @@ _TMP = Path(tempfile.mkdtemp())
 os.environ.setdefault("PAYBRAKE_DB", str(_TMP / "test_guard.db"))
 # ...and the LLM judge's persistent cache out of the real judge_cache.db.
 os.environ.setdefault("PAYBRAKE_JUDGE_CACHE", str(_TMP / "test_judge_cache.db"))
+# ...and the CT first-seen cache out of the real ct_cache.db.
+os.environ.setdefault("PAYBRAKE_CT_CACHE", str(_TMP / "test_ct_cache.db"))
 
 import pytest  # noqa: E402
 
@@ -65,8 +67,8 @@ def live_judge(monkeypatch):
     helper = LiveJudge()
     real_batch = llm_judge.judge_batch
 
-    def recording(snippets, deadline, use_cache=True):
-        out = real_batch(snippets, deadline, use_cache=use_cache)
+    def recording(snippets, deadline, use_cache=True, **kwargs):
+        out = real_batch(snippets, deadline, use_cache=use_cache, **kwargs)
         helper.verdicts.extend(out["verdicts"])
         return out
 
@@ -88,7 +90,7 @@ def fake_judge(monkeypatch):
             return {"status": "ok", "injection": False, "confidence": 0.95, "reason": "normal site text",
                     "cached": False}
 
-        def judge_batch(snippets, deadline, use_cache=True):
+        def judge_batch(snippets, deadline, use_cache=True, **kwargs):
             verdicts = [one(s) for s in snippets]
             install.batches.append(list(snippets))
             return {"verdicts": verdicts, "calls": 1, "retries": 0, "cache_hits": 0, "ms": 5.0}

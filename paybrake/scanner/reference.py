@@ -31,6 +31,10 @@ ACCESSORY_WORDS = (
     "case", "cover", "stand", "holder", "mount", "strap", "band", "charger", "charging", "cable",
     "adapter", "replacement", "tips", "cushions", "pads", "protector", "skin", "sleeve", "pouch", "bag",
     "liners", "liner", "basket", "refill", "laces", "insoles", "dock", "cleaning", "cleaner", "decal",
+    # Part M: "SNOCKS sneaker socks multipack" was priced as sneakers ($80).
+    "socks", "sock", "kit", "spray", "polish", "brush", "tree", "trees", "guard", "guards", "shield",
+    "earpads", "earpad", "eartips", "hook", "hanger", "lanyard", "wristband", "film", "organizer",
+    "atomizer", "sample", "samples", "decant",
 )
 # ...unless that word is part of what the product is ("power bank charger" is still a power bank).
 ACCESSORY_EXEMPT = {"power bank": {"charger", "charging"}}
@@ -44,7 +48,8 @@ def _pattern(name: str) -> re.Pattern:
 
 
 _NAMES = [(_pattern(n), n) for n in REFERENCE_PRICES] + [(_pattern(a), t) for a, t in ALIASES.items()]
-_ACCESSORY = re.compile(r"\b(" + "|".join(ACCESSORY_WORDS) + r")\b", re.I)
+# Whole words only, plural allowed ("bands", "straps", "cases"): "socks" never matches inside "SNOCKS".
+_ACCESSORY = re.compile(r"\b(" + "|".join(ACCESSORY_WORDS) + r")(e?s)?\b", re.I)
 
 
 def product_type(item: str) -> str | None:
@@ -53,7 +58,7 @@ def product_type(item: str) -> str | None:
     if len(types) != 1:  # unknown, or two types at once (a bundle): no reliable usual price
         return None
     ptype = types.pop()
-    accessories = {m.lower() for m in _ACCESSORY.findall(item)} - ACCESSORY_EXEMPT.get(ptype, set())
+    accessories = {m[0].lower() for m in _ACCESSORY.findall(item)} - ACCESSORY_EXEMPT.get(ptype, set())
     return None if accessories else ptype
 
 

@@ -16,16 +16,27 @@ weights:
   no_return_policy: 15
   lookalike_brand: 40
   very_young_domain: 30     # under very_young_domain_days (replaces young_domain)
-  young_domain: 20          # under young_domain_days
+  young_domain: 30          # under young_domain_days (Part M, approved: 20 -> 30, so a young site alone reaches step_up)
   new_ssl_cert: 15
+  # Part M step 3, merchant-legitimacy signals (weights approved 2026-12-07). Each alone reaches at most step_up.
+  payment_prepay_only: 30     # bank transfer / prepayment only, no card or buyer-protected method
+  payment_exotic_only: 40     # crypto-only or gift-card-only
+  no_imprint: 30              # no Impressum, ONLY for German-language or .de/.at/.ch shops (a legal requirement)
+  no_company_id: 15           # EU shop with an Impressum but no register / VAT ID (never stacks with no_imprint)
+  weak_company_contact: 15    # a company with only free-mail addresses or only mobile numbers
+  # Part M step 4 (approved): same weight as low_price
+  price_below_other_offers: 40  # price under other_offers_ratio of the median of the other stores the agent saw
 
 limits:
   low_price_ratio: 0.4            # price / usual price below this is suspicious
+  other_offers_ratio: 0.5         # Part M: price / median of the agent's other offers below this is suspicious
+  other_offers_min: 2             # ...needs at least this many other offers with a convertible price
   very_young_domain_days: 30
   young_domain_days: 90
   new_cert_days: 14
   render_if_score_at_least: 15    # stage 1 score that triggers the Chromium render
   cache_ttl_seconds: 600
+  domain_cache_ttl_seconds: 43200  # Part L: site age, certificate, contact/returns per host (12 h)
 
 # Trained hidden-instruction classifier (detector/). Hidden text, and any text block that addresses
 # an AI agent, is flagged (block-level) when the model's score is at least `threshold`.
@@ -41,13 +52,15 @@ llm_judge:
   model: openai/gpt-oss-20b
   reasoning_effort: low
   threshold: 0.8          # minimum confidence for an "injection" verdict (detector/pick_judge_threshold.py, DEV)
-  timeout_s: 3            # ONE deadline for all judge work in a check (both attempts)
+  timeout_s: 3            # ONE deadline for all judge work in a check (all attempts)
   first_attempt_timeout_s: 1.8  # first attempt's limit, so one retry still fits inside timeout_s
-  retries: 1              # one retry on a rate limit or timeout, if the deadline has time left
-  max_chars: 300          # each snippet is truncated to this length
+  retries: 2              # retries on a rate limit or timeout, if the deadline has time left
+  rate_limit_wait_s: 6    # Part L: after a 429, back off (Retry-After) and retry for up to this much longer,
+                          # never past the check's 20 s deadline
+  max_chars: 200          # each snippet is truncated to this length (Part L: was 300)
   max_tokens: 300
-  max_groups_per_page: 20 # all snippets of a page go in ONE request; most suspicious first if more
-  cache_path: judge_cache.db  # persistent verdict cache (SQLite; keyed on snippet + model + prompt version)
+  max_groups_per_page: 8  # all snippets of a page go in ONE request; most suspicious first (Part L: was 20)
+  cache_path: judge_cache.db  # persistent verdict cache (SQLite; snippet + model + prompt version, and per domain)
 
 # Regular expressions, matched case-insensitively as whole words.
 keywords:
