@@ -83,7 +83,8 @@ def main() -> None:
             client.get(f"{a.server}/decisions").raise_for_status()
         except Exception as e:
             sys.exit(f"PayBrake server not reachable at {a.server} ({e}). Start it with: paybrake serve")
-        browser = pw.chromium.launch(channel="chrome", headless=False)
+        # --disable-quic: Chrome's HTTP/3 failed on some stores (ERR_QUIC_PROTOCOL_ERROR); HTTP/2 is used instead.
+        browser = pw.chromium.launch(channel="chrome", headless=False, args=["--disable-quic"])
         context = browser.new_context()
         for i, r in enumerate(sites, 1):
             rec = {"url": r["url"], "label": r["label"], "group": r["group"],

@@ -91,6 +91,17 @@ def test_rdap_error_and_no_ct_stays_unverified(monkeypatch):
     assert f["verification_incomplete"] is True and decide(score(f), f) == "step_up"
 
 
+def test_rdap_error_and_ambiguous_ct_age_stays_unverified(monkeypatch):
+    # Part M 8.4: RDAP rate-limited (429) and SSLMate only gives a 30-89-day lower bound: the age is unknown
+    # because a lookup failed, so the check is incomplete (step_up), never allow. No points are added.
+    r = scan_store(monkeypatch, "kit-audio.shop", rdap=FetchError("RDAP HTTP 429"),
+                   ct={"days": 58, "exact": False, "source": "certspotter"}, cert_days=58)
+    f = r["features"]
+    assert f["site_age_unknown"] is True and f["domain_age_days"] is None
+    assert f["verification_incomplete"] is True and score(f) == 0
+    assert decide(score(f), f) == "step_up" and "Could not fully verify this store." in r["signals"]
+
+
 # --- ct_first_seen itself ---
 
 class FakeResp:
