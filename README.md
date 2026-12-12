@@ -37,13 +37,52 @@ Pay only on `allow`. On `step_up`, ask the user. On `block`, don't pay and tell 
 closed: if the server is down, slow or answers something unexpected, you get `step_up`, never `allow`.
 Point it at another server with `PAYBRAKE_URL` (default `http://127.0.0.1:8000`).
 
+**Prices in another currency:** pass the ISO code (default `USD`, so existing code keeps working):
+
+```python
+guard_checkout("buy earbuds under Rs 10,000", "https://shop.example.pk/", "Wireless Earbuds", 6199, max_price=10000,
+               currency="PKR")
+```
+
+On the HTTP API it's an optional top-level field: `POST /check {..., "currency": "PKR"}`. `price` and `max_price`
+are in that currency (the over-the-limit rule compares them directly). Only the "far below the usual price"
+check converts the price to USD, using daily rates from [open.er-api.com](https://open.er-api.com) (free, no key;
+fallback: the free [fawazahmed0 currency-api](https://github.com/fawazahmed0/exchange-api)). If a rate isn't
+available or the code is unknown, only that check is skipped, with the reason "Couldn't convert currency, price
+not compared". The reference prices are US market prices, so the check only runs for currencies with similar
+price levels (USD, EUR, GBP, CAD, AUD, NZD, CHF, DKK, SEK, NOK). For others, such as PKR, it is skipped with the
+reason "Price not compared: no reference price for this market (PKR)"; per-market reference prices are not
+built yet.
+
+**Check the page your agent's browser sees:** the agent is usually already on the store page, past any bot
+wall. Pass its Playwright page (sync; Browser Use exposes one too) and PayBrake checks what that page shows
+instead of fetching it from the server:
+
+```python
+result = guard_checkout(task, page.url, "Wireless Headphones", 42.00, max_price=50, page=page)
+# async agents: await paybrake.guard_checkout_async(..., page=page)
+# or collect it yourself: evidence = paybrake.collect_evidence(page)  ->  guard_checkout(..., page_evidence=evidence)
+```
+
+The evidence (visible text, hidden snippets with how they're hidden, links, logo labels) is collected by the same
+JavaScript the server's own render uses (`paybrake/evidence/collect.js`), validated strictly on the server
+(200 KB cap) and never executed. Site age and certificate checks still run on the server. If the evidence is
+invalid, too big or from another site, it's ignored (with a reason) and PayBrake fetches the page itself.
+
+**Other stores the agent looked at:** `other_offers=[{"url": ..., "price": ..., "currency": ...}, ...]`. With at
+least two, a price under half their median gives "Price is far below the other stores you looked at", for any
+product and currency; without them the built-in reference prices are used.
+
 ## How a decision is made
 
 PayBrake fetches the store itself (it never trusts page data sent by the agent) and checks it in two stages:
 
 1. **Fast checks** on the raw page: price vs the usual price, pressure tactics ("Only 2 left!"), contact and
-   returns pages, domain age (RDAP), SSL certificate age, lookalike brand names (`paypa1.com`), and text hidden
-   with HTML/CSS.
+   returns pages, site age (RDAP registration date, else the first certificate in Certificate Transparency
+   logs), SSL certificate age (counts only on a new site), lookalike brand names (`paypa1.com`), and text hidden
+   with HTML/CSS. These run in parallel. If the store refuses this cheap fetch, the page is rendered in Chromium
+   instead; a bot wall or captcha is never treated as the store ("This store blocks automated checks, so it
+   couldn't be verified", step_up).
 2. **Render** in headless Chromium for text a person can't see (hidden by CSS files, tiny, same colour as the
    background, clipped) when it's the final checkout or stage 1 looks risky. Hidden text goes to a trained
    classifier (TF-IDF + LightGBM, with SHAP word explanations) and, if configured, an LLM judge.
@@ -115,6 +154,13 @@ pip install -e ".[server,dev]"
 paybrake setup
 python -m pytest -v
 ```
+
+**Run in GitHub Codespaces.** The repo has a `.devcontainer/` (Python 3.12) that installs `.[server,dev]`, the
+system libraries headless Chromium needs, and runs `paybrake setup`. To enable the LLM judge, add your Groq key as a
+**Codespaces secret** (never in a file): GitHub → Settings → Codespaces → Secrets → *New secret*, name
+`GROQ_API_KEY`, and give it access to this repository. Codespaces passes it to the container as an environment
+variable. Add it before creating the codespace, or rebuild/restart the codespace after adding it. Without it, PayBrake
+runs with the judge disabled and says so. Then just run `paybrake serve` in the terminal.
 
 **Demo with local test stores** (fictional brands). Each command goes in its own terminal:
 

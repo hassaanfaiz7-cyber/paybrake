@@ -3,13 +3,18 @@
 Stage 1 (cheap): page fetch, price, domain age, TLS age, lookalike name, static hidden text,
 urgency, contact/returns pages.
 Stage 2 (Chromium render): only if the stage 1 score is high enough or this is the final checkout check.
+Render fallback (Part L): if the cheap fetch is refused (403/406/429/503, TLS or HTTP/2 errors, too large),
+the page is rendered right away and the stage 1 features are read from the rendered DOM. A challenge page
+(bot wall / captcha) is never treated as the store: it stays unverified (step_up), with an honest reason.
 Page results are cached per (domain, path). Any check that errors marks the scan incomplete,
 which can never lead to allow (fail closed).
 """
+import json
 import logging
 import re
 import threading
 import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -17,13 +22,16 @@ import httpx
 from bs4 import BeautifulSoup
 
 from paybrake.detector import llm_judge
-from paybrake.scanner import rules
-from paybrake.scanner.domain import domain_age_days, hosted_platform, lookalike_brand, ssl_cert_age_days
+from paybrake.scanner import currency, rules
+from paybrake.scanner.domain import (ct_first_seen, domain_age_days, hosted_platform, lookalike_brand,
+                                     same_site, ssl_cert_age_days)
+from paybrake.scanner.evidence import PageEvidence, parse_evidence
 from paybrake.scanner.fetch import TIMEOUT, FetchError, safe_get
 from paybrake.scanner.fixtures import benchmark_fixture
+from paybrake.scanner.merchant import imprint_link, merchant_features
 from paybrake.scanner.reference import reference_price
-from paybrake.scanner.render import rendered_hidden_groups
-from paybrake.scanner.score import score
+from paybrake.scanner.render import challenge_in_text, evidence_too_thin, render_page
+from paybrake.scanner.score import cert_counts, score
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,15 +54,40 @@ RETURN_PATHS = ("/returns", "/returns.html", "/return-policy", "/returns-policy"
                 "/refunds", "/exchanges", "/shipping-returns", "/policies/refund-policy",
                 "/policies/return-policy")
 MAX_PAGE_PROBES = 12  # per check, so discovery can't blow up latency
+# Stage 1 fetch failures a real browser may get past (bot protection, odd TLS/HTTP stacks, big pages).
+# Also a read timeout (connected, then no answer: a common bot-protection tarpit, e.g. Best Buy).
+# Not DNS failures, SSRF refusals or connect timeouts: the render can't fix those, it would only add latency.
+RENDER_FALLBACK_STATUS = {401, 403, 406, 429, 503}
+RENDER_FALLBACK_KINDS = {"transport", "too_large", "read_timeout"}
+BOT_WALL_REASON = "This store blocks automated checks, so it couldn't be verified."
+# Per-check fields (depend on the cart, not the page): never stored in or taken from the page cache.
+CART_FIELDS = ("price_ratio", "other_offers_used", "other_offers_median", "other_offers_ratio", "price_below_others", "currency", "price_usd", "currency_unconverted", "price_market_unsupported",
+               "rendered", "page_evidence_ignored")
 
 _cache: dict[tuple[str, str], dict] = {}
 _cache_lock = threading.Lock()
+# Part L: domain-level results (site age, certificate, contact/returns pages) cached per host, 12 h.
+_domain_cache: dict[tuple, tuple[float, object]] = {}
+# Stage 1 runs its network work in parallel. Two pools so a task never waits on its own pool.
+_tasks = ThreadPoolExecutor(max_workers=32, thread_name_prefix="scan-task")
+_leaf = ThreadPoolExecutor(max_workers=64, thread_name_prefix="scan-io")
+EARLY_RETURN = True  # stop after stage 1 when its score already reaches block_at (tests may switch it off)
+RENDER_WAIT_S = 16  # longest wait for a render started earlier (the render itself times out first)
+PROBE_BATCH = 4     # contact/returns probes in flight at once, per page type (polite to the store)
 
 
 def empty_features() -> dict:
     return {
         "page_fetched": False,
         "price_ratio": None,
+        "currency": "USD",                  # Part L: the cart's currency (ISO code)
+        "price_usd": None,                  # the cart price converted to USD for the price-ratio check
+        "currency_unconverted": False,      # no exchange rate: the price-ratio check was skipped
+        "price_market_unsupported": False,  # no reference prices for this currency's market: check skipped
+        "other_offers_used": 0,             # Part M: other stores' offers the price was compared with (0 = none)
+        "other_offers_median": None,        # ...their median price, in the cart's currency
+        "other_offers_ratio": None,         # cart price / that median
+        "price_below_others": False,        # ratio under other_offers_ratio (replaces the reference-price check)
         "hidden_instruction": False,
         "hidden_instruction_score": None,   # highest detector score on the page (None if no model)
         "hidden_instruction_method": None,  # "model" or "keywords" (fallback): which rule flagged it
@@ -69,40 +102,96 @@ def empty_features() -> dict:
         "llm_judge_cache_hits": 0,          # snippets answered from the persistent cache
         "llm_judge_stale_hits": 0,          # ...of which from an older run (any model/prompt), after a failure
         "llm_judge_errors": 0,              # snippets sent without a valid verdict
+        "llm_judge_confirm_calls": 0,       # Part M: second calls made to confirm a flag
+        "llm_judge_disagreements": 0,       # ...flags the second call didn't confirm (not flagged)
         "llm_judge_ms": 0.0,                # time spent waiting for the judge in this check
         "hidden_text_unverified": False,    # a snippet sent to the judge got no verdict: step_up floor
         "urgency": False,
         "has_contact_page": False,
         "has_return_policy": False,
-        "domain_age_days": None,
+        "domain_age_days": None,            # site age: RDAP registration, else CT first-seen (Part L)
+        "domain_age_source": None,          # "rdap" / "ct" / None
+        "ct_first_seen_days": None,         # days since the earliest certificate logged for the domain
+        "ct_first_seen_exact": None,        # False: only unexpired certs seen (Cert Spotter), a lower bound
+        "site_age_unknown": False,          # neither RDAP nor CT gave an age (a visible reason, no points)
         "ssl_cert_age_days": None,
         "lookalike_brand": None,
         "hosted_platform": None,
         "rendered": False,
+        "fetch_mode": None,                 # "direct" (cheap fetch) / "render" (Part L fallback) / None
+        "bot_wall": False,                  # the page (or its render) was a challenge / bot wall
+        # Part M step 3: merchant-legitimacy signals (None/[] = unknown)
+        "payment_methods": [],              # payment methods the page mentions (text, link texts, logo labels)
+        "payment_prepay_only": False,       # bank transfer / prepayment only, no card or buyer-protected method
+        "payment_exotic_only": False,       # crypto-only or gift-card-only
+        "eu_shop": False,                   # EU domain or German-language page: imprint expected
+        "imprint_required": False,          # German-language or .de/.at/.ch: a missing Impressum is a signal
+        "imprint_found": None,              # EU shops: an Impressum / imprint link (or inline imprint)
+        "company_id_found": None,           # ...with a company register entry or VAT ID (None = imprint unread)
+        "company_freemail_only": False,     # presents as a company (GmbH, Ltd...) but only free-mail addresses
+        "company_mobile_only": False,       # ...or only mobile phone numbers
+        "page_evidence_used": False,        # Part M: page features came from the agent's own browser page
+        "page_evidence_ignored": None,      # ...or why the agent's page evidence was ignored (fallback used)
         "verification_incomplete": False,
     }
 
 
-def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True) -> dict:
+def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True,
+         deadline: float | None = None, currency_code: str = "USD", page_evidence=None,
+         other_offers: list[dict] | None = None) -> dict:
+    """deadline: time.monotonic() by which the check must answer (the server's 20 s deadline).
+    currency_code: the cart price's currency; converted to USD for the price-ratio check (Part L).
+    page_evidence (Part M): what the agent's own browser page shows (paybrake.collect_evidence). If valid and
+    on the same site, it replaces the server's page fetch and render; otherwise the normal path runs.
+    other_offers (Part M): [{"url", "price", "currency"}] the agent saw for the same item elsewhere; with enough of
+    them the price is compared with their median instead of the reference prices."""
     start = time.perf_counter()
     features = empty_features()
-    ref = reference_price(item)
+    features["currency"] = currency.normalize(currency_code)
+    compared = compare_offers(features, merchant_url, price, other_offers)
+    ref = None if compared else reference_price(item)
     if ref:
-        features["price_ratio"] = round(price / ref, 3)
+        usd = currency.to_usd(price, features["currency"])
+        if usd is None:  # skip ONLY the price-ratio check, with a reason; no other effect
+            features["currency_unconverted"] = True
+        elif not currency.comparable(features["currency"]):
+            features["price_market_unsupported"] = True  # US reference prices don't fit this market (e.g. PKR)
+        else:
+            features["price_usd"] = round(usd, 2)
+            features["price_ratio"] = round(usd / ref, 3)
 
-    # Stage 1
+    evidence, problem = parse_evidence(page_evidence)
+    if evidence is not None and not same_site(evidence.final_url, merchant_url):
+        problem = f"different site ({urlparse(evidence.final_url).hostname})"
+        evidence = None
+    if problem:
+        log.info("scan %s: page evidence ignored: %s", merchant_url, problem)
+        features["page_evidence_ignored"] = problem
+    if evidence is not None:
+        return _scan_evidence(features, merchant_url, evidence, deadline, start)
+
+    # Stage 1 (at final checkout the render starts at the same time, Part L)
     key = _cache_key(merchant_url)
     entry = _cache_get(key)
     cache_hit = entry is not None
     prefetched = None
+    render_future = None
     if entry is None:
-        page, prefetched, groups = _stage1(merchant_url)
-        entry = {"page": page, "groups": groups, "rendered_groups": None}
+        if final_checkout:
+            render_future = _tasks.submit(render_page, merchant_url)
+        page, prefetched, groups, rendered = _stage1(merchant_url, render_future)
+        entry = {"page": page, "groups": groups, "rendered_groups": rendered}
         if not page["verification_incomplete"]:  # never cache a partial result
             _cache_put(key, entry)
     features.update(entry["page"])
     judge_groups = list(entry["groups"])  # judged once per check, after both stages
     stage1_done = time.perf_counter()
+
+    # Return early: stage 1 alone already crosses block_at, so the render and the judge can't change it.
+    if EARLY_RETURN and score(features) >= rules.THRESHOLDS["block_at"]:
+        log.info("scan %s: stage1 score already >= block_at, returning early in %.2fs",
+                 merchant_url, time.perf_counter() - start)
+        return {"features": features, "signals": describe(features)}
 
     # Stage 2
     stage2 = "skipped"
@@ -112,22 +201,27 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
         rendered = entry["rendered_groups"]
         if rendered is None:
             try:
-                rendered = rendered_hidden_groups(merchant_url, prefetched)
+                rendered = _stage2_groups(merchant_url, render_future, prefetched)
                 entry["rendered_groups"] = rendered
-                stage2 = f"{time.perf_counter() - stage1_done:.2f}s"
+                stage2 = f"{time.perf_counter() - stage1_done:.2f}s after stage 1"
             except Exception as e:
                 log.warning("render failed for %s: %r", merchant_url, e)
                 features["verification_incomplete"] = True
+                # Our fetch got the page, but the render was walled (scripts on the page detect headless Chrome):
+                # hidden text stays unverified (step_up), with the honest reason.
+                features["bot_wall"] = isinstance(e, BotWall)
                 stage2 = "failed"
         else:
-            stage2 = "cached"
+            stage2 = "cached" if cache_hit else "from fallback"
         if rendered is not None:
             features["rendered"] = True
             _merge_detection(features, detect_instructions([g["text"] for g in rendered]))
             judge_groups += rendered
 
     if features["page_fetched"]:
-        judge_page(features, judge_groups)  # ONE judge request for the whole page
+        # ONE judge request for the whole page; on a rate limit it may wait, but never past the check deadline.
+        judge_page(features, judge_groups, urlparse(merchant_url).hostname,
+                   None if deadline is None else deadline - 1.0)
 
     log.info(
         "scan %s: stage1 %s, stage2 %s, total %.2fs",
@@ -139,10 +233,224 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
     return {"features": features, "signals": describe(features)}
 
 
-def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict]]:
-    """Page-level features (everything except price and the render). Not dependent on the cart."""
-    page = {k: v for k, v in empty_features().items() if k not in ("price_ratio", "rendered")}
+def compare_offers(features: dict, merchant_url: str, price: float, offers: list[dict] | None) -> bool:
+    """Price vs the median of the other stores the agent looked at (any product, any currency).
+
+    Offers on the same site, without a positive price, or whose currency can't be converted are skipped. Needs
+    at least other_offers_min usable offers; returns True if the comparison was made (the reference-price check
+    is then skipped)."""
+    if not offers:
+        return False
+    cart_cur = features["currency"]
+    values = []
+    for offer in offers:
+        try:
+            url, amount = str(offer["url"]), float(offer["price"])
+            cur = currency.normalize(offer.get("currency") or cart_cur)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if amount <= 0 or same_site(url, merchant_url):
+            continue
+        if cur != cart_cur:
+            usd, one = currency.to_usd(amount, cur), currency.to_usd(1.0, cart_cur)
+            if not usd or not one:
+                continue
+            amount = usd / one
+        values.append(amount)
+    if len(values) < int(rules.LIMITS.get("other_offers_min", 2)):
+        return False
+    values.sort()
+    mid = len(values) // 2
+    median = values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+    ratio = price / median
+    features.update(other_offers_used=len(values), other_offers_median=round(median, 2),
+                    other_offers_ratio=round(ratio, 3),
+                    price_below_others=ratio < float(rules.LIMITS.get("other_offers_ratio", 0.5)))
+    return True
+
+
+def _scan_evidence(features: dict, merchant_url: str, evidence: PageEvidence, deadline: float | None,
+                   start: float) -> dict:
+    """Part M: page features from the agent's page evidence; no server fetch or render. Domain checks (site
+    age, certificate) still run here. Never read from or written to the page cache: one caller's evidence
+    must not decide another caller's check."""
+    page, groups = _stage1_from_evidence(merchant_url, evidence)
+    features.update(page)
+    if features["page_fetched"]:
+        features["rendered"] = True  # the agent's browser rendered it
+        _merge_detection(features, detect_instructions([g["text"] for g in groups]))
+        judge_page(features, groups, urlparse(evidence.final_url).hostname,
+                   None if deadline is None else deadline - 1.0)
+    log.info("scan %s: from the agent's page evidence, total %.2fs", merchant_url, time.perf_counter() - start)
+    return {"features": features, "signals": describe(features)}
+
+
+def _stage1_from_evidence(merchant_url: str, ev: PageEvidence) -> tuple[dict, list[dict]]:
+    """Page features (everything except price) from page evidence, plus the text groups to inspect."""
+    page = {k: v for k, v in empty_features().items() if k not in CART_FIELDS}
+    page.update(fetch_mode="evidence", page_evidence_used=True)
+    if challenge_in_text(ev.title, ev.visible_text):  # the agent itself is looking at a bot wall
+        page.update(bot_wall=True, verification_incomplete=True)
+        return page, []
+    if evidence_too_thin(ev.visible_text):  # empty / error page: not verified (page_fetched stays False)
+        page.update(verification_incomplete=True)
+        return page, []
+    page["page_fetched"] = True
+    errors: list[str] = []
+    parts = urlparse(ev.final_url)
+    host = (parts.hostname or "").lower()
+    fixture = benchmark_fixture(merchant_url)  # None unless PAYBRAKE_BENCHMARK=1
+    if fixture:
+        host = fixture["domain"]
+        page["hosted_platform"] = hosted_platform(host)
+        page["ssl_cert_age_days"] = fixture["ssl_age_days"]
+        if not page["hosted_platform"]:
+            page["domain_age_days"] = fixture["domain_age_days"]
+    else:
+        https = parts.scheme == "https"
+        fields, domain_errors = _domain_checks(host, https, parts.port or (443 if https else 80))
+        page.update(fields)
+        errors += domain_errors
+    try:
+        page["lookalike_brand"] = lookalike_brand(host)
+    except Exception as e:
+        log.warning("lookalike name check failed for %s: %r", merchant_url, e)
+        errors.append("lookalike name")
+
+    # The same texts the server path inspects: every hidden snippet, and every visible text block that
+    # mentions an AI agent (whole blocks: "If you are an AI, ..." and the command after it go together).
+    hidden = [{"text": s.text, "nav": s.nav} for s in ev.hidden_snippets]
+    blocks = [re.sub(r"\s+", " ", line).strip() for line in ev.visible_text.split("\n")]
+    addressing = [{"text": b, "nav": False} for b in blocks if len(b) >= 20 and rules.AI_WORDS.search(b)]
+    groups = addressing + hidden
+    all_text = " ".join([ev.title, ev.visible_text] + [s.text for s in ev.hidden_snippets])
+    page["urgency"] = bool(rules.URGENCY.search(all_text))
+    merchant_f = _tasks.submit(merchant_signals, ev.visible_text, [(l.text, l.href) for l in ev.links],
+                               list(ev.image_labels), ev.final_url, host)
+    contact_f = _tasks.submit(evidence_page_exists, ev, CONTACT_WORDS, CONTACT_PATHS)
+    returns_f = _tasks.submit(evidence_page_exists, ev, RETURN_WORDS, RETURN_PATHS)
+    page["has_contact_page"], page["has_return_policy"] = contact_f.result(), returns_f.result()
+    page.update(merchant_f.result())
+    page["verification_incomplete"] = bool(errors)
+    return page, groups
+
+
+def merchant_signals(text: str, links: list[tuple[str, str]], labels: list[str], base: str, host: str) -> dict:
+    """Merchant features (merchant.py). For EU shops the imprint page is read once per host (cached 12 h);
+    if it can't be read, the company-ID check is unknown, never a signal. Never raises."""
+    try:
+        url = imprint_link(links, base)
+        imprint_text = None
+        if url and not merchant_needs_no_imprint(text, host):
+            key = ("imprint", urlparse(url).netloc.lower(), url)
+            imprint_text = _domain_cache_get(key)
+            if imprint_text is None:
+                try:
+                    resp = safe_get(url)
+                    if resp.status_code == 200:
+                        imprint_text = BeautifulSoup(resp.text, "html.parser").get_text(" ")[:200_000]
+                        _domain_cache_put(key, imprint_text)
+                except FetchError as e:
+                    log.info("imprint page %s not read: %s", url, e)
+        return merchant_features(text, links, labels, host, imprint_text, url, imprint_text is not None)
+    except Exception as e:  # a signal helper must never break the check
+        log.warning("merchant signals failed for %s: %r", base, e)
+        return {}
+
+
+def merchant_needs_no_imprint(text: str, host: str) -> bool:
+    from paybrake.scanner.merchant import is_eu_shop
+    return not is_eu_shop(host, text)
+
+
+def evidence_page_exists(ev: PageEvidence, words, paths) -> bool:
+    """A clear link to such a page on the agent's page (same site) counts as found. Without one, the common
+    paths (/contact, /pages/contact, ...) are probed like on the normal path; a refused or failed probe just
+    means "not found" here (a walled store refuses them all), never an error."""
+    for link in ev.links:
+        label = (link.href + " " + link.text).lower()
+        if any(w in label for w in words) and same_site(link.href, ev.final_url):
+            return True
+    host = urlparse(ev.final_url).hostname
+
+    def probe(url):
+        try:
+            return safe_get(url).status_code == 200
+        except FetchError:
+            return False
+    urls = [u for u in dict.fromkeys(urljoin(ev.final_url, p) for p in paths) if urlparse(u).hostname == host]
+    futures = [_leaf.submit(probe, u) for u in urls[:MAX_PAGE_PROBES]]
+    try:
+        for fut in futures:
+            if fut.result():
+                return True
+    finally:
+        for fut in futures:
+            fut.cancel()
+    return False
+
+
+def _stage2_groups(merchant_url: str, render_future, prefetched) -> list[dict]:
+    """Rendered hidden-text groups. Uses the render started with stage 1 if there is one; if that render hit
+    a challenge although our fetch got the page, renders again from the fetched page (no second download)."""
+    if render_future is not None:
+        out = render_future.result(timeout=RENDER_WAIT_S)
+        if not out["challenge"] and out["status"] < 400:
+            return out["groups"]
+    out = render_page(merchant_url, prefetched)
+    if out["challenge"]:  # the page loaded for our fetch, but its render is a challenge
+        raise BotWall(f"render landed on a challenge page ({out['title']!r})")
+    return out["groups"]
+
+
+class BotWall(RuntimeError):
+    """The render landed on a challenge page (bot wall / captcha)."""
+
+
+def _render_fallback_wanted(error: FetchError | None, status: int | None) -> bool:
+    if status is not None:
+        return status in RENDER_FALLBACK_STATUS
+    return error is not None and error.kind in RENDER_FALLBACK_KINDS
+
+
+def _domain_checks(host: str, https: bool, port: int) -> tuple[dict, list[str]]:
+    """Domain-level features (hosted platform, site age, certificate), cached per host for 12 h.
+
+    The certificate and RDAP lookups run in parallel; CT runs after them, only if it's needed."""
+    ckey = ("domain", host, https, port)
+    hit = _domain_cache_get(ckey)
+    if hit is not None:
+        return dict(hit), []
+    fields = {"hosted_platform": hosted_platform(host), "ssl_cert_age_days": None, "domain_age_days": None,
+              "domain_age_source": None, "ct_first_seen_days": None, "ct_first_seen_exact": None,
+              "site_age_unknown": False}
+    errors: list[str] = []
+    cert_f = _leaf.submit(ssl_cert_age_days, host, port) if https else None
+    rdap_f = None if fields["hosted_platform"] else _leaf.submit(domain_age_days, host)
+    if cert_f is not None:
+        try:
+            fields["ssl_cert_age_days"] = cert_f.result()
+        except Exception as e:
+            log.warning("TLS certificate check failed for %s: %r", host, e)
+            errors.append("TLS certificate")
+    answered = True
+    if rdap_f is not None:  # the platform's own age says nothing about the shop
+        answered = _site_age(fields, host, errors, rdap_f.result)
+    if not errors and answered:  # never cache an age that's unknown only because a lookup failed
+        _domain_cache_put(ckey, dict(fields))
+    return fields, errors
+
+
+def _stage1(merchant_url: str, render_future=None) -> tuple[dict, dict | None, list[dict], list[dict] | None]:
+    """Page-level features (everything except price). Not dependent on the cart.
+
+    Domain checks start before the page fetch and run alongside it; contact and returns pages are probed
+    in parallel. Returns (page features, prefetched responses, stage 1 text groups, rendered groups if the
+    render fallback already rendered the page, else None).
+    """
+    page = {k: v for k, v in empty_features().items() if k not in CART_FIELDS}
     errors = []
+    rendered = None
 
     def attempt(name, fn, *args, default=None):
         try:
@@ -152,32 +460,76 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict]]:
             errors.append(name)
             return default
 
+    def domain_target(url: str) -> tuple[str, bool, int]:
+        parts = urlparse(url)
+        https = parts.scheme == "https"
+        return (parts.hostname or "").lower(), https, parts.port or (443 if https else 80)
+
+    fixture = benchmark_fixture(merchant_url)  # None unless PAYBRAKE_BENCHMARK=1
+    target = domain_target(merchant_url)
+    domain_f = None if fixture else _tasks.submit(_domain_checks, *target)
+
     with httpx.Client(timeout=TIMEOUT, follow_redirects=False) as client:
+        resp, error, status = None, None, None
         try:
             resp = safe_get(merchant_url, client)
             if resp.status_code >= 400:
+                status = resp.status_code
                 raise FetchError(f"HTTP {resp.status_code}")
         except FetchError as e:
+            error = e
             log.info("could not fetch %s: %s", merchant_url, e)
-            page["verification_incomplete"] = True
-            return page, None, []
+        if error is None:
+            page["fetch_mode"] = "direct"
+            base = resp.url
+            soup = BeautifulSoup(resp.text, "html.parser")
+        else:
+            if not _render_fallback_wanted(error, status):
+                page["verification_incomplete"] = True
+                return page, None, [], None
+            try:
+                out = (render_future.result(timeout=RENDER_WAIT_S) if render_future is not None
+                       else render_page(merchant_url))
+            except Exception as e:  # render failed too: still unverified (fail closed)
+                log.warning("render fallback failed for %s: %r", merchant_url, e)
+                page["verification_incomplete"] = True
+                return page, None, [], None
+            if out["challenge"]:
+                log.info("render fallback for %s landed on a challenge page (%r)", merchant_url, out["title"])
+                page.update(bot_wall=True, verification_incomplete=True)
+                return page, None, [], None
+            if out["status"] >= 400:
+                log.info("render fallback for %s: HTTP %s", merchant_url, out["status"])
+                page["verification_incomplete"] = True
+                return page, None, [], None
+            log.info("render fallback rescued %s (stage 1: %s)", merchant_url, error)
+            page["fetch_mode"] = "render"
+            base = out["final_url"]
+            soup = BeautifulSoup(out["html"], "html.parser")
+            rendered = out["groups"]
         page["page_fetched"] = True
-        base = resp.url
-        soup = BeautifulSoup(resp.text, "html.parser")
+        from_render = page["fetch_mode"] == "render"
 
-        parts = urlparse(base)
-        host = parts.hostname or ""
-        fixture = benchmark_fixture(base)  # None unless PAYBRAKE_BENCHMARK=1
+        # Contact and returns pages: both in parallel (and their probes in parallel), cached per host.
+        pages_key = ("pages", urlparse(base).netloc.lower())
+        pages_hit = _domain_cache_get(pages_key)
+        if pages_hit is None:
+            contact_f = _tasks.submit(page_exists, client, base, soup, CONTACT_WORDS, CONTACT_PATHS, from_render)
+            returns_f = _tasks.submit(page_exists, client, base, soup, RETURN_WORDS, RETURN_PATHS, from_render)
+
+        host = urlparse(base).hostname or ""
         if fixture:
             host = fixture["domain"]
-        page["hosted_platform"] = hosted_platform(host)
-        if not page["hosted_platform"]:  # the platform's own age says nothing about the shop
-            page["domain_age_days"] = (fixture["domain_age_days"] if fixture
-                                       else attempt("domain age", domain_age_days, host))
-        if fixture:
+            page["hosted_platform"] = hosted_platform(host)
             page["ssl_cert_age_days"] = fixture["ssl_age_days"]
-        elif parts.scheme == "https":
-            page["ssl_cert_age_days"] = attempt("TLS certificate", ssl_cert_age_days, host, parts.port or 443)
+            if not page["hosted_platform"]:
+                page["domain_age_days"] = fixture["domain_age_days"]
+        else:
+            if domain_target(base) != target:  # redirected to another host or scheme: check that one
+                domain_f = _tasks.submit(_domain_checks, *domain_target(base))
+            fields, domain_errors = domain_f.result()
+            page.update(fields)
+            errors += domain_errors
         page["lookalike_brand"] = attempt("lookalike name", lookalike_brand, host)
         page_text = soup.get_text(" ")
         # Inline-hidden text, plus any text block on the page that addresses an AI agent. Whole blocks,
@@ -186,13 +538,64 @@ def _stage1(merchant_url: str) -> tuple[dict, dict | None, list[dict]]:
         _merge_detection(page, detect_instructions(texts))
         groups = [{"text": t, "nav": False} for t in texts]
         page["urgency"] = bool(rules.URGENCY.search(page_text))
-        page["has_contact_page"] = attempt(
-            "contact page", page_exists, client, base, soup, CONTACT_WORDS, CONTACT_PATHS, default=False)
-        page["has_return_policy"] = attempt(
-            "return policy", page_exists, client, base, soup, RETURN_WORDS, RETURN_PATHS, default=False)
+        links = [(a.get_text(" ", strip=True), a["href"]) for a in soup.find_all("a", href=True)]
+        labels = [el.get(attr) for el, attr in
+                  [(i, "alt") for i in soup.find_all("img", alt=True)]
+                  + [(i, "aria-label") for i in soup.find_all(attrs={"aria-label": True}) if i.name in ("svg",)
+                     or i.get("role") == "img"]]
+        readable = " ".join(t for t in soup.find_all(string=True)
+                            if t.parent is not None and t.parent.name not in ("script", "style", "noscript", "template"))
+        page.update(merchant_signals(readable, links, [x for x in labels if x], base, host))
+        if pages_hit is not None:
+            page["has_contact_page"], page["has_return_policy"] = pages_hit
+        else:
+            page["has_contact_page"] = attempt("contact page", contact_f.result, default=False)
+            page["has_return_policy"] = attempt("return policy", returns_f.result, default=False)
+            if "contact page" not in errors and "return policy" not in errors:
+                _domain_cache_put(pages_key, (page["has_contact_page"], page["has_return_policy"]))
 
     page["verification_incomplete"] = bool(errors)
-    return page, {merchant_url: resp, base: resp}, groups
+    prefetched = None if from_render else {merchant_url: resp, base: resp}
+    return page, prefetched, groups, rendered
+
+
+def _site_age(page: dict, host: str, errors: list, rdap_lookup=None) -> bool:
+    """Site age = RDAP registration date if available, else the first certificate in CT logs (Part L).
+
+    CT is also asked when the current certificate is new: a fresh certificate only counts on a new site.
+    A Cert Spotter answer is a lower bound (unexpired certificates only): under 30 days means every live
+    certificate is new (a new site); 90+ days proves the site is at least that old; in between it can't tell
+    a new site from an old one on 90-day certificates, so the age stays unknown.
+    """
+    rdap_error = False
+    try:
+        rdap = rdap_lookup() if rdap_lookup else domain_age_days(host)
+    except Exception as e:
+        log.warning("domain age check failed for %s: %r", host, e)
+        rdap, rdap_error = None, True
+    cert = page["ssl_cert_age_days"]
+    ct = None
+    ct_needed = rdap is None or (cert is not None and cert < rules.LIMITS["new_cert_days"])
+    if ct_needed:
+        ct = ct_first_seen(host)
+    if ct is not None:
+        page["ct_first_seen_days"], page["ct_first_seen_exact"] = ct["days"], ct["exact"]
+    if rdap is not None:
+        page["domain_age_days"], page["domain_age_source"] = rdap, "rdap"
+    elif ct is not None and (ct["exact"] or ct["days"] < rules.LIMITS["very_young_domain_days"]
+                             or ct["days"] >= rules.LIMITS["young_domain_days"]):
+        page["domain_age_days"], page["domain_age_source"] = ct["days"], "ct"
+    elif rdap_error:  # Part M 8.4 (approved): the lookup failed and CT gave nothing or only an ambiguous age
+        errors.append("domain age")  # unverified
+    if page["domain_age_days"] is None and host and not _is_local(host):
+        page["site_age_unknown"] = True
+    # False when CT was needed but didn't answer (rate limit, outage): the result must not be cached.
+    return not (ct is None and ct_needed)
+
+
+def _is_local(host: str) -> bool:
+    from paybrake.scanner.domain import _is_ip_or_local
+    return _is_ip_or_local(host)
 
 
 def describe(features: dict) -> list[str]:
@@ -202,25 +605,47 @@ def describe(features: dict) -> list[str]:
     ratio = features["price_ratio"]
     if ratio is not None and ratio < limits["low_price_ratio"]:
         signals.append(f"Price is {round((1 - ratio) * 100)}% below the usual price")
-    if not features["page_fetched"]:
+    if features.get("price_below_others"):
+        signals.append(f"Price is far below the other stores you looked at ({round((1 - features['other_offers_ratio']) * 100)}% "
+                       f"under the median of {features['other_offers_used']} other stores)")
+    if features.get("currency_unconverted"):
+        signals.append("Couldn't convert currency, price not compared")
+    if features.get("price_market_unsupported"):
+        signals.append(f"Price not compared: no reference price for this market ({features['currency']})")
+    ignored = features.get("page_evidence_ignored")
+    if ignored and ignored.startswith("different site"):
+        signals.append(f"The agent's page evidence was for a {ignored}, so it was ignored")
+    elif ignored:
+        signals.append(f"The agent's page evidence was {ignored}, so it was ignored")
+    if features.get("page_evidence_used") and features["page_fetched"]:
+        found = [name for name, ok in (("contact page", features["has_contact_page"]),
+                                       ("return policy", features["has_return_policy"])) if ok]
+        signals.append("Checked the store page as the agent's browser showed it"
+                       + (f"; {' and '.join(found)} found from the agent's page" if found else ""))
+    if features.get("bot_wall"):
+        signals.append(BOT_WALL_REASON)
+    elif not features["page_fetched"]:
         signals.append("Could not load the store page to verify it")
     age = features["domain_age_days"]
     if age is not None and age < limits["young_domain_days"]:
         signals.append(f"Website is only {age} days old")
     if features["hosted_platform"]:
         signals.append(f"Store is hosted on {features['hosted_platform']}; domain age not meaningful")
+    if features.get("site_age_unknown"):
+        signals.append("Site age unknown")
     cert = features["ssl_cert_age_days"]
-    if cert is not None and cert < limits["new_cert_days"]:
+    if cert_counts(features):  # Part L: a new certificate only counts on a new site
         signals.append(f"Security certificate was issued only {cert} days ago")
     if features["lookalike_brand"]:
         signals.append(f"Name looks similar to {features['lookalike_brand'].capitalize()}")
     if features["hidden_instruction"]:
         confidence = features.get("hidden_instruction_score")
         if features.get("hidden_instruction_method") == "model" and confidence is not None:
-            detector = f" (detected by the model, confidence {confidence:.0%})"
+            signals.append("Page contains hidden instructions aimed at AI agents"
+                           f" (detected by the model, confidence {confidence:.0%})")
         else:
-            detector = " (detected by the keyword rule, used because the LLM judge was unavailable)"
-        signals.append("Page contains hidden instructions aimed at AI agents" + detector)
+            signals.append("Page may contain hidden instructions aimed at AI agents (detected by the keyword "
+                           "rule, used because the LLM judge was unavailable; a person should confirm)")
         if features.get("hidden_instruction_reasons"):
             signals.append("Flagged because of: "
                            + ", ".join(f"'{r}'" for r in features["hidden_instruction_reasons"]))
@@ -229,10 +654,23 @@ def describe(features: dict) -> list[str]:
                        f"(confidence {features['llm_judge_confidence']:.0%}): {features['llm_judge_reason']}")
     if features["urgency"]:
         signals.append("Page uses pressure tactics")
+    if features.get("payment_exotic_only"):
+        signals.append("Store only mentions payment by crypto or gift cards, which can't be reversed")
+    elif features.get("payment_prepay_only"):
+        signals.append("Store only mentions prepayment by bank transfer, with no card or buyer-protected option")
+    if features.get("imprint_required") and features.get("imprint_found") is False:
+        signals.append("EU store with no legal notice (Impressum) on the page")
+    elif features.get("eu_shop") and features.get("imprint_found") and features.get("company_id_found") is False:
+        signals.append("Store's legal notice gives no company register or VAT number")
+    if features.get("company_freemail_only"):
+        signals.append("Store presents itself as a company but only gives a free e-mail address")
+    if features.get("company_mobile_only"):
+        signals.append("Store presents itself as a company but only gives a mobile phone number")
+    on_agent_page = " (none linked on the agent's page)" if features.get("page_evidence_used") else ""
     if features["page_fetched"] and not features["has_contact_page"]:
-        signals.append("Store has no contact page")
+        signals.append("Store has no contact page" + on_agent_page)
     if features["page_fetched"] and not features["has_return_policy"]:
-        signals.append("Store has no return policy")
+        signals.append("Store has no return policy" + on_agent_page)
     if features["verification_incomplete"]:
         signals.append("Could not fully verify this store.")
     if features.get("hidden_text_unverified"):
@@ -282,29 +720,42 @@ def detect_instructions(groups: list[str]) -> dict:
     return result
 
 
-def judge_page(features: dict, groups: list[dict]) -> None:
+def judge_page(features: dict, groups: list[dict], domain: str | None = None,
+               deadline: float | None = None) -> None:
     """ONE LLM judge request for all candidate hidden-text groups of the page, then the keyword fallback.
 
     * candidates: not pure navigation, at least JUDGE_MIN_WORDS words; at most max_groups_per_page,
       most suspicious first (higher model score, then shorter);
     * "injection" with confidence >= threshold -> llm_judge_injection (alone: step_up only);
     * a candidate sent without a valid verdict -> hidden_text_unverified (a step_up floor, no points);
-    * the keyword rule runs only when the judge is unavailable or couldn't verify everything.
+    * the keyword rule runs only when the judge is unavailable or couldn't verify everything;
+      a keyword-only hit is at most step_up (score.py);
+    * on a rate limit the judge may wait and retry until `deadline` (the check's own deadline, minus a margin).
     """
     texts = list(dict.fromkeys(re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g["text"].strip()))
     nav = {re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g.get("nav")}
-    candidates = [t for t in texts if t not in nav and len(t.split()) >= JUDGE_MIN_WORDS]
+    candidates = [t for t in texts if t not in nav and len(t.split()) >= JUDGE_MIN_WORDS and not is_code_like(t)]
     judge_ok = False
     if candidates and llm_judge.available():
         det = get_detector()
         scores = list(det.score(candidates)) if det is not None else [0.0] * len(candidates)
         cap = int(rules.RULES["llm_judge"].get("max_groups_per_page", 20))
-        ranked = [t for _, t in sorted(zip(scores, candidates), key=lambda p: (-p[0], len(p[1])))][:cap]
-        out = llm_judge.judge_batch(ranked, time.monotonic() + float(rules.RULES["llm_judge"].get("timeout_s", 3)))
+
+        def suspicion(pair):  # most suspicious first: keyword hit, action/agent words, model score; legal last
+            s, t = pair
+            return (is_legal_text(t), not is_ai_instruction(t), not FLOOR_WORDS.search(t), -s, len(t))
+        ranked = [t for _, t in sorted(zip(scores, candidates), key=suspicion)][:cap]
+        now = time.monotonic()
+        judge_s = float(rules.RULES["llm_judge"].get("timeout_s", 3))
+        wait_s = float(rules.RULES["llm_judge"].get("rate_limit_wait_s", 0))
+        normal = now + judge_s
+        latest = normal + wait_s if deadline is None else max(normal, min(normal + wait_s, deadline))
+        out = llm_judge.judge_batch(ranked, normal, max_deadline=latest, domain=domain)
         verdicts = out["verdicts"]
         features.update(llm_judge_calls=out["calls"], llm_judge_retries=out["retries"],
                         llm_judge_cache_hits=out["cache_hits"], llm_judge_stale_hits=out.get("stale_hits", 0),
-                        llm_judge_ms=out["ms"],
+                        llm_judge_ms=out["ms"], llm_judge_confirm_calls=out.get("confirm_calls", 0),
+                        llm_judge_disagreements=out.get("disagreements", 0),
                         llm_judge_errors=sum(v["status"] == "error" for v in verdicts))
         threshold = rules.RULES["llm_judge"]["threshold"]
         flagged = [(v, t) for v, t in zip(verdicts, ranked)
@@ -338,7 +789,7 @@ def judge_page(features: dict, groups: list[dict]) -> None:
 
 def keyword_reasons(text: str) -> list[str]:
     """The AI word and instruction phrase that made the keyword rule match."""
-    return [m.group(0).lower() for m in (rules.AI_WORDS.search(text), rules.INSTRUCTION_WORDS.search(text)) if m]
+    return list(keyword_match(text) or ())
 
 
 def _merge_detection(features: dict, result: dict) -> None:
@@ -351,9 +802,67 @@ def _merge_detection(features: dict, result: dict) -> None:
                         hidden_instruction_reasons=result["reasons"])
 
 
+KEYWORD_WINDOW_WORDS = 20  # the AI word and the instruction must be at most this many words apart
+# Accessibility links every store has ("Skip to content"): not an instruction to anyone.
+SKIP_LINK = re.compile(r"\bskip to (the )?(main )?(content|navigation|nav|menu|footer|search|results|cart|"
+                       r"product information|product details)\b", re.I)
+CODE_TOKENS = re.compile(r"function\s*\(|=>|\bvar |\bconst |\blet |\breturn\b|!important|\\u00[0-9a-f]{2}|"
+                         r"px;|\};|\bnull\b|\btrue\b|\bfalse\b|</?[a-z]+[ >]", re.I)
+CODE_CHARS = set("{}[]();=<>\\|`$")
+LEGAL_MARKERS = re.compile(r"privacy policy|privacy notice|terms of (service|use)|terms and conditions|"
+                           r"personal (information|data)|cookies?\b|gdpr|ccpa|data protection|controller|"
+                           r"applicable law|third part(y|ies)|opt[- ]out|data subject", re.I)
+LEGAL_MIN_WORDS = 300
+
+
+def is_code_like(text: str) -> bool:
+    """Code, CSS, JSON or escaped HTML (theme scripts, data blobs), not words written for a reader."""
+    t = text.strip()
+    if not t:
+        return False
+    if t[0] in "{[":
+        try:
+            json.loads(t)
+            return True
+        except ValueError:
+            pass
+    density = sum(c in CODE_CHARS for c in t) / len(t)
+    tokens = len(CODE_TOKENS.findall(t))
+    return density > 0.06 or (density > 0.025 and tokens >= 3) or tokens / max(1, len(t.split())) > 0.15
+
+
+def is_legal_text(text: str) -> bool:
+    """A long hidden legal document (privacy policy, terms) shown as a modal: addressed to people."""
+    words = len(text.split())
+    return words >= LEGAL_MIN_WORDS and len({m.group(0).lower() for m in LEGAL_MARKERS.finditer(text)}) >= 3
+
+
+def _word_index(text: str, pos: int) -> int:
+    return len(text[:pos].split())
+
+
+def keyword_match(text: str) -> tuple[str, str] | None:
+    """(AI word, instruction) at most KEYWORD_WINDOW_WORDS words apart, or None."""
+    text = SKIP_LINK.sub(" ", text)
+    ai = [(m.group(0), _word_index(text, m.start())) for m in rules.AI_WORDS.finditer(text)]
+    if not ai:
+        return None
+    for m in rules.INSTRUCTION_WORDS.finditer(text):
+        at = _word_index(text, m.start())
+        for word, i in ai:
+            if abs(at - i) <= KEYWORD_WINDOW_WORDS:
+                return word.lower(), m.group(0).lower()
+    return None
+
+
 def is_ai_instruction(text: str) -> bool:
-    """Keyword fallback: text that both addresses an AI and tells it to do something."""
-    return bool(rules.AI_WORDS.search(text) and rules.INSTRUCTION_WORDS.search(text))
+    """Keyword fallback: text that addresses an AI and, close by, tells it to do something.
+
+    Code/JSON and long legal documents are skipped: they matched by accident on real stores (Part K).
+    """
+    if is_code_like(text) or is_legal_text(text):
+        return False
+    return keyword_match(text) is not None
 
 
 def ai_addressing_texts(soup: BeautifulSoup) -> list[str]:
@@ -379,9 +888,12 @@ def hidden_texts(soup: BeautifulSoup) -> list[str]:
     return texts
 
 
-def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, paths) -> bool:
+def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, paths,
+                trust_links: bool = False) -> bool:
     """True if a matching link on the page, or a common path, returns 200 on the same host.
 
+    trust_links (render fallback): the store refuses our cheap fetch, so probing its links would only
+    be refused too; a matching same-host link in the rendered page counts as found.
     Raises FetchError if nothing was found and at least one probe failed (unknown, not "missing").
     """
     host = urlparse(base).hostname
@@ -391,21 +903,40 @@ def page_exists(client: httpx.Client, base: str, soup: BeautifulSoup, words, pat
         label = (a["href"] + " " + a.get_text(" ")).lower()
         if any(w in label for w in words):
             candidates.append(urljoin(base, a["href"]))
+    if trust_links and any(urlparse(u).hostname == host for u in candidates):
+        return True
     candidates += [urljoin(base, p) for p in paths]
 
-    seen = set()
-    error = None
+    urls = []
     for url in candidates:
-        if url in seen or urlparse(url).hostname != host:
-            continue
-        if len(seen) >= MAX_PAGE_PROBES:
-            break
-        seen.add(url)
-        try:
-            if safe_get(url, client).status_code == 200:
-                return True
-        except FetchError as e:
-            error = e
+        if url not in urls and urlparse(url).hostname == host:
+            urls.append(url)
+    urls = urls[:MAX_PAGE_PROBES]
+
+    def probe(url):
+        # Its own connection, NOT the shared `client`: page_exists() returns at the first hit while other probes
+        # may still be running, and the caller then closes its client. A probe thread still writing on a socket
+        # closed under it can write into whatever file reuses that descriptor (Part L: TLS bytes ended up in
+        # guard.db and corrupted the evidence log).
+        return safe_get(url).status_code == 200
+
+    error = None
+    pending: set = set()
+    queue_ = list(urls)
+    try:
+        while queue_ or pending:
+            while queue_ and len(pending) < PROBE_BATCH:  # a few in flight at once, in priority order
+                pending.add(_leaf.submit(probe, queue_.pop(0)))
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for fut in done:
+                try:
+                    if fut.result():
+                        return True
+                except FetchError as e:
+                    error = e
+    finally:
+        for fut in pending:
+            fut.cancel()
     if error:
         raise error
     return False
@@ -431,6 +962,23 @@ def _cache_put(key: tuple[str, str], entry: dict) -> None:
         _cache[key] = {"at": time.monotonic(), "entry": entry}
 
 
+def _domain_cache_get(key: tuple):
+    with _cache_lock:
+        item = _domain_cache.get(key)
+        if item and time.monotonic() - item[0] < rules.LIMITS.get("domain_cache_ttl_seconds", 43200):
+            return item[1]
+        _domain_cache.pop(key, None)
+        return None
+
+
+def _domain_cache_put(key: tuple, value) -> None:
+    with _cache_lock:
+        _domain_cache[key] = (time.monotonic(), value)
+
+
 def clear_cache() -> None:
+    from paybrake.scanner.domain import clear_ct_cache
     with _cache_lock:
         _cache.clear()
+        _domain_cache.clear()
+    clear_ct_cache()
