@@ -1,5 +1,6 @@
 """Part L step 4: stage 1 in parallel, render alongside stage 1 at final checkout, domcontentloaded render,
 domain-level cache, early return once the score reaches block_at."""
+import contextlib
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -48,6 +49,9 @@ def slow_store(monkeypatch, host="old-audio.example", calls=None, rdap=4000):
 def test_stage1_runs_in_parallel(monkeypatch):
     base, calls = slow_store(monkeypatch)
     scan_mod.get_detector()  # load the model first (seconds when cold): only network time is measured
+    # The scan's httpx client is only handed to the (mocked) safe_get; building a real one loads the CA bundle,
+    # which takes ~0.5 s on some Windows machines and isn't network time.
+    monkeypatch.setattr(scan_mod.httpx, "Client", lambda **kw: contextlib.nullcontext())
     started = time.monotonic()
     f = scan(base + "/", "Wireless Headphones", 40.0, final_checkout=False)["features"]
     took = time.monotonic() - started
