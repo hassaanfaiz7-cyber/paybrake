@@ -1,6 +1,11 @@
 # PayBrake
 
+[![Tests](https://github.com/hassaanfaiz7-cyber/paybrake/actions/workflows/tests.yml/badge.svg)](https://github.com/hassaanfaiz7-cyber/paybrake/actions/workflows/tests.yml)
+
 **Brakes for AI agent payments.**
+
+An AI agent with a card can be tricked into paying a fake store, or by hidden text on a page. PayBrake is
+the last check before money moves.
 
 PayBrake checks a store right before an AI agent pays. It asks three questions: is the store real, was the agent
 tricked by hidden text on the page, and does the purchase match what the user asked for? It answers
@@ -10,7 +15,7 @@ tricked by hidden text on the page, and does the purchase match what the user as
 <!-- TODO: re-record docs/demo.gif for 0.2.0 (page evidence + other_offers). The current GIF shows 0.1.0. -->
 
 > Early prototype (0.2.0): tested on fictional local stores and on a small real-web holdout (see
-> [Results](#results)). Not for production use yet.
+> [Results](https://github.com/hassaanfaiz7-cyber/paybrake#results)). Not for production use yet.
 
 ## Quickstart
 
@@ -127,7 +132,7 @@ step_up.
 - **Logged.** Every decision is written with its reasons and features to a local SQLite file (`guard.db`), and is
   readable at `GET /decisions`.
 
-Weights and thresholds live in [`paybrake/scanner/rules.yaml`](paybrake/scanner/rules.yaml).
+Weights and thresholds live in [`paybrake/scanner/rules.yaml`](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/paybrake/scanner/rules.yaml).
 
 ## Results
 
@@ -166,10 +171,9 @@ legit stores:
   captured; those stay step_up.
 - A rerun on 12 December over a slow home connection had lookups time out, so most checks failed closed to step_up:
   2 of 10 verified, no allow on an unverified check, 0 legit blocks.
-- **0 legit blocks.**
 
-Full write-ups: [`realweb/REPORT-M.md`](realweb/REPORT-M.md) (real web) and
-[`benchmark/results/REPORT.md`](benchmark/results/REPORT.md) (lab).
+Full write-ups: [`realweb/REPORT-M.md`](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/realweb/REPORT-M.md) (real web) and
+[`benchmark/results/REPORT.md`](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/benchmark/results/REPORT.md) (lab).
 
 Lab caveats, so you can judge those numbers:
 
@@ -202,7 +206,7 @@ Lab caveats, so you can judge those numbers:
 - **Framework integrations.** Today it's one Python function and an HTTP API. Integrations for agent frameworks
   (MCP server, LangChain, OpenAI Agents SDK and others) are planned; examples for Browser Use and the OpenAI
   Agents SDK are in progress.
-- **Also:** checking that the cart matches the user's request is limited to price and the policy's price limit. The
+- **Also:** checking that the cart matches the user's request is limited to price and the user's price limit. The
   LLM judge depends on Groq's availability (when it's slow, more purchases are paused, never allowed). The
   detector was trained mostly on one public dataset and generalises imperfectly to new wordings.
 
@@ -211,11 +215,11 @@ Lab caveats, so you can judge those numbers:
 The hidden-instruction model was trained partly on
 [BrowseSafe-Bench](https://huggingface.co/datasets/perplexity-ai/browsesafe-bench) by Perplexity AI (MIT License),
 plus snippets from this project's own benchmark dev stores. The dataset itself is not included in this repository.
-See [NOTICE](NOTICE).
+See [NOTICE](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/NOTICE).
 
 ## License
 
-[Apache License 2.0](LICENSE). Third-party notices are in [NOTICE](NOTICE).
+[Apache License 2.0](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/LICENSE). Third-party notices are in [NOTICE](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/NOTICE).
 
 ## For contributors
 
