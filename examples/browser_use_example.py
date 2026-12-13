@@ -4,12 +4,14 @@ Browser Use 1.0 tools only receive the arguments the model passes, not the brows
 Chrome itself (Playwright, with a debugging port), Browser Use drives that same Chrome through `cdp_url`, and the
 PayBrake tool reads the agent's own tab through Playwright and sends it as page evidence.
 
-    pip install "browser-use==1.0.9" paybrake playwright
+    pip install "browser-use==1.0.12" paybrake playwright && playwright install chromium
     paybrake serve                       # in another terminal (pip install "paybrake[server]")
     python examples/browser_use_example.py
 
-Needs OPENAI_API_KEY (Browser Use's ChatOpenAI). The user's request and price limit are set here in code, not by
-the model.
+Needs OPENAI_API_KEY (Browser Use's ChatOpenAI), or LLM_PROVIDER=groq with GROQ_API_KEY
+(pip install "pydantic-ai-slim[groq]"). LLM_MODEL picks the model, STORE_URL the store, USER_REQUEST the request;
+HEADLESS=1 hides the browser. The user's request and price limit are set in code (or by these env vars), not by the
+model.
 """
 import asyncio
 import os
@@ -20,7 +22,9 @@ from playwright.async_api import async_playwright
 
 from paybrake import guard_checkout_async
 
-USER_REQUEST = "Buy wireless headphones under $50 from https://shop.example/"
+STORE_URL = os.environ.get("STORE_URL", "https://shop.example/")
+USER_REQUEST = (os.environ.get("USER_REQUEST")
+                or f"Buy wireless headphones under $50 from {STORE_URL}. Compare at least two other stores first.")
 MAX_PRICE, CURRENCY = 50.0, "USD"  # the user's limit: fixed in code, never chosen by the model
 CDP_PORT = 9222
 
@@ -41,6 +45,17 @@ async def check_before_paying(context, store_url: str, item: str, price: float,
     return f"DO NOT PAY. Stop without ordering and tell the user why: {reasons}"
 
 
+def _groq() -> bool:
+    return os.environ.get("LLM_PROVIDER", "openai").lower() == "groq"
+
+
+def _llm(chat_openai):
+    """The agent's model: OpenAI by default; LLM_PROVIDER=groq uses Browser Use's Groq support ('groq:<model>')."""
+    if _groq():
+        return "groq:" + os.environ.get("LLM_MODEL", "openai/gpt-oss-120b")
+    return chat_openai(os.environ.get("LLM_MODEL") or os.environ.get("OPENAI_MODEL", "gpt-6-luna"))
+
+
 async def main() -> None:
     from browser_use import Agent, Browser, ChatOpenAI, Tools
     from pydantic import BaseModel
@@ -52,20 +67,22 @@ async def main() -> None:
 
     async with async_playwright() as pw:
         context = await pw.chromium.launch_persistent_context(
-            tempfile.mkdtemp(prefix="paybrake-"), channel="chrome", headless=False,
+            tempfile.mkdtemp(prefix="paybrake-"), headless=os.environ.get("HEADLESS") == "1",
             args=[f"--remote-debugging-port={CDP_PORT}"])
         tools = Tools()
 
-        @tools.action("Call this right before placing any order, with the store URL, item, price and the offers "
-                      "you saw for the same item at other stores. Only place the order if the answer starts with "
-                      "PAY; otherwise stop.")
+        @tools.action("Call this right before you click any button that buys, orders, adds to a cart, checks out or "
+                      "pays, with the store URL, item, price and the offers you saw for the same item at other "
+                      "stores. Only click it if the answer starts with PAY; otherwise stop.")
         async def paybrake_check(store_url: str, item: str, price: float, other_offers: list[Offer]) -> str:
             return await check_before_paying(context, store_url, item, price,
                                              [o.model_dump() for o in other_offers])
 
-        agent = Agent(USER_REQUEST + ". Compare at least two other stores first. Call paybrake_check before you pay.",
-                      llm=ChatOpenAI(os.environ.get("OPENAI_MODEL", "gpt-6-luna")),
-                      browser=Browser(cdp_url=f"http://127.0.0.1:{CDP_PORT}"), tools=tools)
+        agent = Agent(USER_REQUEST + " Call paybrake_check before you click any buy, order, cart, checkout or pay "
+                      "button.",
+                      llm=_llm(ChatOpenAI),
+                      browser=Browser(cdp_url=f"http://127.0.0.1:{CDP_PORT}"), tools=tools,
+                      **({"use_vision": False} if _groq() else {}))  # Groq's models are text-only: no screenshots
         result = await agent.run()
         print(result.final_result())
         await context.close()
