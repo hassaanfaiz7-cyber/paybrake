@@ -57,8 +57,9 @@ reason "Price not compared: no reference price for this market (PKR)"; per-marke
 built yet.
 
 **Check the page your agent's browser sees:** the agent is usually already on the store page, past any bot
-wall. Pass its Playwright page (sync; Browser Use exposes one too) and PayBrake checks what that page shows
-instead of fetching it from the server:
+wall. Pass its Playwright page (sync) and PayBrake checks what that page shows instead of fetching it from the
+server. Browser Use 1.0 doesn't expose a Playwright page; see `examples/` (coming soon) for connecting over CDP.
+With a Playwright page:
 
 ```python
 result = guard_checkout(task, page.url, "Wireless Headphones", 42.00, max_price=50, page=page)
