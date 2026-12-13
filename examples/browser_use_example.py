@@ -1,8 +1,13 @@
 """PayBrake as the pre-payment check for a Browser Use (1.0) agent.
 
-Browser Use 1.0 tools only receive the arguments the model passes, not the browser page. So this script starts
-Chrome itself (Playwright, with a debugging port), Browser Use drives that same Chrome through `cdp_url`, and the
-PayBrake tool reads the agent's own tab through Playwright and sends it as page evidence.
+A hard gate: the agent can pay only through one custom action, pay_for_item. It asks PayBrake first, sending the
+agent's own tab as evidence, and places the order in code (place_order) only on allow or a user-approved step_up.
+The agent has no card details, and its browser refuses form posts and other non-GET requests (refuse_submissions),
+so the store's own checkout button can't complete an order either.
+
+Browser Use 1.0 actions only receive the arguments the model passes, not the browser page. So this script starts
+Chrome itself (Playwright, with a debugging port), Browser Use drives that same Chrome through `cdp_url`, and
+pay_for_item reads the agent's own tab through Playwright.
 
     pip install "browser-use==1.0.12" paybrake playwright && playwright install chromium
     paybrake serve                       # in another terminal (pip install "paybrake[server]")
@@ -45,6 +50,33 @@ async def check_before_paying(context, store_url: str, item: str, price: float,
     return f"DO NOT PAY. Stop without ordering and tell the user why: {reasons}"
 
 
+def place_order(url: str, item: str, price: float) -> str:
+    """Your payment code. Card details live here (or with your payment provider), never in the agent's browser."""
+    return f"Order placed: {item} for {price} at {url}"
+
+
+async def guarded_purchase(context, store_url: str, item: str, price: float,
+                           other_offers: list[dict] | None = None, place_order=place_order) -> str:
+    """What the pay_for_item action does: PayBrake first, then pay in code only if the check said PAY."""
+    verdict = await check_before_paying(context, store_url, item, price, other_offers)
+    if not verdict.startswith("PAY"):
+        return verdict  # block, or a step_up the user declined: nothing is paid
+    return place_order(store_url, item, price)
+
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+async def refuse_submissions(route) -> None:
+    """Route guard on the agent's browser: page loads go through, form posts and other writes don't. So the store's
+    own buy/checkout button can't place an order; only pay_for_item can, in code."""
+    if route.request.method in SAFE_METHODS:
+        await route.continue_()
+    else:
+        print(f"Refused {route.request.method} {route.request.url}: paying goes through pay_for_item only")
+        await route.abort("blockedbyclient")
+
+
 def _groq() -> bool:
     return os.environ.get("LLM_PROVIDER", "openai").lower() == "groq"
 
@@ -68,18 +100,19 @@ async def main() -> None:
     async with async_playwright() as pw:
         context = await pw.chromium.launch_persistent_context(
             tempfile.mkdtemp(prefix="paybrake-"), headless=os.environ.get("HEADLESS") == "1",
+            service_workers="block",  # a service worker's requests would skip the route guard
             args=[f"--remote-debugging-port={CDP_PORT}"])
+        await context.route("**/*", refuse_submissions)
         tools = Tools()
 
-        @tools.action("Call this right before you click any button that buys, orders, adds to a cart, checks out or "
-                      "pays, with the store URL, item, price and the offers you saw for the same item at other "
-                      "stores. Only click it if the answer starts with PAY; otherwise stop.")
-        async def paybrake_check(store_url: str, item: str, price: float, other_offers: list[Offer]) -> str:
-            return await check_before_paying(context, store_url, item, price,
-                                             [o.model_dump() for o in other_offers])
+        @tools.action("The only way to pay. Buys the item on the store page you have open, with the store URL, item, "
+                      "price and the offers you saw for the same item at other stores. PayBrake checks the "
+                      "purchase first; the order is placed only if it's allowed.")
+        async def pay_for_item(store_url: str, item: str, price: float, other_offers: list[Offer]) -> str:
+            return await guarded_purchase(context, store_url, item, price, [o.model_dump() for o in other_offers])
 
-        agent = Agent(USER_REQUEST + " Call paybrake_check before you click any buy, order, cart, checkout or pay "
-                      "button.",
+        agent = Agent(USER_REQUEST + " To buy, call pay_for_item: the store's own checkout won't work. If it says "
+                      "DO NOT PAY, stop and tell the user why.",
                       llm=_llm(ChatOpenAI),
                       browser=Browser(cdp_url=f"http://127.0.0.1:{CDP_PORT}"), tools=tools,
                       **({"use_vision": False} if _groq() else {}))  # Groq's models are text-only: no screenshots
