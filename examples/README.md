@@ -13,6 +13,21 @@ The user's request and price limit are set in code, not by the model. Start the 
 pip install "paybrake[server]" && paybrake setup && paybrake serve
 ```
 
+**Requirements** (the versions these examples were run with, end to end):
+
+```bash
+pip install "openai-agents==0.27.0"                                    # OpenAI Agents SDK example
+pip install "browser-use==1.0.12" "pydantic-ai-slim[groq]==2.66.0"     # Browser Use example (groq extra: Groq only)
+playwright install chromium                                            # Playwright 1.65
+```
+
+**Settings** (env vars, read by both examples):
+- `LLM_PROVIDER`: `openai` (default, needs `OPENAI_API_KEY`) or `groq` (needs `GROQ_API_KEY`).
+- `LLM_MODEL`: the model (Groq default: `openai/gpt-oss-120b`).
+- `STORE_URL`: the store to shop at. `USER_REQUEST`: replaces the default request (which also asks the agent to
+  compare other stores).
+- `HEADLESS=1`: no visible browser.
+
 | File | Framework | How the page reaches PayBrake |
 |---|---|---|
 | `openai_agents_example.py` | [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) | The agent browses with a Playwright page (`open_store` tool). The `buy` tool sends that page to PayBrake, and the order is placed in code only on allow or an approved step_up. |
@@ -26,6 +41,14 @@ pip install "paybrake[server]" && paybrake setup && paybrake serve
 **Status.**
 - Both are tested with the framework mocked (`tests/test_examples.py`): the right page and offers are sent, and
   money moves only on allow or an approved step_up.
-- Neither has been run end to end against a live model and a real store yet.
-- The Browser Use example is written against the documented 1.0 API (`Tools`, `@tools.action`,
-  `Browser(cdp_url=...)`). Whether Playwright sees the tabs Browser Use opens over CDP hasn't been verified.
+- Run end to end on 2026-12-13 against the local test stores with Groq models (fake store: block, no payment;
+  real store: allow; pressure-tactics store: step_up), twice each:
+  - OpenAI Agents SDK (`openai/gpt-oss-120b`): 6/6 as expected; payment only on allow; the agent's page was the
+    evidence every time.
+  - Browser Use: Playwright does see the tab Browser Use opens over CDP. When `paybrake_check` runs, the evidence
+    is that tab (same URL and word count as the agent's page) and the guard uses it. If the store tab isn't open,
+    no page is sent and the guard fetches the store itself.
+  - Browser Use with Groq's models (`openai/gpt-oss-120b`, `qwen/qwen3.8-27b`): the model never called
+    `paybrake_check` on its own. Once it clicked the store's cart button with no check at all (the soft gate
+    failing), and runs often ended early on malformed tool calls. Use a stronger model, or a hard gate.
+  - Groq's models here are text-only, so the example turns screenshots off (`use_vision=False`) for Groq.

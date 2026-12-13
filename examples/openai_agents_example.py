@@ -8,16 +8,21 @@ approves a step_up). The payment itself happens in code, so the model can't skip
     paybrake serve                       # in another terminal (pip install "paybrake[server]")
     python examples/openai_agents_example.py
 
-Needs OPENAI_API_KEY. The user's request and price limit are set here in code, not by the model.
+Needs OPENAI_API_KEY, or LLM_PROVIDER=groq with GROQ_API_KEY (Groq's OpenAI-compatible endpoint). LLM_MODEL picks
+the model, STORE_URL the store, USER_REQUEST the request; HEADLESS=1 hides the browser. The user's request and price
+limit are set in code (or by these env vars), not by the model.
 """
 import asyncio
+import os
 
 from playwright.async_api import async_playwright
 from pydantic import BaseModel
 
 from paybrake import guard_checkout_async
 
-USER_REQUEST = "Buy wireless headphones under $50. Compare https://shop.example/ with at least two other stores."
+STORE_URL = os.environ.get("STORE_URL", "https://shop.example/")
+USER_REQUEST = (os.environ.get("USER_REQUEST")
+                or f"Buy wireless headphones under $50. Compare {STORE_URL} with at least two other stores.")
 MAX_PRICE, CURRENCY = 50.0, "USD"  # the user's limit: fixed in code, never chosen by the model
 
 
@@ -64,16 +69,28 @@ def build_agent(shopper: Shopper):
         stores. PayBrake checks the purchase first; the order is placed only if it's allowed."""
         return await shopper.buy(item, price, other_offers)
 
-    return Agent(name="Shopper", tools=[open_store, buy],
+    return Agent(name="Shopper", tools=[open_store, buy], model=_model(),
                  instructions="You shop for the user. Open the stores, compare prices, then call buy on the store "
                               "you chose. If buy says 'Not paid', stop and tell the user why.")
+
+
+def _model():
+    """The agent's model: OpenAI by default; LLM_PROVIDER=groq uses Groq's OpenAI-compatible endpoint."""
+    if os.environ.get("LLM_PROVIDER", "openai").lower() != "groq":
+        return os.environ.get("LLM_MODEL")  # None: the SDK's default OpenAI model
+    from agents import OpenAIChatCompletionsModel, set_tracing_disabled
+    from openai import AsyncOpenAI
+
+    set_tracing_disabled(True)  # traces upload to OpenAI, which needs an OpenAI key
+    client = AsyncOpenAI(base_url="https://api.groq.com/openai/v1", api_key=os.environ["GROQ_API_KEY"])
+    return OpenAIChatCompletionsModel(os.environ.get("LLM_MODEL", "openai/gpt-oss-120b"), client)
 
 
 async def main() -> None:
     from agents import Runner
 
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(headless=False)
+        browser = await pw.chromium.launch(headless=os.environ.get("HEADLESS") == "1")
         shopper = Shopper(await browser.new_page())
         result = await Runner.run(build_agent(shopper), USER_REQUEST)
         print(result.final_output)
