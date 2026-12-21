@@ -63,7 +63,7 @@ built yet.
 
 **Check the page your agent's browser sees:** the agent is usually already on the store page, past any bot
 wall. Pass its Playwright page (sync) and PayBrake checks what that page shows instead of fetching it from the
-server. Browser Use 1.0 doesn't expose a Playwright page; see `examples/` (coming soon) for connecting over CDP.
+server. Browser Use 1.0 doesn't expose a Playwright page; [examples/](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/examples/README.md) shows how to connect over CDP, with examples for the OpenAI Agents SDK and Browser Use.
 With a Playwright page:
 
 ```python
