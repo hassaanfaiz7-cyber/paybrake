@@ -63,5 +63,10 @@ the tool. Then nothing gets paid, which is the safe way to fail.
     `paybrake_check` tool that only answered PAY / DO NOT PAY): the model never called it on its own, once
     clicked the store's cart button without it, and runs often ended early on malformed tool calls. This is why
     the example is now a hard gate. The hard-gate version is tested with the agent mocked (a real browser, the
-    real guard and the local stores) but hasn't been run live with a model yet.
+    real guard and the local stores), and live on 14 Dec (below).
+  - Live test 14 Dec (hard gate, `openai/gpt-oss-120b` on Groq): AudioHouse allow, paid through `pay_for_item`.
+    SoundMart block, not paid. BeatBazaar step_up, declined by the user, not paid. In all three the agent called
+    `pay_for_item`, never clicked a store button, and the agent's tab was the evidence. In 3 other runs the
+    agent failed before buying: gpt-oss-120b on Groq sometimes writes tool calls as text and the run ends
+    early; nothing is paid (safe failure).
   - Groq's models here are text-only, so the example turns screenshots off (`use_vision=False`) for Groq.
