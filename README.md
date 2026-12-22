@@ -16,9 +16,6 @@ tricked by hidden text on the page, and does the purchase match what the user as
 ![PayBrake demo](https://raw.githubusercontent.com/hassaanfaiz7-cyber/paybrake/main/docs/demo.gif)
 <!-- TODO: re-record docs/demo.gif for 0.2.0 (page evidence + other_offers). The current GIF shows 0.1.0. -->
 
-> Early prototype (0.2.1): tested on fictional local stores and on a small real-web holdout (see
-> [Results](https://github.com/hassaanfaiz7-cyber/paybrake#results)). Not for production use yet.
-
 ## Quickstart
 
 **1. Run the guard server** (Python 3.11+; only tested on Python 3.12, mostly on Windows):
