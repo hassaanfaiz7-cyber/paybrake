@@ -2,10 +2,12 @@
 
 Steps 1–4, the dev re-run and both holdout v3 runs are done (`realweb/REPORT-M.md`). 325 tests pass.
 
-## Waiting for you
-1. Your PC run of `realweb/evidence_local.py` (REPORT-M.md section 9). Paste back the output.
-2. Your OK on the fail-closed fix in REPORT-M.md section 8.4: an RDAP error plus an ambiguous CT answer should mark
-   the check incomplete (6 fake allows on the holdout would become step_up; 0 legit affected).
+## Done (both on main)
+1. The PC run of `realweb/evidence_local.py`: 7 and 12 December, results in REPORT-M.md section 9.
+2. The fail-closed fix in REPORT-M.md section 8.4: an RDAP error plus an ambiguous CT answer marks the check
+   incomplete (6 fake allows on the holdout become step_up; 0 legit affected).
+
+Nothing from Part M is waiting for you.
 
 ## Re-running the stats
 ```bash

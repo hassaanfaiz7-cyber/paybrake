@@ -243,7 +243,7 @@ tested against a small legit German shop. Holdout v3 adds 5 more EU legit stores
 The 8 non-German fakes are reported as their own group, so you can see how the signals do without the imprint
 advantage.
 
-## 7. Evidence-path test on your PC (pending: you run it)
+## 7. Evidence-path test on your PC (done: results in section 9)
 
 `realweb/evidence_local.py` opens **real Chrome** (`channel="chrome"`, headed, a fresh temporary profile, no
 stealth or spoofing) on:
