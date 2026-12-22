@@ -35,7 +35,8 @@ server = [
     "playwright>=1.42",
     "pyyaml>=6.0",
     "openai>=1.30",
-    "scikit-learn>=1.4",
+    # Same minor version as the one that saved detector/model/v1/vectorizer.joblib (1.9.1).
+    "scikit-learn>=1.9,<1.10",
     "lightgbm>=4.3",
     "numpy>=1.26",
     "joblib>=1.3",
