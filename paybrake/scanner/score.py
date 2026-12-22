@@ -86,7 +86,7 @@ def decide(points: int, features: dict) -> str:
         return "block"
     if _judge_only(features):
         # An LLM verdict alone never blocks: step_up. It counts toward block only when another
-        # risk signal also fired (rules decide, the LLM is one input; see CLAUDE.md).
+        # risk signal also fired (rules decide, the LLM is one input).
         other_points = points - WEIGHTS["llm_judge_injection"]
         return "block" if other_points > 0 else "step_up"
     if points >= THRESHOLDS["block_at"]:
