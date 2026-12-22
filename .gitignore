@@ -6,6 +6,8 @@ guard.db
 
 paybrake/detector/data/
 .env
+.env.*
+!.env.example
 judge_cache.db
 dist/
 build/
