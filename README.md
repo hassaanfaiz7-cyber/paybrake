@@ -63,7 +63,9 @@ built yet.
 
 **Check the page your agent's browser sees:** the agent is usually already on the store page, past any bot
 wall. Pass its Playwright page (sync) and PayBrake checks what that page shows instead of fetching it from the
-server. Browser Use 1.0 doesn't expose a Playwright page; [examples/](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/examples/README.md) shows how to connect over CDP, with examples for the OpenAI Agents SDK and Browser Use.
+server. Browser Use 1.0 doesn't expose a Playwright page;
+[examples/](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/examples/README.md) shows how to connect
+over CDP, with examples for the OpenAI Agents SDK and Browser Use.
 With a Playwright page:
 
 ```python
@@ -205,7 +207,8 @@ Lab caveats, so you can judge those numbers:
   but not done.
 - **Framework integrations.** Today it's one Python function and an HTTP API. Integrations for agent frameworks
   (MCP server, LangChain, OpenAI Agents SDK and others) are planned; examples for Browser Use and the OpenAI
-  Agents SDK are in progress.
+  Agents SDK exist and were live-tested on 14 Dec:
+  [examples/README.md](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/examples/README.md).
 - **Also:** checking that the cart matches the user's request is limited to price and the user's price limit. The
   LLM judge depends on Groq's availability (when it's slow, more purchases are paused, never allowed). The
   detector was trained mostly on one public dataset and generalises imperfectly to new wordings.
