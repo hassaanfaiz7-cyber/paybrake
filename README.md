@@ -4,7 +4,7 @@
 
 **Brakes for AI agent payments.**
 
-**Early release (0.2.1):** tested on 71 real stores (0 legit blocked) and a fictional benchmark. Not production-hardened yet.
+**Early release (0.2.1):** tested on 71 real stores (30 legit, none blocked; 41 fakes, 71% caught) and a fictional benchmark. Not production-hardened yet.
 
 An AI agent with a card can be tricked into paying a fake store, or by hidden text on a page. PayBrake is
 the last check before money moves.
