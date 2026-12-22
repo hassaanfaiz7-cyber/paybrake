@@ -14,5 +14,3 @@ build/
 *.egg-info/
 *.db
 tasks/
-.claude/
-CLAUDE.md
