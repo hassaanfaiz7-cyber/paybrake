@@ -132,7 +132,7 @@ step_up.
 - **Safe fetching.** PayBrake refuses private, internal and cloud-metadata addresses and re-checks every redirect,
   so a malicious URL can't turn it against your network.
 - **Logged.** Every decision is written with its reasons and features to a local SQLite file (`guard.db`), and is
-  readable at `GET /decisions`.
+  readable at `GET /decisions` (newest first, 50 by default; `?limit=` up to 500).
 
 Weights and thresholds live in [`paybrake/scanner/rules.yaml`](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/paybrake/scanner/rules.yaml).
 

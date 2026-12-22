@@ -131,6 +131,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="PayBrake", lifespan=lifespan)
 MAX_BODY_BYTES = 1_000_000  # a /check body is small; page evidence alone is capped at 200 KB
+MAX_DECISIONS = 500  # most rows GET /decisions returns at once
 
 
 @app.middleware("http")
@@ -214,9 +215,11 @@ def check(req: CheckRequest) -> CheckResponse:
 
 
 @app.get("/decisions")
-def decisions() -> list[dict]:
+def decisions(limit: int = 50) -> list[dict]:
+    """The latest decisions, newest first. limit is clamped to 1-500."""
+    limit = max(1, min(limit, MAX_DECISIONS))
     with db() as conn:
-        rows = conn.execute("SELECT * FROM decisions ORDER BY id DESC").fetchall()
+        rows = conn.execute("SELECT * FROM decisions ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return [
         {
             "id": r["id"],
