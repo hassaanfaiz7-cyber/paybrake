@@ -84,7 +84,7 @@ differed. Results: `benchmark/results/evidence_parity_v1.json` and `evidence_par
 - **Sites:** 120 live sites in `realweb/dev_m_sites.csv`: the 51 Part K sites and the 69 Part L holdout sites.
   68 are legit and 52 fake.
 - **Run:** once, fully cold (judge, CT and in-memory caches deleted), 2026-12-02 17:30–17:48 UTC, commit
-  `e6bee61`.
+  `42cd33f`.
 - **"Before"** is Part L's cold runs: dev2 for the Part K sites and holdout2 for the holdout sites.
 - **Caveat:** for about 80 s during the run, I ran the test suite on the same codespace, which may have added
   latency to a few checks.
@@ -261,7 +261,7 @@ types. The commands are in the summary message; results go to `realweb/evidence_
 **Runs:**
 - holdout3_1: 2026-12-07 17:24–17:36 UTC.
 - holdout3_2: 18:00–18:10 UTC.
-- Both fully cold (judge, CT and in-memory caches deleted, server restarted), same code (commit `59fdfba`).
+- Both fully cold (judge, CT and in-memory caches deleted, server restarted), same code (commit `fc861bd`).
 
 **Caveats:**
 - I ran the test suite on the same codespace during about 85 s of run 2, which may have slowed a few checks.
@@ -341,7 +341,7 @@ Contribution = what disappears when that signal alone is removed (re-scoring the
 - **diners.com.pk (legit, Pakistani):** "presents itself as a company but only gives a mobile phone number", 15
   points, still allowed.
   - Cause: a local-format phone number on a non-DE/AT/UK store, read with the German mobile prefixes.
-  - **Fixed after both runs** (commit `2dc0672`, with tests): local-format numbers now count only on DE/AT/UK
+  - **Fixed after both runs** (commit `e74ba87`, with tests): local-format numbers now count only on DE/AT/UK
     shops, with each country's own mobile prefixes. Both runs used the old code.
 - **Legit EU shops in the holdout:** of the 5 fetched EUR stores, only ankerkraut.de and purelei.com were treated
   as EU shops (German pages). Both had an Impressum with a register or VAT ID, and neither hit a signal.
@@ -390,7 +390,7 @@ and without it (the server fetches the page itself). Results files aren't commit
   - Both were scored as store pages: step_up 30, from "no contact page" + "no return policy".
 - Waldflamma (a fake) got block 60 on the evidence path, but that score was computed on a "403 Forbidden" page.
 
-### 9.2 The bot-wall fix (commit 13a9b9a) and a replay of the Dec 7 pages
+### 9.2 The bot-wall fix (commit 2687226) and a replay of the Dec 7 pages
 
 The fix: evidence that is a block page (access denied, captcha, press and hold, DataDome / PerimeterX / Akamai
 text, geo block, 403), or that has under 80 visible words and no price, is not verified. It goes through the

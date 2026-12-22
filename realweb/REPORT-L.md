@@ -17,7 +17,7 @@ lookups, LLM judge on (Groq `openai/gpt-oss-20b`), GitHub Codespaces. Every chec
 `final_checkout: true`, 4 s apart, with the cart's currency (new optional field). Each run restarts the server
 (cold in-memory caches). The persistent judge and CT caches are kept, as after a production restart, except in
 the cold runs, which delete them first.
-All four reported runs use the same code, commit `bf3be6c`. The only later change is a `COLD=1` option in the
+All four reported runs use the same code, commit `d7556e2`. The only later change is a `COLD=1` option in the
 run script (`realweb/run_at.sh`) that deletes the caches before a run.
 
 | Run | When (UTC) | Sites |
