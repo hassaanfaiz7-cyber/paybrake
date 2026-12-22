@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.1 (2026-12-22)
+
+### Added
+- **Examples** (`examples/`): Browser Use with PayBrake as a hard gate (`pay_for_item` is the only way to pay), and the
+  OpenAI Agents SDK. Live-tested on 14 December.
+
+### Changed
+- **`GET /decisions` honours `?limit=`**: 50 by default (it used to return every row), clamped to 1–500, newest first.
+- The CA bundle is loaded once at startup instead of for every HTTP client, so checks on the server path are faster.
+  Each check still has its own connections.
+- README: early-release note.
+
+### Fixed
+- **scikit-learn is pinned to 1.9.x** in the `[server]` extra, the version that saved the hidden-text model. Newer
+  versions load it with a warning that results may be invalid. scikit-learn 1.9 needs Python 3.11+, so the server
+  does too; the base client still runs on 3.10.
+- `.gitignore` covers `.env.*` (except `.env.example`).
+
 ## 0.2.0 (2026-12-13)
 
 ### Added

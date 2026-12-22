@@ -1,8 +1,10 @@
 """SSRF-safe page fetching. Every page the scanner loads must go through safe_get()."""
 import ipaddress
 import socket
+import ssl
 import time
 from dataclasses import dataclass, field
+from functools import lru_cache
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
@@ -58,10 +60,25 @@ def resolve_safe(host: str, port: int) -> str:
     return ips[0]
 
 
+@lru_cache(maxsize=1)
+def ssl_context() -> ssl.SSLContext:
+    """httpx's default TLS settings, built once: loading the CA bundle is the slow part of a new client."""
+    return httpx.create_ssl_context()
+
+
+def new_client() -> httpx.Client:
+    """A client of its own for each caller; only the SSL context is shared, never the client.
+
+    Requests go to the vetted IP, so httpx pools connections by IP, not by host name. A shared client could
+    reuse store A's open connection for store B on the same IP (common on CDNs) without checking B's certificate.
+    """
+    return httpx.Client(timeout=TIMEOUT, follow_redirects=False, verify=ssl_context())
+
+
 def safe_get(url: str, client: httpx.Client | None = None) -> FetchResult:
     own_client = client is None
     if own_client:
-        client = httpx.Client(timeout=TIMEOUT, follow_redirects=False)
+        client = new_client()
     try:
         for _ in range(MAX_REDIRECTS + 1):
             resp = _get_pinned(client, url, time.monotonic() + TIMEOUT)  # 5s per hop

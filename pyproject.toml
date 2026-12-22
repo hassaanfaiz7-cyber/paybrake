@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paybrake"
-version = "0.2.0"
+version = "0.2.1"
 description = "Brakes for AI agent payments: checks a store right before an AI agent pays."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -35,7 +35,8 @@ server = [
     "playwright>=1.42",
     "pyyaml>=6.0",
     "openai>=1.30",
-    "scikit-learn>=1.4",
+    # Same minor version as the one that saved detector/model/v1/vectorizer.joblib (1.9.1).
+    "scikit-learn>=1.9,<1.10",
     "lightgbm>=4.3",
     "numpy>=1.26",
     "joblib>=1.3",

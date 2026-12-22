@@ -26,7 +26,7 @@ from paybrake.scanner import currency, rules
 from paybrake.scanner.domain import (ct_first_seen, domain_age_days, hosted_platform, lookalike_brand,
                                      same_site, ssl_cert_age_days)
 from paybrake.scanner.evidence import PageEvidence, parse_evidence
-from paybrake.scanner.fetch import TIMEOUT, FetchError, safe_get
+from paybrake.scanner.fetch import FetchError, new_client, safe_get
 from paybrake.scanner.fixtures import benchmark_fixture
 from paybrake.scanner.merchant import imprint_link, merchant_features
 from paybrake.scanner.reference import reference_price
@@ -469,7 +469,7 @@ def _stage1(merchant_url: str, render_future=None) -> tuple[dict, dict | None, l
     target = domain_target(merchant_url)
     domain_f = None if fixture else _tasks.submit(_domain_checks, *target)
 
-    with httpx.Client(timeout=TIMEOUT, follow_redirects=False) as client:
+    with new_client() as client:
         resp, error, status = None, None, None
         try:
             resp = safe_get(merchant_url, client)

@@ -4,6 +4,8 @@
 
 **Brakes for AI agent payments.**
 
+**Early release (0.2.1):** tested on 71 real stores (30 legit, none blocked; 41 fakes, 71% caught) and a fictional benchmark. Not production-hardened yet.
+
 An AI agent with a card can be tricked into paying a fake store, or by hidden text on a page. PayBrake is
 the last check before money moves.
 
@@ -14,12 +16,9 @@ tricked by hidden text on the page, and does the purchase match what the user as
 ![PayBrake demo](https://raw.githubusercontent.com/hassaanfaiz7-cyber/paybrake/main/docs/demo.gif)
 <!-- TODO: re-record docs/demo.gif for 0.2.0 (page evidence + other_offers). The current GIF shows 0.1.0. -->
 
-> Early prototype (0.2.0): tested on fictional local stores and on a small real-web holdout (see
-> [Results](https://github.com/hassaanfaiz7-cyber/paybrake#results)). Not for production use yet.
-
 ## Quickstart
 
-**1. Run the guard server** (Python 3.10+; only tested on Python 3.12, mostly on Windows):
+**1. Run the guard server** (Python 3.11+; only tested on Python 3.12, mostly on Windows):
 
 ```bash
 pip install "paybrake[server]"
@@ -132,7 +131,7 @@ step_up.
 - **Safe fetching.** PayBrake refuses private, internal and cloud-metadata addresses and re-checks every redirect,
   so a malicious URL can't turn it against your network.
 - **Logged.** Every decision is written with its reasons and features to a local SQLite file (`guard.db`), and is
-  readable at `GET /decisions`.
+  readable at `GET /decisions` (newest first, 50 by default; `?limit=` up to 500).
 
 Weights and thresholds live in [`paybrake/scanner/rules.yaml`](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/paybrake/scanner/rules.yaml).
 

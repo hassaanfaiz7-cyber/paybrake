@@ -6,5 +6,5 @@ The top-level package stays lightweight (client only); the server lives in paybr
 from paybrake.client import guard_checkout, guard_checkout_async
 from paybrake.evidence import collect_evidence
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 __all__ = ["guard_checkout", "guard_checkout_async", "collect_evidence", "__version__"]

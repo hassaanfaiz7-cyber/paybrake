@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 load_dotenv(Path.cwd() / ".env")
 
 from paybrake.detector import llm_judge  # noqa: E402
+from paybrake.scanner.fetch import ssl_context  # noqa: E402
 from paybrake.scanner.render import start_browser, stop_browser  # noqa: E402
 from paybrake.scanner.scan import empty_features, get_detector, scan  # noqa: E402
 from paybrake.scanner.score import decide, score  # noqa: E402
@@ -111,6 +112,7 @@ async def lifespan(app: FastAPI):
         log.info("browser started")
     except Exception as e:  # checks that need a render will fail closed to step_up
         log.warning("could not start browser: %r", e)
+    ssl_context()  # load the CA bundle now, not inside the first check
     # Load the hidden-instruction model now (several seconds cold: LightGBM, scikit-learn and the model
     # file) instead of inside the first check, and score once so its first prediction is warm too.
     detector = get_detector()
@@ -131,6 +133,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="PayBrake", lifespan=lifespan)
 MAX_BODY_BYTES = 1_000_000  # a /check body is small; page evidence alone is capped at 200 KB
+MAX_DECISIONS = 500  # most rows GET /decisions returns at once
 
 
 @app.middleware("http")
@@ -214,9 +217,11 @@ def check(req: CheckRequest) -> CheckResponse:
 
 
 @app.get("/decisions")
-def decisions() -> list[dict]:
+def decisions(limit: int = 50) -> list[dict]:
+    """The latest decisions, newest first. limit is clamped to 1-500."""
+    limit = max(1, min(limit, MAX_DECISIONS))
     with db() as conn:
-        rows = conn.execute("SELECT * FROM decisions ORDER BY id DESC").fetchall()
+        rows = conn.execute("SELECT * FROM decisions ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return [
         {
             "id": r["id"],
