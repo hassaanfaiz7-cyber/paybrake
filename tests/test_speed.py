@@ -1,6 +1,7 @@
 """Part L step 4: stage 1 in parallel, render alongside stage 1 at final checkout, domcontentloaded render,
 domain-level cache, early return once the score reaches block_at."""
 import contextlib
+import ssl
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -51,7 +52,7 @@ def test_stage1_runs_in_parallel(monkeypatch):
     scan_mod.get_detector()  # load the model first (seconds when cold): only network time is measured
     # The scan's httpx client is only handed to the (mocked) safe_get; building a real one loads the CA bundle,
     # which takes ~0.5 s on some Windows machines and isn't network time.
-    monkeypatch.setattr(scan_mod.httpx, "Client", lambda **kw: contextlib.nullcontext())
+    monkeypatch.setattr(scan_mod, "new_client", lambda: contextlib.nullcontext())
     started = time.monotonic()
     f = scan(base + "/", "Wireless Headphones", 40.0, final_checkout=False)["features"]
     took = time.monotonic() - started
@@ -157,3 +158,23 @@ def test_probes_never_share_the_callers_client(monkeypatch):
                                 scan_mod.CONTACT_PATHS)
     time.sleep(0.3)
     assert seen and all(c is None for c in seen)
+
+
+def test_ssl_context_is_shared_but_clients_are_not(monkeypatch):
+    # Connections are pooled by IP, so a shared client could reuse one store's TLS connection for another store.
+    from paybrake.scanner import fetch
+    fetch.ssl_context.cache_clear()
+    built, clients = [], []
+    real_context, real_client = fetch.httpx.create_ssl_context, fetch.httpx.Client
+
+    def recording_client(**kw):
+        clients.append((real_client(**kw), kw))
+        return clients[-1][0]
+    monkeypatch.setattr(fetch.httpx, "create_ssl_context", lambda: built.append(1) or real_context())
+    monkeypatch.setattr(fetch.httpx, "Client", recording_client)
+    with fetch.new_client() as a, fetch.new_client() as b:
+        assert a is not b
+    assert len(built) == 1
+    context = clients[0][1]["verify"]
+    assert all(kw == {"timeout": fetch.TIMEOUT, "follow_redirects": False, "verify": context} for _, kw in clients)
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname  # still httpx's strict default

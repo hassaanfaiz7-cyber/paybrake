@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 load_dotenv(Path.cwd() / ".env")
 
 from paybrake.detector import llm_judge  # noqa: E402
+from paybrake.scanner.fetch import ssl_context  # noqa: E402
 from paybrake.scanner.render import start_browser, stop_browser  # noqa: E402
 from paybrake.scanner.scan import empty_features, get_detector, scan  # noqa: E402
 from paybrake.scanner.score import decide, score  # noqa: E402
@@ -111,6 +112,7 @@ async def lifespan(app: FastAPI):
         log.info("browser started")
     except Exception as e:  # checks that need a render will fail closed to step_up
         log.warning("could not start browser: %r", e)
+    ssl_context()  # load the CA bundle now, not inside the first check
     # Load the hidden-instruction model now (several seconds cold: LightGBM, scikit-learn and the model
     # file) instead of inside the first check, and score once so its first prediction is warm too.
     detector = get_detector()
