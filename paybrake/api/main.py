@@ -37,6 +37,7 @@ _scan_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="scan")
 DB_PATH = Path(env("DB") or Path.cwd() / "guard.db")
 
 BLOCKLIST = {"scamshop.test", "fakedeals.test"}
+NO_RISK_REASON = "No risk signals found and the price is within your limit."
 
 
 class Cart(BaseModel):
@@ -195,7 +196,7 @@ def check(req: CheckRequest) -> CheckResponse:
 
     reasons = hard_reasons + result["signals"]
     if not reasons:
-        reasons.append("No risk signals found and the price is within your limit.")
+        reasons.append(NO_RISK_REASON)
 
     with db() as conn:
         conn.execute(
