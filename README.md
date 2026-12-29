@@ -106,6 +106,7 @@ else:                                             # "block"
 `paybrake scan` runs every store in a text file through the same check as `POST /check`, one at a time, and writes a
 Markdown report to read or send and a JSON file with full details. Put one URL per line; blank lines and lines
 starting with `#` are skipped.
+`https://` is optional: `shop.example` is checked as `https://shop.example`.
 
 ```bash
 paybrake scan stores.txt          # --out DIR for another folder, --pause SECONDS between stores (default 3)

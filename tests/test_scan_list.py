@@ -83,13 +83,49 @@ def test_unusable_file_is_an_error_and_writes_nothing(tmp_path, content):
     assert not (tmp_path / "out").exists()
 
 
-@pytest.mark.parametrize("line", ["ftp://a.example/", "file:///etc/passwd", "javascript:alert(1)", "a.example", "https://",
+@pytest.mark.parametrize("line", ["ftp://a.example/", "file:///etc/passwd", "javascript:alert(1)", "https://",
+                                  "mailto:me@a.example", "me@a.example", "first.last@a.example", "javascript:a.b(1)",
+                                  "C:\\stores\\list.txt", "C:/stores/list.txt", "/etc/nginx.conf", "./a.example",
+                                  "../a.example", "stores/list.txt", "\\\\server.example\\share", "//a.example/",
+                                  "nike", "localhost", "localhost:8000", "3.14", "a..example", ".example", "a.example:x",
+                                  "a.example:99999", "a.example:443@b.example", "a.example and more", "a.example b.example",
                                   "http://[bad", "http://a.example:99999/", "https://a.example/ and more", "not a url"])
 def test_bad_url_is_not_checked_and_never_reaches_the_check(monkeypatch, line):
     monkeypatch.setattr(api_main, "run_check", lambda req: pytest.fail("a bad URL must not be checked"))
     store = scan_list.check_store(line)
     assert (store["result"], store["status"], store["points"]) == ("step_up", "not_checked", None)
     assert store["why_not_checked"] == "not a web address"
+
+
+@pytest.mark.parametrize("line, url", [
+    ("nike.com", "https://nike.com"),
+    ("www.nike.com/shoes", "https://www.nike.com/shoes"),
+    ("nike.com:443", "https://nike.com:443"),
+    ("nike.com?u=http://b.example/", "https://nike.com?u=http://b.example/"),
+    ("m\u00fcller.example/", "https://m\u00fcller.example/"),
+    ("http://nike.com/", "http://nike.com/"),
+    ("HTTPS://nike.com/", "HTTPS://nike.com/"),
+])
+def test_https_is_added_when_the_scheme_is_missing(monkeypatch, line, url):
+    fake_scan(monkeypatch)
+    store = scan_list.check_store(line)
+    assert (store["url"], store["result"]) == (url, "allow")
+    assert last_decision()["request"]["merchant_url"] == url  # the check got the full address
+    assert f"`{url}`" in scan_list.markdown_report([store], 1, "2026-12-29")
+
+
+def test_http_is_not_tried_when_https_fails(monkeypatch):
+    seen = []
+
+    def fail(url, *args, **kwargs):
+        seen.append(url)
+        raise FetchError(SECRET, "transport")
+    monkeypatch.setattr(scan_mod, "safe_get", fail)
+    monkeypatch.setattr(scan_mod, "render_page", fail)
+    monkeypatch.setattr(scan_mod, "_domain_checks", lambda *a: ({}, []))
+    store = scan_list.check_store("a.example/shop")
+    assert set(seen) == {"https://a.example/shop"}
+    assert (store["result"], store["why_not_checked"]) == ("step_up", "the page did not load (connection error)")
 
 
 # --- The shared check ---
@@ -139,11 +175,14 @@ def test_store_that_fails_to_load(server, allow_local):
 
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1/", "http://localhost:8000/", "http://10.0.0.1/", "http://[::1]/",
-                                 "http://169.254.169.254/latest/meta-data/"])
+                                 "http://169.254.169.254/latest/meta-data/", "10.0.0.1", "10.0.0.1:8080/admin",
+                                 "192.168.1.1/", "127.0.0.1:8000", "169.254.169.254/latest/meta-data/"])
 def test_local_and_private_addresses_are_refused(no_local, url):
     store = scan_list.check_store(url)
     assert (store["result"], store["status"]) == ("step_up", "not_checked")
     assert store["why_not_checked"] == "private address, not allowed"
+    assert last_decision()["request"]["merchant_url"] == store["url"]  # refused by the check itself
+    assert store["url"].startswith(("http://", "https://"))
 
 
 def test_local_server_gets_no_request(server, no_local, monkeypatch):

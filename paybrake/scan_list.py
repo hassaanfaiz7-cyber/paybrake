@@ -8,6 +8,7 @@ Text from store pages is hostile. The Markdown report defuses it (md_text, md_co
 anywhere or acted on.
 """
 import asyncio
+import ipaddress
 import json
 import logging
 import re
@@ -58,6 +59,25 @@ def read_list(path: Path) -> list[str]:
     """The non-blank lines that aren't # comments. utf-8-sig: Notepad may add a byte order mark."""
     lines = (line.strip() for line in path.read_text(encoding="utf-8-sig").split("\n"))
     return [line for line in lines if line and not line.startswith("#")]
+
+
+# A line that starts with a host name with a dot in it, maybe with a port: nike.com, www.nike.com/shoes, nike.com:443.
+# Not an e-mail address (user.name@...), mailto:, a Windows path or a plain word.
+BARE_HOST = re.compile(r"((?:\w[\w-]*\.)+\w[\w-]*)\.?(?::\d+)?(?=[/?#]|$)")
+
+
+def with_scheme(line: str) -> str:
+    """The line with https:// in front if it is an address without a scheme, else the line as it is."""
+    match = BARE_HOST.match(line)
+    if not match:
+        return line
+    host = match.group(1)
+    if host.rsplit(".", 1)[1].isdigit():  # "3.14" is a number, not a host; 10.0.0.1 is an address (the check refuses it)
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            return line
+    return "https://" + line
 
 
 def is_web_address(url: str) -> bool:
@@ -145,6 +165,7 @@ def _not_checked(url: str, why: str, response: api.CheckResponse | None = None) 
 
 
 def _check(url: str) -> tuple[dict, Exception | None]:
+    url = with_scheme(url)
     if not is_web_address(url):
         return _not_checked(url, NOT_A_WEB_ADDRESS), None
     try:
