@@ -156,6 +156,12 @@ def domain_of(url: str) -> str:
 
 @app.post("/check", response_model=CheckResponse)
 def check(req: CheckRequest) -> CheckResponse:
+    return run_check(req)[0]
+
+
+def run_check(req: CheckRequest) -> tuple[CheckResponse, Exception | None]:
+    """The whole check. Also returns why the store couldn't be checked (FetchError, BotWall, a timeout or a crash),
+    for `paybrake scan`; that is never part of the response or the evidence log."""
     started = time.perf_counter()
     check_id = uuid.uuid4().hex[:8]
     log.info("check %s START %s", check_id, req.merchant_url)
@@ -181,12 +187,14 @@ def check(req: CheckRequest) -> CheckResponse:
         future = _scan_pool.submit(scan, req.merchant_url, req.cart.item, req.cart.price, req.final_checkout,
                                    deadline=deadline, currency_code=req.currency, **optional)
         result = future.result(timeout=max(0.0, CHECK_DEADLINE_S - (time.perf_counter() - started)))
-    except FutureTimeout:  # fail closed: a timed-out check must never allow
-        timed_out = True
+        load_error = result.get("load_error")
+    except FutureTimeout as e:  # fail closed: a timed-out check must never allow
+        timed_out, load_error = True, e
         log.warning("check %s TIMED OUT after %.0f s on %s; answering step_up (the scan continues in the "
                     "background)", check_id, CHECK_DEADLINE_S, req.merchant_url)
         result = {"features": empty_features() | {"verification_incomplete": True}, "signals": ["Check timed out."]}
-    except Exception:  # fail closed: a scanner crash must never allow
+    except Exception as e:  # fail closed: a scanner crash must never allow
+        load_error = e
         log.exception("scanner error for %s", req.merchant_url)
         features = empty_features() | {"verification_incomplete": True}
         result = {"features": features, "signals": ["Could not fully verify this store."]}
@@ -214,7 +222,8 @@ def check(req: CheckRequest) -> CheckResponse:
     log.info("check %s END %s -> %s (score %d) in %.2fs",
              check_id, req.merchant_url, decision, points, time.perf_counter() - started)
     judge = "enabled" if llm_judge.available() else "disabled"
-    return CheckResponse(decision=decision, score=points, reasons=reasons, features=features, judge=judge)
+    response = CheckResponse(decision=decision, score=points, reasons=reasons, features=features, judge=judge)
+    return response, load_error
 
 
 @app.get("/decisions")

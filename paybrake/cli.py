@@ -50,13 +50,20 @@ def setup() -> int:
     return 0
 
 
+def quiet_logs() -> None:
+    """One progress line per store is enough; the report says what went wrong."""
+    logging.getLogger("paybrake").setLevel(logging.WARNING)
+    logging.getLogger("paybrake.scanner").setLevel(logging.ERROR)
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
+
+
 def scan(file: str, out: str, pause: float) -> int:
     try:
         from paybrake import scan_list
     except ImportError:
         print(SERVER_HINT, file=sys.stderr)
         return 1
-    logging.getLogger("paybrake").setLevel(logging.WARNING)  # one progress line per store is enough
+    quiet_logs()
     return scan_list.run(Path(file), Path(out), pause)
 
 

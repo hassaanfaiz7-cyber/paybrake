@@ -16,7 +16,8 @@ MAX_BYTES = 8 * 1024 * 1024  # Part L: raised from 2 MB (big brand pages, e.g. S
 
 
 class FetchError(Exception):
-    """kind: dns / refused (SSRF rule) / unsupported / timeout / read_timeout / too_large / transport / redirects."""
+    """kind: dns / refused (SSRF rule) / unsupported / timeout / read_timeout / too_large / transport / redirects / http
+    (an error status)."""
 
     def __init__(self, message: str, kind: str | None = None):
         super().__init__(message)

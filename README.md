@@ -101,17 +101,21 @@ else:                                             # "block"
     stop(result["reasons"])
 ```
 
-**Check a list of stores:** put one store URL per line in a text file (blank lines and lines starting with `#` are
-skipped), then run:
+## Scan a list of stores
+
+`paybrake scan` runs every store in a text file through the same check as `POST /check`, one at a time, and writes a
+Markdown report to read or send and a JSON file with full details. Put one URL per line; blank lines and lines
+starting with `#` are skipped.
 
 ```bash
 paybrake scan stores.txt          # --out DIR for another folder, --pause SECONDS between stores (default 3)
 ```
 
-It needs the `[server]` extra, but no running server. Every URL goes through the same check as `POST /check`, one at a
-time, and is logged to `guard.db`. You get two files, `paybrake-scan-<time>.md` (a report to read or send) and
-`paybrake-scan-<time>.json` (full details). There is no purchase in a scan, so the price and limit checks are skipped.
-A store that can't be checked is counted as **failed** and its result is step_up, never allow.
+It needs the `[server]` extra, but no running server. There is no purchase in a scan, so the price and limit checks are
+skipped.
+
+**Sites that block automated visits can't be checked this way**, because PayBrake doesn't try to get around the block.
+The report lists them under "Could not be checked", with the reason. Treat them as step_up; they are never allow.
 
 ## How a decision is made
 
