@@ -116,6 +116,7 @@ skipped.
 
 **Sites that block automated visits can't be checked this way**, because PayBrake doesn't try to get around the block.
 The report lists them under "Could not be checked", with the reason. Treat them as step_up; they are never allow.
+If every store says "the web address could not be found", check your internet connection and run the scan again.
 
 ## How a decision is made
 

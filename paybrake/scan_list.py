@@ -33,10 +33,11 @@ RESULTS = ("allow", "step_up", "block")
 NOT_CHECKED = "not_checked"
 BLOCKS_VISITS = "the site blocks automated visits"
 NOT_A_WEB_ADDRESS = "not a web address"
+NOT_FOUND = "the web address could not be found"
 UNKNOWN = "could not be checked, unknown reason"
 # FetchError.kind -> the reason in the report.
 FETCH_REASONS = {
-    "dns": "the web address does not exist",
+    "dns": NOT_FOUND,
     "refused": "private address, not allowed",
     "unsupported": NOT_A_WEB_ADDRESS,  # the store redirected to one
     "timeout": "the page did not load (timeout)",
@@ -230,6 +231,13 @@ def summary_line(stores: list[dict]) -> str:
     return line
 
 
+def offline_line(stores: list[dict]) -> str | None:
+    """A failed name lookup looks the same when our own connection is down: say so if every store failed that way."""
+    if stores and all(s["why_not_checked"] == NOT_FOUND for s in stores):
+        return "No store address could be found. Check your internet connection and run the scan again."
+    return None
+
+
 def run_notes(stores: list[dict]) -> list[str]:
     """What the reader must know about the whole run."""
     notes = [PRICE_NOTE]
@@ -245,7 +253,9 @@ def run_notes(stores: list[dict]) -> list[str]:
 
 def markdown_report(stores: list[dict], total: int, started: str) -> str:
     counts = summary(stores)
-    lines = ["# PayBrake store scan", "", summary_line(stores), "", f"Started {started}.", ""]
+    offline = offline_line(stores)
+    lines = ["# PayBrake store scan", ""] + ([f"**{offline}**", ""] if offline else [])
+    lines += [summary_line(stores), "", f"Started {started}.", ""]
     if len(stores) < total:
         left = total - len(stores)
         lines += [f"**This scan is not complete: {left} more {'store is' if left == 1 else 'stores are'} on the list.**", ""]
@@ -322,6 +332,8 @@ def run(path: Path, out_dir: Path, pause: float = PAUSE_S) -> int:
         save([])  # fail now, not after the first check, if the folder can't be written
         with guard_running():
             stores = scan_stores(urls, pause, on_result)
+        if offline_line(stores):
+            print(f"[PAYBRAKE] {offline_line(stores)}")
         print(f"[PAYBRAKE] {summary_line(stores)}")
     except OSError as e:
         print(f"[PAYBRAKE] can't write the report in {out_dir} ({type(e).__name__})")

@@ -3,6 +3,7 @@ import json
 import re
 import threading
 import time
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
@@ -174,7 +175,7 @@ REASONS = [
     (FetchError(SECRET, "http"), "the page did not load (HTTP error)"),
     (FetchError(SECRET, "too_large"), "the page did not load (page too large)"),
     (FetchError(SECRET, "redirects"), "the page did not load (too many redirects)"),
-    (FetchError(SECRET, "dns"), "the web address does not exist"),
+    (FetchError(SECRET, "dns"), "the web address could not be found"),
     (FetchError(SECRET, "refused"), "private address, not allowed"),
     (FetchError(SECRET, "unsupported"), "not a web address"),
     (FetchError(SECRET, "a new kind"), "could not be checked, unknown reason"),
@@ -198,7 +199,7 @@ def test_each_reason_is_reported_and_never_allows(monkeypatch, error, why):
     assert SECRET not in report + scan_list.json_report([store], 1, "2026-12-29")
 
 
-@pytest.mark.parametrize("kind, why", [("dns", "the web address does not exist"), ("refused", "private address, not allowed"),
+@pytest.mark.parametrize("kind, why", [("dns", "the web address could not be found"), ("refused", "private address, not allowed"),
                                        ("timeout", "the page did not load (timeout)"),
                                        ("transport", "the page did not load (connection error)"),
                                        ("a new kind", "could not be checked, unknown reason")])
@@ -236,6 +237,27 @@ def test_warning_signs_found_before_a_bot_wall_are_kept(monkeypatch):
     store = scan_list.check_store("https://a.example/")
     assert store["status"] == "not_checked" and store["reasons"] == ["Page uses pressure tactics"]
     assert "Found before the site blocked the check" in scan_list.markdown_report([store], 1, "2026-12-29")
+
+
+@pytest.mark.parametrize("found, offline", [((), True), (("b.example",), False)])
+def test_offline_line_only_when_no_address_is_found(monkeypatch, tmp_path, capsys, found, offline):
+    def scan(url, *args, **kwargs):
+        error = FetchError(SECRET, "http" if any(host in url for host in found) else "dns")
+        return {"features": empty_features(), "signals": [], "load_error": error}
+    monkeypatch.setattr(api_main, "scan", scan)
+    monkeypatch.setattr(scan_list, "guard_running", nullcontext)  # no browser or model needed
+    f = tmp_path / "stores.txt"
+    f.write_text("https://a.example/\nhttps://b.example/\n", encoding="utf-8")
+    assert scan_list.run(f, tmp_path / "out", pause=0) == 0
+    json_path, md_path = sorted((tmp_path / "out").iterdir())
+    report, terminal = md_path.read_text("utf-8"), capsys.readouterr().out
+    line = "No store address could be found. Check your internet connection and run the scan again."
+    assert (line in report, line in terminal) == (offline, offline)
+    if offline:
+        assert report.splitlines()[2] == f"**{line}**"  # right under the title
+    assert "a.example/: the web address could not be found" in terminal
+    stores = json.loads(json_path.read_text("utf-8"))["stores"]
+    assert [(s["result"], s["status"]) for s in stores] == [("step_up", "not_checked")] * 2
 
 
 def test_summary_line_wording():
