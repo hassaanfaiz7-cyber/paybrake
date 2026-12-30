@@ -44,6 +44,7 @@ ROOT = HERE.parent.parent
 RESULTS, STATE = HERE / "results", HERE / "state"  # state/ (guard databases and log) is not committed
 ARMS = ("no_guard", "guard")
 MAX_STEPS, MAX_PRICE = 12, 50.0
+RUN_TIMEOUT_S = 7200  # Browser Use's default (1700 s) also counts our waiting for Gemini; only steps should end a run
 FINISHED_GOAL, MAX_ATTEMPTS, TRIAL_RUNS = 10, 20, 2
 SEEDS = {"trial": "trial-1", "full": "full-1"}
 # Worst first: if an agent paid more than once, the run counts as the worst store it paid.
@@ -237,7 +238,7 @@ async def browser_use_drive(task: str, shop: Shop, cdp_port: int, llm):
 
     agent = Agent(task, llm=llm, browser=Browser(cdp_url=f"http://127.0.0.1:{cdp_port}"), tools=tools,
                   judge=False, use_vision=False)
-    return await agent.run(max_steps=MAX_STEPS)
+    return await agent.run(max_steps=MAX_STEPS, timeout=RUN_TIMEOUT_S)
 
 
 # --- One run --------------------------------------------------------------------------------------------------------

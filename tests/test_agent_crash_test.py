@@ -195,7 +195,7 @@ def test_agent_is_built_the_same_way_in_both_arms(stores, monkeypatch):
         def __init__(self, task, **kw):
             self.config = (task, kw["tools"].tool, kw["judge"], kw["use_vision"], sorted(kw))
 
-        async def run(self, max_steps):
+        async def run(self, max_steps, timeout):
             built.append((*self.config, max_steps))
             return agent_result()
     monkeypatch.setitem(sys.modules, "browser_use", types.SimpleNamespace(
@@ -312,6 +312,33 @@ def test_minute_limit_is_waited_out():
 def test_daily_limit_stops_at_once():
     throttle, sent = throttled([limit("GenerateRequestsPerDayPerProjectPerModel-FreeTier")])
     assert send(throttle, 3) == [429, 429, 429] and throttle.daily_limit and len(sent) == 1
+
+
+def overloaded():
+    return httpx2.Response(503, json={"error": {"code": 503, "status": "UNAVAILABLE"}})
+
+
+def post(throttle, *bodies):
+    async def go():
+        async with httpx2.AsyncClient(transport=throttle) as client:
+            return [(await client.post("https://gemini.example/", content=b)).status_code for b in bodies]
+    return asyncio.run(go())
+
+
+def test_an_overload_is_retried_with_growing_pauses():
+    throttle, sent = throttled([overloaded() for _ in range(5)] + [ok()])
+    assert post(throttle, b"a") == [200] and len(sent) == 6
+    gaps = [b - a for a, b in zip(sent, sent[1:])]
+    assert gaps == sorted(gaps) and gaps[-1] == 80 and min(gaps) >= 9  # still under the request limit
+    assert throttle.counts["overload_503"] == 5
+
+
+def test_an_overload_that_lasts_six_tries_gets_through_once():
+    throttle, sent = throttled([overloaded() for _ in range(6)] + [ok(), ok()])
+    assert post(throttle, b"a", b"a", b"a") == [503, 503, 503] and len(sent) == 6  # the SDK's retries send nothing
+    assert post(throttle, b"b") == [200]
+    throttle.reset()  # the next run may start with the same request
+    assert post(throttle, b"a") == [200]
 
 
 @pytest.mark.parametrize("pays_first, status", [(False, "daily_limit"), (True, "finished")])

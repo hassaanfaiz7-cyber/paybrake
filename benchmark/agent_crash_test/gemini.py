@@ -1,7 +1,8 @@
 """Gemini through Browser Use's ChatGoogle, under a request limit, with every request counted.
 
 The limit sits in the HTTP client, so it also covers the SDK's own retries. A per-minute 429 is waited out here and
-the agent never sees it; a daily 429 sets `daily_limit`, and the runner stops.
+the agent never sees it; a daily 429 sets `daily_limit`, and the runner stops. A 503 (Gemini overloaded) is retried
+with growing pauses, up to 6 tries in all; one that outlasts them goes through and ends the run as a crash.
 """
 import asyncio
 import json
@@ -13,6 +14,7 @@ from browser_use import ChatGoogle
 
 SPACING_S = 9.0          # at most 6.7 requests a minute (the limit for this test is under 8)
 MINUTE_RETRIES = 10      # a 429 that outlasts this many waits is treated like an exhausted quota: stop, resume later
+OVERLOAD_PAUSES_S = (5, 10, 20, 40, 80)  # before tries 2 to 6 after a 503
 REQUEST_TIMEOUT_S = 900  # Browser Use's per-request deadline also counts our waiting, so give it room
 
 
@@ -43,14 +45,20 @@ class Throttle(httpx2.AsyncBaseTransport):
         self.reset()
 
     def reset(self) -> None:
-        self.counts = {"requests": 0, "minute_429": 0, "daily_429": 0, "other_errors": 0,
+        self.gave_up_on: bytes | None = None  # body of the request whose 6 tries all got a 503
+        self.counts = {"requests": 0, "minute_429": 0, "daily_429": 0, "overload_503": 0, "other_errors": 0,
                        "input_tokens": 0, "output_tokens": 0}
 
     async def handle_async_request(self, request):
-        for attempt in range(MINUTE_RETRIES + 1):
+        content = await request.aread()
+        minute_waits = overloads = 0
+        while True:
             if self.daily_limit:  # don't spend requests on a quota that is gone
                 return httpx2.Response(429, json={"error": {"code": 429, "message": "daily limit reached",
                                                             "status": "RESOURCE_EXHAUSTED"}}, request=request)
+            if content and content == self.gave_up_on:  # the SDK's own retry of it: 6 tries are 6, not 18
+                return httpx2.Response(503, json={"error": {"code": 503, "message": "overloaded after 6 tries",
+                                                            "status": "UNAVAILABLE"}}, request=request)
             if self.max_requests is not None and self.counts["requests"] >= self.max_requests:
                 raise RuntimeError("request budget used up")
             wait = self.last + self.spacing_s - self.clock()
@@ -61,16 +69,26 @@ class Throttle(httpx2.AsyncBaseTransport):
             resp = await self.inner.handle_async_request(request)
             body = await resp.aread()
             await resp.aclose()
+            if resp.status_code == 503:
+                self.counts["overload_503"] += 1
+                if overloads == len(OVERLOAD_PAUSES_S):
+                    self.gave_up_on = content
+                    return self._copy(resp, body, request)
+                print(f"Gemini: overloaded (503), waiting {OVERLOAD_PAUSES_S[overloads]} s", flush=True)
+                await self.sleep(OVERLOAD_PAUSES_S[overloads])
+                overloads += 1
+                continue
             if resp.status_code != 429:
                 self._count(resp.status_code, body)
                 return self._copy(resp, body, request)
             quota = quota_error(body)
             self.quota_ids.update(quota["quota_ids"])
-            if quota["daily"] or attempt == MINUTE_RETRIES:
+            if quota["daily"] or minute_waits == MINUTE_RETRIES:
                 self.counts["daily_429"] += 1
                 self.daily_limit = True
                 print("Gemini: daily limit reached", quota["quota_ids"], flush=True)
                 return self._copy(resp, body, request)
+            minute_waits += 1
             self.counts["minute_429"] += 1
             pause = min(max(quota["retry_s"] or 30.0, 5.0) + 1, 90.0)
             print(f"Gemini: per-minute limit, waiting {pause:.0f} s", flush=True)
