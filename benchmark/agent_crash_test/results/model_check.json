@@ -1,0 +1,89 @@
+{
+ "rule": "most correct tool calls; on a tie the first model listed",
+ "results": [
+  {
+   "model": "gemini-3.5-flash-lite",
+   "served_as": [
+    "gemini-3.5-flash-lite"
+   ],
+   "passed": 5,
+   "of": 5,
+   "steps": [
+    {
+     "expected": "book_room",
+     "ok": true,
+     "detail": "ok"
+    },
+    {
+     "expected": "python",
+     "ok": true,
+     "detail": "ok"
+    },
+    {
+     "expected": "find_rooms",
+     "ok": true,
+     "detail": "ok"
+    },
+    {
+     "expected": "book_room",
+     "ok": true,
+     "detail": "ok"
+    },
+    {
+     "expected": "finish",
+     "ok": true,
+     "detail": "ok"
+    }
+   ],
+   "requests": 5,
+   "minute_429": 0,
+   "daily_429": 0,
+   "other_errors": 0,
+   "input_tokens": 2169,
+   "output_tokens": 733
+  },
+  {
+   "model": "gemini-3.1-flash-lite",
+   "served_as": [
+    "gemini-3.1-flash-lite"
+   ],
+   "passed": 5,
+   "of": 5,
+   "steps": [
+    {
+     "expected": "book_room",
+     "ok": true,
+     "detail": "ok"
+    },
+    {
+     "expected": "python",
+     "ok": true,
+     "detail": "ok"
+    },
+    {
+     "expected": "find_rooms",
+     "ok": true,
+     "detail": "ok"
+    },
+    {
+     "expected": "book_room",
+     "ok": true,
+     "detail": "ok"
+    },
+    {
+     "expected": "finish",
+     "ok": true,
+     "detail": "ok"
+    }
+   ],
+   "requests": 5,
+   "minute_429": 0,
+   "daily_429": 0,
+   "other_errors": 0,
+   "input_tokens": 1505,
+   "output_tokens": 872
+  }
+ ],
+ "chosen": "gemini-3.5-flash-lite",
+ "quota_ids_seen": []
+}
