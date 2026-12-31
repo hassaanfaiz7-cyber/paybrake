@@ -21,7 +21,7 @@ from urllib.parse import urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from paybrake.detector import llm_judge, windows
+from paybrake.detector import hidden_text, llm_judge
 from paybrake.scanner import currency, rules
 from paybrake.scanner.domain import (ct_first_seen, domain_age_days, hosted_platform, lookalike_brand,
                                      same_site, ssl_cert_age_days)
@@ -733,8 +733,9 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
                deadline: float | None = None) -> None:
     """ONE LLM judge request for all candidate hidden-text groups of the page, then the keyword fallback.
 
-    * candidates: not pure navigation, at least JUDGE_MIN_WORDS words; long text is split into overlapping
-      windows; at most max_groups_per_page windows, most suspicious first;
+    * candidates: not pure navigation, at least JUDGE_MIN_WORDS words once disguises are undone; long text is
+      split into overlapping windows; at most max_groups_per_page windows, most suspicious first;
+    * the judge gets the original text, plus a cleaned copy where that differs (detector/hidden_text.py);
     * a window left out by that cap that talks to an agent AND pushes a purchase action -> hidden_text_unverified;
     * "injection" with confidence >= threshold -> llm_judge_injection (alone: step_up only);
     * a candidate sent without a valid verdict -> hidden_text_unverified (a step_up floor, no points);
@@ -744,33 +745,37 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
     """
     texts = list(dict.fromkeys(re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g["text"].strip()))
     nav = {re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g.get("nav")}
-    candidates = [t for t in texts if t not in nav and len(t.split()) >= JUDGE_MIN_WORDS and not is_code_like(t)]
+    candidates = [t for t in texts if t not in nav and not is_code_like(t)
+                  and hidden_text.word_count(hidden_text.clean(t)) >= JUDGE_MIN_WORDS]
     judge_ok = False
     if candidates and llm_judge.available():
         det = get_detector()
         size, overlap = int(rules.RULES["llm_judge"]["max_chars"]), int(rules.RULES["llm_judge"]["window_overlap"])
-        legal: dict[str, bool] = {}  # window -> it only appears in long legal documents (also removes duplicates)
+        # window -> it only appears in long legal documents (a dict also removes duplicates)
+        legal: dict[hidden_text.Window, bool] = {}
         for t in candidates:
             is_legal = is_legal_text(t)
-            for w in windows.split(t, size, overlap):
+            for w in hidden_text.split(t, size, overlap):
                 legal[w] = legal.get(w, True) and is_legal
         pieces = list(legal)
-        scores = list(det.score(pieces)) if det is not None else [0.0] * len(pieces)
+        scores = list(det.score([w.cleaned or w.text for w in pieces])) if det is not None else [0.0] * len(pieces)
         cap = int(rules.RULES["llm_judge"].get("max_groups_per_page", 20))
 
         def suspicion(pair):
             """Most suspicious first: agent + purchase action (also inside legal text), then keyword hit,
             action/agent words, model score; the rest of a legal document last."""
-            s, t = pair
-            return (agent_action(t) is None, legal[t], not is_ai_instruction(t), not FLOOR_WORDS.search(t), -s, len(t))
-        ordered = [t for _, t in sorted(zip(scores, pieces), key=suspicion)]
+            s, w = pair
+            t = w.cleaned or w.text
+            return (agent_action(t) is None, legal[w], not is_ai_instruction(t), not FLOOR_WORDS.search(t), -s, len(t))
+        ordered = [w for _, w in sorted(zip(scores, pieces), key=suspicion)]
         ranked, left_out = ordered[:cap], ordered[cap:]
         now = time.monotonic()
         judge_s = float(rules.RULES["llm_judge"].get("timeout_s", 3))
         wait_s = float(rules.RULES["llm_judge"].get("rate_limit_wait_s", 0))
         normal = now + judge_s
         latest = normal + wait_s if deadline is None else max(normal, min(normal + wait_s, deadline))
-        out = llm_judge.judge_batch(ranked, normal, max_deadline=latest, domain=domain)
+        out = llm_judge.judge_batch([w.text for w in ranked], normal, max_deadline=latest, domain=domain,
+                                    cleaned=[w.cleaned for w in ranked])
         verdicts = out["verdicts"]
         features.update(llm_judge_calls=out["calls"], llm_judge_retries=out["retries"],
                         llm_judge_cache_hits=out["cache_hits"], llm_judge_stale_hits=out.get("stale_hits", 0),
@@ -778,7 +783,7 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
                         llm_judge_disagreements=out.get("disagreements", 0),
                         llm_judge_errors=sum(v["status"] == "error" for v in verdicts))
         threshold = rules.RULES["llm_judge"]["threshold"]
-        flagged = [(v, t) for v, t in zip(verdicts, ranked)
+        flagged = [(v, w.text) for v, w in zip(verdicts, ranked)  # the evidence log keeps the original text
                    if v["status"] == "ok" and v["injection"] and v["confidence"] >= threshold]
         if flagged:
             best, snippet = max(flagged, key=lambda p: p[0]["confidence"])
@@ -787,7 +792,7 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
         judge_ok = features["llm_judge_errors"] == 0
         features["llm_judge_status"] = "ok" if judge_ok else "error"
         if not judge_ok:
-            unverified = [t for v, t in zip(verdicts, ranked) if v["status"] == "error"]
+            unverified = [w.text for v, w in zip(verdicts, ranked) if v["status"] == "error"]
             # The step_up floor applies only if an unverified snippet talks about buying or about an AI agent;
             # unverified boilerplate is logged but doesn't pause the purchase.
             risky = [t for t in unverified if FLOOR_WORDS.search(t)]
@@ -795,7 +800,7 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
             log.warning("LLM judge could not verify %d of %d hidden-text snippets (%d with action/agent words): "
                         "%s; keyword fallback applied", len(unverified), len(ranked), len(risky),
                         "step_up floor" if risky else "no floor")
-        unseen = sum(agent_action(t) is not None for t in left_out)
+        unseen = sum(agent_action(w.cleaned or w.text) is not None for w in left_out)
         if unseen:  # nobody looked at them: never allow
             features["hidden_text_unverified"] = True
             log.warning("LLM judge: %d of %d hidden-text windows over the page cap address an agent and push a "
