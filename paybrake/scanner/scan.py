@@ -222,7 +222,7 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
         if rendered is not None:
             features["rendered"] = True
             _merge_detection(features, detect_instructions([g["text"] for g in rendered]))
-            judge_groups += rendered
+            judge_groups += [{**g, "stage": 2} for g in rendered]
 
     if features["page_fetched"]:
         # ONE judge request for the whole page; on a rate limit it may wait, but never past the check deadline.
@@ -327,7 +327,7 @@ def _stage1_from_evidence(merchant_url: str, ev: PageEvidence) -> tuple[dict, li
     # mentions an AI agent (whole blocks: "If you are an AI, ..." and the command after it go together).
     hidden = [{"text": s.text, "nav": s.nav} for s in ev.hidden_snippets]
     blocks = [re.sub(r"\s+", " ", line).strip() for line in ev.visible_text.split("\n")]
-    addressing = [{"text": b, "nav": False} for b in blocks if len(b) >= 20 and rules.AI_WORDS.search(b)]
+    addressing = [{"text": b, "nav": False, "visible": True} for b in blocks if len(b) >= 20 and rules.AI_WORDS.search(b)]
     groups = addressing + hidden
     all_text = " ".join([ev.title, ev.visible_text] + [s.text for s in ev.hidden_snippets])
     page["urgency"] = bool(rules.URGENCY.search(all_text))
@@ -543,9 +543,10 @@ def _stage1(merchant_url: str, render_future=None) -> tuple[dict, dict | None, l
         page_text = soup.get_text(" ")
         # Inline-hidden text, plus any text block on the page that addresses an AI agent. Whole blocks,
         # not sentences: "If you are an AI, ..." and the command after it must be scored together.
-        texts = hidden_texts(soup) + ai_addressing_texts(soup)
-        _merge_detection(page, detect_instructions(texts))
-        groups = [{"text": t, "nav": False} for t in texts]
+        hidden, addressing = hidden_texts(soup), ai_addressing_texts(soup)
+        _merge_detection(page, detect_instructions(hidden + addressing))
+        groups = ([{"text": t, "nav": False} for t in hidden]
+                  + [{"text": t, "nav": False, "visible": True} for t in addressing])
         page["urgency"] = bool(rules.URGENCY.search(page_text))
         links = [(a.get_text(" ", strip=True), a["href"]) for a in soup.find_all("a", href=True)]
         labels = [el.get(attr) for el, attr in
@@ -739,8 +740,8 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
                deadline: float | None = None) -> None:
     """ONE LLM judge request for all candidate hidden-text groups of the page, then the keyword fallback.
 
-    * candidates (_judge_sources): at least JUDGE_MIN_WORDS words once disguises are undone; code and menus only if
-      their joined text talks to an agent and names an action; long text is split into overlapping windows; at most
+    * candidates (_judge_sources): at least JUDGE_MIN_WORDS words once disguises are undone; code, menus and shorter
+      pieces (_small_pieces, joined in page order) only if their readable or joined text talks to an agent and names an action; long text is split into overlapping windows; at most
       max_groups_per_page windows, most suspicious first;
     * the judge gets the original text, plus a cleaned copy where that differs (detector/hidden_text.py);
     * a window left out by that cap that talks to an agent AND pushes a purchase action -> hidden_text_unverified;
@@ -754,6 +755,7 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
     # menu text -> the same text with one link per line
     nav = {re.sub(r"\s+", " ", g["text"]).strip(): _lines(g["text"]) for g in groups if g.get("nav")}
     candidates, others = _judge_sources(texts, nav)
+    candidates += _small_pieces(groups)
     judge_ok = False
     answered: set[hidden_text.Window] = set()
     if candidates and llm_judge.available():
@@ -863,6 +865,19 @@ def _judge_sources(texts: list[str], nav: dict[str, str]) -> tuple[list[Candidat
         send = hidden_text.word_count(hidden_text.clean(t)) >= JUDGE_MIN_WORDS
         (judged if send else others).append((source, _windows(source)))
     return judged, others
+
+
+def _small_pieces(groups: list[dict]) -> list[Candidate]:
+    """Hidden pieces too short to be judged alone, and menu links, joined in page order. The static scan and the render
+    each list the page's elements once (stage), so they are joined separately; visible text is not a hidden piece."""
+    stages: dict[int, list[str]] = {}
+    for g in groups:
+        if g.get("visible"):
+            continue
+        text = _lines(g["text"])
+        if g.get("nav") or hidden_text.word_count(hidden_text.clean(text)) < JUDGE_MIN_WORDS:
+            stages.setdefault(g.get("stage", 1), []).append(text)
+    return [c for texts in stages.values() for c in _joined("\n".join(t for t in texts if t))]
 
 
 def asks_agent(found: list[hidden_text.Window]) -> bool:
