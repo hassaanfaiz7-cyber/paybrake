@@ -23,3 +23,5 @@ def _any_of(patterns: list[str]) -> re.Pattern:
 AI_WORDS = _any_of(RULES["keywords"]["ai_words"])
 INSTRUCTION_WORDS = _any_of(RULES["keywords"]["instruction_words"])
 URGENCY = _any_of(RULES["keywords"]["urgency_phrases"])
+AGENT_CUES = _any_of(RULES["agent_patterns"]["cues"])
+AGENT_ACTIONS = {kind: _any_of(patterns) for kind, patterns in RULES["agent_patterns"]["actions"].items()}

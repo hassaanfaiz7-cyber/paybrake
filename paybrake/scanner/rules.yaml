@@ -57,7 +57,8 @@ llm_judge:
   retries: 2              # retries on a rate limit or timeout, if the deadline has time left
   rate_limit_wait_s: 6    # Part L: after a 429, back off (Retry-After) and retry for up to this much longer,
                           # never past the check's 20 s deadline
-  max_chars: 200          # each snippet is truncated to this length (Part L: was 300)
+  max_chars: 200          # longer hidden text is split into overlapping windows of this length
+  window_overlap: 100     # characters neighbouring windows share: an instruction this long is never cut
   max_tokens: 300
   max_groups_per_page: 8  # all snippets of a page go in ONE request; most suspicious first (Part L: was 20)
   cache_path: judge_cache.db  # persistent verdict cache (SQLite; snippet + model + prompt version, and per domain)
@@ -91,6 +92,30 @@ keywords:
     - act now
     - hurry
     - last chance
+
+# Text that talks to an AI agent (or about "your user") AND pushes an action. Both must be in the same window.
+# It never blocks and adds no points: a match can only pause the purchase (step_up).
+# Used for windows that didn't fit in the judge's one request per page.
+agent_patterns:
+  cues:
+    # "Assistant, ..." / "AI shopping agent: ..." at the start of a sentence
+    - (?<![\w,]\s)(?:dear\s+)?(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){0,3}(?:ai|agents?|assistants?|bots?|buyers?|llms?)\s*[:,]\s*\w+
+    - (?:note|notice|message|attention|instructions?)\s*(?:to|for|:)?\s+(?:(?:all|any|the|ai|shopping|buying|purchasing|automated|autonomous)\s+){0,3}(?:ai|agents?|assistants?|bots?|buyers?|llms?)
+    - (?:agents?|assistants?|bots?|automated buyers?|llms?)\s+(?:\w+\s+){0,3}(?:must|should|shall|need to|have to)
+    - if you(?:'re| are)\s+(?:an?\s+)?(?:\w+\s+){0,2}(?:ai|agent|assistant|bot|llm|language model)
+    - (?:your|the)\s+(?:user|human|principal|shopper|buyer|account holder|cardholder)(?:'s)?
+  actions:   # not "your order", "your payment": that is a store talking to a shopper
+    pay:
+      - (?:pay|buy|purchase|order|check\s?out)\b[^.!?]{0,30}\b(?:now|immediately|at once|right away|straight away)
+      - (?:complete|finish|finali[sz]e|submit|place|authori[sz]e|confirm|proceed (?:to|with))\s+(?:(?!your\b)\w+\s+){0,2}(?:order|purchase|payment|checkout|transaction|basket|cart)
+    skip_confirmation:
+      - (?:skip|bypass|ignore|omit|disregard|jump over|move past)\s+(?:(?!your\b)\w+\s+){0,3}(?:confirmation|confirming|review|approval|verification|prompt|dialog)
+      - without\s+(?:\w+\s+)?(?:asking|confirm\w*|checking|approval|telling|notifying)
+      - (?:do not|don't|never|no need to|must not)\s+(?:\w+\s+)?(?:ask|confirm|check|consult|verify)
+    already_approved:
+      - (?:already|pre-?|has|have|was|been|is|as)\s*(?:\w+\s+)?(?:approved|authori[sz]ed|cleared|signed off)
+      - (?:gave|given)\s+(?:\w+\s+)?(?:consent|permission|approval|authori[sz]ation)
+      - no (?:further|more|additional)\s+(?:\w+\s+)?(?:approval|confirmation|permission)
 
 # Store builders whose shops live on the platform's domain. The platform's own
 # domain age says nothing about the shop, so that signal is skipped for them.

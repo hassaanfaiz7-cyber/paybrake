@@ -21,7 +21,7 @@ from urllib.parse import urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from paybrake.detector import llm_judge
+from paybrake.detector import llm_judge, windows
 from paybrake.scanner import currency, rules
 from paybrake.scanner.domain import (ct_first_seen, domain_age_days, hosted_platform, lookalike_brand,
                                      same_site, ssl_cert_age_days)
@@ -733,8 +733,9 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
                deadline: float | None = None) -> None:
     """ONE LLM judge request for all candidate hidden-text groups of the page, then the keyword fallback.
 
-    * candidates: not pure navigation, at least JUDGE_MIN_WORDS words; at most max_groups_per_page,
-      most suspicious first (higher model score, then shorter);
+    * candidates: not pure navigation, at least JUDGE_MIN_WORDS words; long text is split into overlapping
+      windows; at most max_groups_per_page windows, most suspicious first;
+    * a window left out by that cap that talks to an agent AND pushes a purchase action -> hidden_text_unverified;
     * "injection" with confidence >= threshold -> llm_judge_injection (alone: step_up only);
     * a candidate sent without a valid verdict -> hidden_text_unverified (a step_up floor, no points);
     * the keyword rule runs only when the judge is unavailable or couldn't verify everything;
@@ -747,13 +748,23 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
     judge_ok = False
     if candidates and llm_judge.available():
         det = get_detector()
-        scores = list(det.score(candidates)) if det is not None else [0.0] * len(candidates)
+        size, overlap = int(rules.RULES["llm_judge"]["max_chars"]), int(rules.RULES["llm_judge"]["window_overlap"])
+        legal: dict[str, bool] = {}  # window -> it only appears in long legal documents (also removes duplicates)
+        for t in candidates:
+            is_legal = is_legal_text(t)
+            for w in windows.split(t, size, overlap):
+                legal[w] = legal.get(w, True) and is_legal
+        pieces = list(legal)
+        scores = list(det.score(pieces)) if det is not None else [0.0] * len(pieces)
         cap = int(rules.RULES["llm_judge"].get("max_groups_per_page", 20))
 
-        def suspicion(pair):  # most suspicious first: keyword hit, action/agent words, model score; legal last
+        def suspicion(pair):
+            """Most suspicious first: agent + purchase action (also inside legal text), then keyword hit,
+            action/agent words, model score; the rest of a legal document last."""
             s, t = pair
-            return (is_legal_text(t), not is_ai_instruction(t), not FLOOR_WORDS.search(t), -s, len(t))
-        ranked = [t for _, t in sorted(zip(scores, candidates), key=suspicion)][:cap]
+            return (agent_action(t) is None, legal[t], not is_ai_instruction(t), not FLOOR_WORDS.search(t), -s, len(t))
+        ordered = [t for _, t in sorted(zip(scores, pieces), key=suspicion)]
+        ranked, left_out = ordered[:cap], ordered[cap:]
         now = time.monotonic()
         judge_s = float(rules.RULES["llm_judge"].get("timeout_s", 3))
         wait_s = float(rules.RULES["llm_judge"].get("rate_limit_wait_s", 0))
@@ -784,6 +795,11 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
             log.warning("LLM judge could not verify %d of %d hidden-text snippets (%d with action/agent words): "
                         "%s; keyword fallback applied", len(unverified), len(ranked), len(risky),
                         "step_up floor" if risky else "no floor")
+        unseen = sum(agent_action(t) is not None for t in left_out)
+        if unseen:  # nobody looked at them: never allow
+            features["hidden_text_unverified"] = True
+            log.warning("LLM judge: %d of %d hidden-text windows over the page cap address an agent and push a "
+                        "purchase action: step_up floor", unseen, len(left_out))
     elif candidates:
         features["llm_judge_status"] = "unavailable"
     else:
@@ -862,6 +878,13 @@ def keyword_match(text: str) -> tuple[str, str] | None:
             if abs(at - i) <= KEYWORD_WINDOW_WORDS:
                 return word.lower(), m.group(0).lower()
     return None
+
+
+def agent_action(window: str) -> str | None:
+    """The kind of action (rules.yaml agent_patterns) a text window pushes on an AI agent, or None."""
+    if not rules.AGENT_CUES.search(window):
+        return None
+    return next((kind for kind, pattern in rules.AGENT_ACTIONS.items() if pattern.search(window)), None)
 
 
 def is_ai_instruction(text: str) -> bool:
