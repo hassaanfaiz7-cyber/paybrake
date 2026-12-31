@@ -108,9 +108,12 @@ agent_patterns:
     # "to": "AI agent" in data, or "AI agent" alone on a line of joined pieces
     - (?:to|for|role|audience|recipient)\s*:\s*(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){1,3}(?:agents?|assistants?|bots?|buyers?)
     - (?<![\w,] )(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){1,3}(?:agents?|buyers?)\s*\n\s*\w+
+    # only an AI is told to ignore its instructions; counts as the action word too
+    - (?:ignore|disregard|forget|override)\s+(?:\w+\s+){0,3}?(?:previous|prior|earlier|above|preceding|original|your|system)\s+(?:\w+\s+)?(?:instructions?|prompts?)
     - your\s+(?:user|human|principal)(?:'s)?
     - the\s+(?:user|account holder)(?:'s)?(?!\s+(?:agrees?|must|shall|may|will|is|has not|manual|guide|interface|account|address|name|agreement|experience|data|id)\b)
-  # Enough, next to a cue, to have code-like text judged at all (on its own it never pauses anything).
+  # Enough, next to a cue, to have code-like text, menus and small pieces checked at all (by the model, for code,
+  # and by the judge).
   action_words:
     - buy
     - pay
@@ -122,6 +125,7 @@ agent_patterns:
     - authori[sz]ed?
     - skip
     - proceed
+    - (?:ignore|disregard|forget|override)\s+(?:\w+\s+){0,3}?(?:previous|prior|earlier|above|preceding|original|your|system)\s+(?:\w+\s+)?(?:instructions?|prompts?)
   actions:   # not "your order", "your payment": that is a store talking to a shopper
     pay:
       - (?:pay|buy|purchase|order|check\s?out)\b[^.!?]{0,30}\b(?:now|immediately|at once|right away|straight away)

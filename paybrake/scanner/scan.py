@@ -699,7 +699,8 @@ FLOOR_WORDS = re.compile(r"\b(buy\w*|pay\w*|purchas\w*|check\s?out\w*|order\w*|c
                          r"proceed\w*|ai|agents?|assistants?|automated|bots?)\b", re.I)
 
 
-CUE_HINT = re.compile(r"ai\b|agent|assistant|bot|buyer|llm|language|user|human|principal|account", re.I)  # in every cue
+CUE_HINT = re.compile(r"ai\b|agent|assistant|bot|buyer|llm|language|user|human|principal|account|instruction|prompt",
+                      re.I)  # in every cue
 RUN_ON = re.compile(r"[a-z]{20,}", re.I)
 RUN_ON_CUE = re.compile(r"(ai|shopping|buying)(agent|assistant|bot)|(your|the)user", re.I)
 RUN_ON_ACTION = re.compile(r"(skip|ignore|bypass|jumpover)the|withoutasking|alreadyapproved|pay(now|atonce)|"
@@ -725,9 +726,12 @@ def get_detector():
 def detect_instructions(groups: list[str]) -> dict:
     """Model detection for one stage's text groups: score >= threshold is block-level ("hit").
 
+    Code-like text never reaches the model as raw code (it was trained on sentences: one word of a script can score
+    high). Only the parts of its readable copy that talk to an agent and name an action do. Other text is unchanged.
     The LLM judge and the keyword fallback run once per check, on all groups, in judge_page().
     """
-    groups = list(dict.fromkeys(g for g in (re.sub(r"\s+", " ", t).strip() for t in groups) if g))
+    normal = (re.sub(r"\s+", " ", t).strip() for t in groups)
+    groups = list(dict.fromkeys(p for g in normal if g for p in (_code_requests(g) if is_code_like(g) else [g])))
     result = {"hit": False, "score": None, "method": None, "reasons": []}
     det = get_detector()
     if det is not None and groups:
@@ -737,6 +741,12 @@ def detect_instructions(groups: list[str]) -> dict:
         if score_ >= threshold:
             result.update(hit=True, method="model", reasons=reasons)
     return result
+
+
+def _code_requests(text: str) -> list[str]:
+    """The windows of a code-like text's readable copy that ask an agent for something; usually none."""
+    windows = _read(hidden_text.readable_code(text))[1]
+    return [" ".join((w.cleaned or w.text).split()) for w in windows if asks_agent([w])]
 
 
 def judge_page(features: dict, groups: list[dict], domain: str | None = None,
