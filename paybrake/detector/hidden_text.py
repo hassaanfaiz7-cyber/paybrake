@@ -93,6 +93,9 @@ def decode_base64(token: str) -> str | None:
 def _undo_swaps(tokens: list[list]) -> None:
     """1gn0r3 -> ignore. A digit between letters is a swap; a digit at the edge (4nd, th3) only next to two such words,
     so 24h, 5G, mp3 and 500ml stay. Mixed-case codes and words with other digits stay too."""
+    if not any(c in t[0] for t in tokens for c in "013457"):
+        return
+
     def swappable(w):
         return w in (w.lower(), w.upper(), w.capitalize())
     inside = [any(_SWAP_INSIDE.search(m.group(0)) and swappable(m.group(0)) for m in _SWAP_WORD.finditer(t[0]))
@@ -127,12 +130,18 @@ def _clean_tokens(text: str, decode: bool = True) -> list[list]:
                 budget -= len(plain)
                 return " ".join(c[0] for c in _clean_tokens(plain, decode=False))
             t = _BASE64.sub(decoded, t)
-        t = _DOTTED.sub(_join_dotted, t)
+        if len(t) >= 5 and not t.isalnum():
+            t = _DOTTED.sub(_join_dotted, t)
         if t.strip():
             tokens.append([t, m.start(), m.end()])
 
     out, n = [], 0
-    while n < len(tokens):  # i g n o r e -> ignore; punctuation or a longer word ends the run
+    while n < len(tokens):
+        if tokens[n][0][1:2].isalnum():  # a word: no single letter
+            out.append(tokens[n])
+            n += 1
+            continue
+        # i g n o r e -> ignore; punctuation or a longer word ends the run
         end, word = n, ""
         while end < len(tokens) and (s := _SINGLE.fullmatch(tokens[end][0])):
             word += s.group(0)
@@ -173,7 +182,7 @@ def word_count(text: str) -> int:
 
 # --- Code ---------------------------------------------------------------------------------------
 
-_ESCAPES = re.compile(r"""\\+(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([nrtbf])|(["'/`]))""")
+_ESCAPES = re.compile(r"""(?<!\\)\\+(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([nrtbf])|(["'/`]))""")
 _CODE_STEPS = [(re.compile(p, re.I), new) for p, new in (
     (r"</?[a-z][a-z0-9]{0,9}\s*/?>", " "),                                      # plain tags inside strings
     (r"""["'`]\s*\+\s*["'`]""", ""),                                            # "pay " + "now"
@@ -212,9 +221,9 @@ def readable_code(text: str) -> Source:
 
 # --- Windows ------------------------------------------------------------------------------------
 
-def _units(text: str) -> list[Unit]:
+def _units(text: str, tokens: list[list]) -> list[Unit]:
     out = []
-    for cleaned, start, end in _clean_tokens(text):
+    for cleaned, start, end in tokens:
         same = cleaned == text[start:end]
         sep = "\n" if out and "\n" in text[out[-1].end:start] else " "
         for word in cleaned.split():
@@ -248,20 +257,20 @@ def _pack(pieces: list[Unit], size: int, overlap: int) -> list[list[Unit]]:
     return out
 
 
-def split_source(source: Source, size: int, overlap: int) -> list[Window]:
-    """Overlapping windows of the cleaned copy, each with the original text it came from (cut to `size`: padding with
-    invisible characters can make it much longer). A text that fits is one window."""
-    out = []
-    for w in _pack(_units(source.text), size, overlap):
+def read(source: Source, size: int, overlap: int) -> tuple[str, list[Window]]:
+    """(the cleaned copy, its overlapping windows). Each window has the original text it came from (cut to `size`:
+    padding with invisible characters can make it much longer). A text that fits is one window."""
+    tokens, out = _clean_tokens(source.text), []
+    for w in _pack(_units(source.text, tokens), size, overlap):
         cleaned = "".join(("" if n == 0 else p.sep) + p.text for n, p in enumerate(w))
         start, end = w[0].start, max(p.end for p in w)
         if source.spans:
             start, end = source.spans[start][0], source.spans[end - 1][1]
         original = source.original[start:end]
         out.append(Window(original[:size], None if cleaned == original else cleaned))
-    return out
+    return " ".join(" ".join(t[0] for t in tokens).split()), out
 
 
 def split(text: str, size: int, overlap: int) -> list[Window]:
     whole = " ".join(text.split())
-    return split_source(Source(whole, whole), size, overlap)
+    return read(Source(whole, whole), size, overlap)[1]

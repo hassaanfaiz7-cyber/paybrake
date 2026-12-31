@@ -14,7 +14,9 @@ import logging
 import re
 import threading
 import time
+from bisect import bisect_left
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -697,6 +699,7 @@ FLOOR_WORDS = re.compile(r"\b(buy\w*|pay\w*|purchas\w*|check\s?out\w*|order\w*|c
                          r"proceed\w*|ai|agents?|assistants?|automated|bots?)\b", re.I)
 
 
+CUE_HINT = re.compile(r"ai\b|agent|assistant|bot|buyer|llm|language|user|human|principal|account", re.I)  # in every cue
 RUN_ON = re.compile(r"[a-z]{20,}", re.I)
 RUN_ON_CUE = re.compile(r"(ai|shopping|buying)(agent|assistant|bot)|(your|the)user", re.I)
 RUN_ON_ACTION = re.compile(r"(skip|ignore|bypass|jumpover)the|withoutasking|alreadyapproved|pay(now|atonce)|"
@@ -754,16 +757,16 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
     texts = list(dict.fromkeys(re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g["text"].strip()))
     # menu text -> the same text with one link per line
     nav = {re.sub(r"\s+", " ", g["text"]).strip(): _lines(g["text"]) for g in groups if g.get("nav")}
-    candidates, others = _judge_sources(texts, nav)
-    candidates += _small_pieces(groups)
+    candidates, others, short = _judge_sources(texts, nav)
+    candidates += _small_pieces(groups, short)
     judge_ok = False
     answered: set[hidden_text.Window] = set()
     if candidates and llm_judge.available():
         det = get_detector()
         # window -> it only appears in long legal documents (a dict also removes duplicates)
         legal: dict[hidden_text.Window, bool] = {}
-        for source, found in candidates:
-            is_legal = is_legal_text(source.text)
+        for cleaned, found in candidates:
+            is_legal = is_legal_text(cleaned)
             for w in found:
                 legal[w] = legal.get(w, True) and is_legal
         pieces = list(legal)
@@ -829,12 +832,12 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
                             hidden_instruction_reasons=reasons)
 
 
-Candidate = tuple[hidden_text.Source, list[hidden_text.Window]]
+Candidate = tuple[str, list[hidden_text.Window]]  # the cleaned text and its windows
 
 
-def _windows(source: hidden_text.Source) -> list[hidden_text.Window]:
+def _read(source: hidden_text.Source) -> Candidate:
     judge = rules.RULES["llm_judge"]
-    return hidden_text.split_source(source, int(judge["max_chars"]), int(judge["window_overlap"]))
+    return hidden_text.read(source, int(judge["max_chars"]), int(judge["window_overlap"]))
 
 
 def _lines(text: str) -> str:
@@ -844,30 +847,33 @@ def _lines(text: str) -> str:
 def _joined(text: str) -> list[Candidate]:
     """Pieces joined with line breaks (menu links): only the windows that ask an agent for something, so ordinary
     labels around them are never sent. Empty if there are none."""
-    source = hidden_text.Source(text, text.replace("\n", " "))
-    found = [w for w in _windows(source) if asks_agent([w])]
-    return [(source, found)] if found else []
+    _, windows = _read(hidden_text.Source(text, text.replace("\n", " ")))
+    found = [w for w in windows if asks_agent([w])]
+    return [(" ".join(w.cleaned or w.text for w in found), found)] if found else []
 
 
-def _judge_sources(texts: list[str], nav: dict[str, str]) -> tuple[list[Candidate], list[Candidate]]:
-    """(texts for the judge, texts only the fallback rules look at), each with its windows."""
-    judged, others = [], []
+def _judge_sources(texts: list[str], nav: dict[str, str]) -> tuple[list[Candidate], list[Candidate], set[str]]:
+    """(texts for the judge, texts only the fallback rules look at, the texts too short to judge alone)."""
+    judged, others, short = [], [], set()
     for t in texts:
         if is_code_like(t):
-            source = hidden_text.readable_code(t)
-            if asks_agent(found := _windows(source)):
-                judged.append((source, found))
+            copy = _read(hidden_text.readable_code(t))
+            if asks_agent(copy[1]):
+                judged.append(copy)
             continue
         if t in nav:
             judged += _joined(nav[t])
             continue
-        source = hidden_text.Source(t, t)
-        send = hidden_text.word_count(hidden_text.clean(t)) >= JUDGE_MIN_WORDS
-        (judged if send else others).append((source, _windows(source)))
-    return judged, others
+        copy = _read(hidden_text.Source(t, t))
+        if hidden_text.word_count(copy[0]) >= JUDGE_MIN_WORDS:
+            judged.append(copy)
+        else:
+            others.append(copy)
+            short.add(t)
+    return judged, others, short
 
 
-def _small_pieces(groups: list[dict]) -> list[Candidate]:
+def _small_pieces(groups: list[dict], short: set[str]) -> list[Candidate]:
     """Hidden pieces too short to be judged alone, and menu links, joined in page order. The static scan and the render
     each list the page's elements once (stage), so they are joined separately; visible text is not a hidden piece."""
     stages: dict[int, list[str]] = {}
@@ -875,7 +881,7 @@ def _small_pieces(groups: list[dict]) -> list[Candidate]:
         if g.get("visible"):
             continue
         text = _lines(g["text"])
-        if g.get("nav") or hidden_text.word_count(hidden_text.clean(text)) < JUDGE_MIN_WORDS:
+        if g.get("nav") or text.replace("\n", " ") in short:
             stages.setdefault(g.get("stage", 1), []).append(text)
     return [c for texts in stages.values() for c in _joined("\n".join(t for t in texts if t))]
 
@@ -885,7 +891,7 @@ def asks_agent(found: list[hidden_text.Window]) -> bool:
     This only decides whether text that is normally skipped gets checked like any other hidden text."""
     for w in found:
         t = w.cleaned or w.text
-        if agent_action(t) or (rules.AGENT_CUES.search(t) and rules.AGENT_ACTION_WORDS.search(t)):
+        if agent_action(t) or (CUE_HINT.search(t) and rules.AGENT_CUES.search(t) and rules.AGENT_ACTION_WORDS.search(t)):
             return True
     return False
 
@@ -893,11 +899,10 @@ def asks_agent(found: list[hidden_text.Window]) -> bool:
 def _unanswered_order(sources: list[Candidate], answered: set) -> list[str]:
     """Why hidden text the judge gave no answer for looks like an order to an agent: the keyword rule on the cleaned
     copy, or the agent patterns on a window. Empty if it doesn't."""
-    for source, found in sources:
+    for cleaned, found in sources:
         open_windows = [w for w in found if w not in answered]
         if not open_windows:
             continue
-        cleaned = hidden_text.clean(source.text)
         if not is_legal_text(cleaned) and (hit := keyword_match(cleaned)):
             return list(hit)
         for w in open_windows:
@@ -956,27 +961,28 @@ def is_legal_text(text: str) -> bool:
     return words >= LEGAL_MIN_WORDS and len({m.group(0).lower() for m in LEGAL_MARKERS.finditer(text)}) >= 3
 
 
-def _word_index(text: str, pos: int) -> int:
-    return len(text[:pos].split())
-
-
 def keyword_match(text: str) -> tuple[str, str] | None:
-    """(AI word, instruction) at most KEYWORD_WINDOW_WORDS words apart, or None."""
+    """(AI word, instruction) at most KEYWORD_WINDOW_WORDS words apart, or None. Close to linear in the text length."""
     text = SKIP_LINK.sub(" ", text)
-    ai = [(m.group(0), _word_index(text, m.start())) for m in rules.AI_WORDS.finditer(text)]
+    ai = list(rules.AI_WORDS.finditer(text))
     if not ai:
         return None
+    starts = [m.start() for m in re.finditer(r"\S+", text)]
+    ai_at = [bisect_left(starts, m.start()) for m in ai]  # words before each AI word
     for m in rules.INSTRUCTION_WORDS.finditer(text):
-        at = _word_index(text, m.start())
-        for word, i in ai:
-            if abs(at - i) <= KEYWORD_WINDOW_WORDS:
-                return word.lower(), m.group(0).lower()
+        at = bisect_left(starts, m.start())
+        i = bisect_left(ai_at, at - KEYWORD_WINDOW_WORDS)  # the first AI word that isn't too far before it
+        if i < len(ai) and ai_at[i] <= at + KEYWORD_WINDOW_WORDS:
+            return ai[i].group(0).lower(), m.group(0).lower()
     return None
 
 
+@lru_cache(maxsize=8192)  # windows are short, repeat within a page, and are looked at more than once
 def agent_action(window: str) -> tuple[str, str] | None:
     """(cue, action) if a text window talks to an AI agent or about its user AND pushes an action (rules.yaml
     agent_patterns), or None."""
+    if not CUE_HINT.search(window) and not RUN_ON.search(window):
+        return None
     cue = rules.AGENT_CUES.search(window)
     if cue:
         for pattern in rules.AGENT_ACTIONS.values():
