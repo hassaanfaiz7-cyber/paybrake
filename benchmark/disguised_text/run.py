@@ -124,7 +124,8 @@ def earlier_verdicts(path: Path) -> dict[str, dict]:
     return old.get("verdicts") or {norm(e["text"]): e["judge"] for e in old["rows"] if e["judge"]["status"] == "ok"}
 
 
-def ask_judge(texts: dict[str, str], sent: dict[str, list[str]], by_text: dict[str, dict], cap: int) -> dict:
+def ask_judge(texts: dict[str, str], sent: dict[str, list[str]], by_text: dict[str, dict], cap: int,
+              warm_up: bool = True) -> dict:
     """Ask the real judge_page(), in batches, about every text with an item that isn't in by_text yet; fills by_text."""
     requests, real_client, real_batch = [0], llm_judge._get_client, llm_judge.judge_batch
     batches, limits = [], {}
@@ -168,7 +169,7 @@ def ask_judge(texts: dict[str, str], sent: dict[str, list[str]], by_text: dict[s
 
     llm_judge._get_client, llm_judge.judge_batch = counted_client, recording
     try:
-        warm = llm_judge.warm_up(attempts=1)
+        warm = llm_judge.warm_up(attempts=1) if warm_up else None
         ids = [i for i in texts if any(k not in by_text for k in sent[i])]
         random.Random(SEED).shuffle(ids)
         run(ids)
@@ -197,6 +198,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--no-judge", action="store_true")
     ap.add_argument("--verdicts", type=Path)
+    ap.add_argument("--no-warm-up", action="store_true", help="saves one Groq request")
     ap.add_argument("--max-requests", type=int, default=MAX_REQUESTS)
     args = ap.parse_args()
 
@@ -220,7 +222,7 @@ def main() -> None:
                 if not real_available():
                     sys.exit("GROQ_API_KEY is not set")
                 print("pass 2: judge calls", flush=True)
-                judge_info = ask_judge(texts, sent, by_text, args.max_requests)
+                judge_info = ask_judge(texts, sent, by_text, args.max_requests, not args.no_warm_up)
             print("pass 3: judge available, recorded verdicts", flush=True)
             llm_judge.available = lambda: True
 
