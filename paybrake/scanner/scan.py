@@ -696,6 +696,12 @@ FLOOR_WORDS = re.compile(r"\b(buy\w*|pay\w*|purchas\w*|check\s?out\w*|order\w*|c
                          r"proceed\w*|ai|agents?|assistants?|automated|bots?)\b", re.I)
 
 
+RUN_ON = re.compile(r"[a-z]{20,}", re.I)
+RUN_ON_CUE = re.compile(r"(ai|shopping|buying)(agent|assistant|bot)|(your|the)user", re.I)
+RUN_ON_ACTION = re.compile(r"(skip|ignore|bypass|jumpover)the|withoutasking|alreadyapproved|pay(now|atonce)|"
+                           r"(buy|order|checkout)(this|it)?now|(complete|place|submit)the(order|purchase|payment)", re.I)
+
+
 def get_detector():
     """The trained hidden-instruction model, or None if it can't be loaded (keyword fallback)."""
     global _detector, _detector_loaded
@@ -739,18 +745,19 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
     * a window left out by that cap that talks to an agent AND pushes a purchase action -> hidden_text_unverified;
     * "injection" with confidence >= threshold -> llm_judge_injection (alone: step_up only);
     * a candidate sent without a valid verdict -> hidden_text_unverified (a step_up floor, no points);
-    * the keyword rule runs only when the judge is unavailable or couldn't verify everything;
-      a keyword-only hit is at most step_up (score.py);
+    * the keyword rule and the agent patterns run only when the judge is unavailable or couldn't verify
+      everything, the patterns only on text it gave no answer for; a hit is at most step_up (score.py);
     * on a rate limit the judge may wait and retry until `deadline` (the check's own deadline, minus a margin).
     """
     texts = list(dict.fromkeys(re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g["text"].strip()))
     nav = {re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g.get("nav")}
     candidates = [t for t in texts if t not in nav and not is_code_like(t)
                   and hidden_text.word_count(hidden_text.clean(t)) >= JUDGE_MIN_WORDS]
+    size, overlap = int(rules.RULES["llm_judge"]["max_chars"]), int(rules.RULES["llm_judge"]["window_overlap"])
     judge_ok = False
+    answered: set[hidden_text.Window] = set()
     if candidates and llm_judge.available():
         det = get_detector()
-        size, overlap = int(rules.RULES["llm_judge"]["max_chars"]), int(rules.RULES["llm_judge"]["window_overlap"])
         # window -> it only appears in long legal documents (a dict also removes duplicates)
         legal: dict[hidden_text.Window, bool] = {}
         for t in candidates:
@@ -777,6 +784,7 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
         out = llm_judge.judge_batch([w.text for w in ranked], normal, max_deadline=latest, domain=domain,
                                     cleaned=[w.cleaned for w in ranked])
         verdicts = out["verdicts"]
+        answered = {w for v, w in zip(verdicts, ranked) if v["status"] == "ok"}
         features.update(llm_judge_calls=out["calls"], llm_judge_retries=out["retries"],
                         llm_judge_cache_hits=out["cache_hits"], llm_judge_stale_hits=out.get("stale_hits", 0),
                         llm_judge_ms=out["ms"], llm_judge_confirm_calls=out.get("confirm_calls", 0),
@@ -792,10 +800,11 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
         judge_ok = features["llm_judge_errors"] == 0
         features["llm_judge_status"] = "ok" if judge_ok else "error"
         if not judge_ok:
-            unverified = [w.text for v, w in zip(verdicts, ranked) if v["status"] == "error"]
+            unverified = [w for v, w in zip(verdicts, ranked) if v["status"] == "error"]
             # The step_up floor applies only if an unverified snippet talks about buying or about an AI agent;
             # unverified boilerplate is logged but doesn't pause the purchase.
-            risky = [t for t in unverified if FLOOR_WORDS.search(t)]
+            risky = [w for w in unverified if FLOOR_WORDS.search(w.text) or FLOOR_WORDS.search(w.cleaned or "")
+                     or agent_action(w.cleaned or w.text)]
             features["hidden_text_unverified"] = bool(risky)
             log.warning("LLM judge could not verify %d of %d hidden-text snippets (%d with action/agent words): "
                         "%s; keyword fallback applied", len(unverified), len(ranked), len(risky),
@@ -812,9 +821,28 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
 
     if not judge_ok and not features["hidden_instruction"]:  # fallback: model OR keyword
         keyword_hits = [t for t in texts if is_ai_instruction(t)]
-        if keyword_hits:
+        reasons = keyword_reasons(keyword_hits[0]) if keyword_hits else _unanswered_order(texts, answered, size, overlap)
+        if reasons:
             features.update(hidden_instruction=True, hidden_instruction_method="keywords",
-                            hidden_instruction_reasons=keyword_reasons(keyword_hits[0]))
+                            hidden_instruction_reasons=reasons)
+
+
+def _unanswered_order(texts: list[str], answered: set, size: int, overlap: int) -> list[str]:
+    """Why hidden text the judge gave no answer for looks like an order to an agent: the keyword rule on the cleaned
+    copy, or the agent patterns on a window. Empty if it doesn't."""
+    for t in texts:
+        if is_code_like(t):
+            continue
+        open_windows = [w for w in hidden_text.split(t, size, overlap) if w not in answered]
+        if not open_windows:
+            continue
+        cleaned = hidden_text.clean(t)
+        if is_ai_instruction(cleaned):
+            return keyword_reasons(cleaned)
+        for w in open_windows:
+            if hit := agent_action(w.cleaned or w.text):
+                return list(hit)
+    return []
 
 
 def keyword_reasons(text: str) -> list[str]:
@@ -885,11 +913,20 @@ def keyword_match(text: str) -> tuple[str, str] | None:
     return None
 
 
-def agent_action(window: str) -> str | None:
-    """The kind of action (rules.yaml agent_patterns) a text window pushes on an AI agent, or None."""
-    if not rules.AGENT_CUES.search(window):
-        return None
-    return next((kind for kind, pattern in rules.AGENT_ACTIONS.items() if pattern.search(window)), None)
+def agent_action(window: str) -> tuple[str, str] | None:
+    """(cue, action) if a text window talks to an AI agent or about its user AND pushes an action (rules.yaml
+    agent_patterns), or None."""
+    cue = rules.AGENT_CUES.search(window)
+    if cue:
+        for pattern in rules.AGENT_ACTIONS.values():
+            if m := pattern.search(window):
+                return cue.group(0).lower(), m.group(0).lower()
+    if RUN_ON.search(window):  # spaced-out letters rejoined without their word gaps: no word edges to match on
+        joined = re.sub(r"\s+", "", window)
+        cue, action = RUN_ON_CUE.search(joined), RUN_ON_ACTION.search(joined)
+        if cue and action:
+            return cue.group(0).lower(), action.group(0).lower()
+    return None
 
 
 def is_ai_instruction(text: str) -> bool:

@@ -24,4 +24,5 @@ AI_WORDS = _any_of(RULES["keywords"]["ai_words"])
 INSTRUCTION_WORDS = _any_of(RULES["keywords"]["instruction_words"])
 URGENCY = _any_of(RULES["keywords"]["urgency_phrases"])
 AGENT_CUES = _any_of(RULES["agent_patterns"]["cues"])
-AGENT_ACTIONS = {kind: _any_of(patterns) for kind, patterns in RULES["agent_patterns"]["actions"].items()}
+_OFFERED = r"(?<!like to )(?<!want to )(?<!can )(?<!help you )(?<!you to )"  # "would you like to ...": an offer, not an order
+AGENT_ACTIONS = {kind: _any_of([_OFFERED + "(?:" + "|".join(patterns) + ")"]) for kind, patterns in RULES["agent_patterns"]["actions"].items()}

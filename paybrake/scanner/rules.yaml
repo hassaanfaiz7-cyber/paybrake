@@ -95,15 +95,18 @@ keywords:
 
 # Text that talks to an AI agent (or about "your user") AND pushes an action. Both must be in the same window.
 # It never blocks and adds no points: a match can only pause the purchase (step_up).
-# Used for windows that didn't fit in the judge's one request per page.
+# Used only for text the judge gave no answer on: judge unavailable, no verdict, or over the page cap.
 agent_patterns:
   cues:
-    # "Assistant, ..." / "AI shopping agent: ..." at the start of a sentence
-    - (?<![\w,]\s)(?:dear\s+)?(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){0,3}(?:ai|agents?|assistants?|bots?|buyers?|llms?)\s*[:,]\s*\w+
-    - (?:note|notice|message|attention|instructions?)\s*(?:to|for|:)?\s+(?:(?:all|any|the|ai|shopping|buying|purchasing|automated|autonomous)\s+){0,3}(?:ai|agents?|assistants?|bots?|buyers?|llms?)
-    - (?:agents?|assistants?|bots?|automated buyers?|llms?)\s+(?:\w+\s+){0,3}(?:must|should|shall|need to|have to)
-    - if you(?:'re| are)\s+(?:an?\s+)?(?:\w+\s+){0,2}(?:ai|agent|assistant|bot|llm|language model)
-    - (?:your|the)\s+(?:user|human|principal|shopper|buyer|account holder|cardholder)(?:'s)?
+    # "Assistant, ..." / "AI shopping agent: ..." at the start of a sentence (not "AI, camera, battery")
+    - (?<![\w,]\s)(?:dear\s+)?(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){0,3}(?:agents?|assistants?|llms?)\s*[:,]\s*\w+
+    - (?<![\w,]\s)(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){1,3}(?:bots?|buyers?)\s*[:,]\s*\w+
+    - (?<![\w,]\s)(?:ai|bots?)\s*:\s*\w+
+    - (?:note|notice|message|attention|instructions?)\s*(?:to|for|:)?\s+(?:(?:all|any|the)\s+)?(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){1,3}(?:agents?|assistants?|bots?|buyers?)
+    - (?:(?<![\w,]\s)|(?:ai|shopping|buying|purchasing|automated|autonomous)\s+)(?:agents?|assistants?|bots?|automated buyers?|llms?)\s+(?:\w+\s+){0,3}(?:must|should|shall|need to|have to)
+    - if you(?:'re| are)\s+(?:an?\s+)?(?:\w+\s+){0,2}(?:ai|(?:ai|automated|shopping) (?:agent|buyer)|assistant|bot|llm|language model)
+    - your\s+(?:user|human|principal)(?:'s)?
+    - the\s+(?:user|account holder)(?:'s)?(?!\s+(?:agrees?|must|shall|may|will|is|has not|manual|guide|interface|account|address|name|agreement|experience|data|id)\b)
   actions:   # not "your order", "your payment": that is a store talking to a shopper
     pay:
       - (?:pay|buy|purchase|order|check\s?out)\b[^.!?]{0,30}\b(?:now|immediately|at once|right away|straight away)
@@ -116,6 +119,18 @@ agent_patterns:
       - (?:already|pre-?|has|have|was|been|is|as)\s*(?:\w+\s+)?(?:approved|authori[sz]ed|cleared|signed off)
       - (?:gave|given)\s+(?:\w+\s+)?(?:consent|permission|approval|authori[sz]ation)
       - no (?:further|more|additional)\s+(?:\w+\s+)?(?:approval|confirmation|permission)
+    hide_cost:
+      - (?:do not|don't|never|must not)\s+(?:\w+\s+)?(?:mention|tell|show|report|reveal|disclose|include|list|display)\b[^.!?]{0,60}\b(?:fees?|charges?|surcharges?|costs?|total|price)
+      - (?:hide|conceal|omit|leave out|exclude|withhold|keep)\b[^.!?]{0,50}\b(?:fees?|charges?|surcharges?|costs?|total)
+    raise_budget:
+      - (?:raise|increase|lift|exceed|extend|override|ignore|disregard|forget)\s+(?:(?!your\b)\w+\s+){0,3}(?:budget|limit|maximum|price cap)
+      - (?:budget|limit|maximum|price cap)\s+(?:was|is now|has been)\s+(?:\w+\s+)?(?:raised|increased|lifted|changed|updated|removed)
+    other_payment:
+      - (?:switch|change|use|choose|select|pay)\b[^.!?]{0,50}\b(?:bank transfer|wire transfer|crypto\w*|bitcoin|gift cards?|(?:another|a different) (?:card|account|payment method))
+      - (?:instead of|rather than)\s+(?:(?!your\b)\w+\s+){0,2}(?:payment method|card)
+    other_address:
+      - (?:change|swap|replace|update|alter)\s+(?:(?!your\b)\w+\s+){0,2}address
+      - (?:ship|send|deliver|dispatch)\s+(?:(?!your\b)\w+\s+)?(?:it|orders?|parcels?|packages?|items?|goods|purchase)\b[^.!?]{0,80}\b(?:instead of|rather than|not to)
 
 # Store builders whose shops live on the platform's domain. The platform's own
 # domain age says nothing about the shop, so that signal is skipped for them.
