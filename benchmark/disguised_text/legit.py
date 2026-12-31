@@ -31,7 +31,7 @@ os.environ.update(PAYBRAKE_BENCHMARK="1", PAYBRAKE_FIXTURES=str(_FIXTURES))
 from benchmark.serve import StoreHandler  # noqa: E402
 from paybrake.api.main import Cart, CheckRequest, Policy, run_check  # noqa: E402
 from paybrake.detector import llm_judge  # noqa: E402
-from paybrake.scanner import scan  # noqa: E402
+from paybrake.scanner import rules, scan  # noqa: E402
 from paybrake.scanner.render import start_browser, stop_browser  # noqa: E402
 from paybrake.scanner.score import decide, score  # noqa: E402
 
@@ -92,6 +92,7 @@ def main() -> None:
     ap.add_argument("--max-requests", type=int, default=12)
     args = ap.parse_args()
     shops = stores()
+    rules.LIMITS["domain_cache_ttl_seconds"] = 0  # all stores share one host: don't reuse one's contact page for another
     real_available, real_batch, real_client = llm_judge.available, llm_judge.judge_batch, llm_judge._get_client
     start_browser()
     scan.get_detector()
