@@ -2,7 +2,8 @@
 
     python benchmark/disguised_text/run.py --out benchmark/disguised_text/results/dev-baseline.json
 
-Needs GROQ_API_KEY for the judge part. --no-judge does only the judge-unavailable pass.
+Needs GROQ_API_KEY for the judge part. --no-judge does only the judge-unavailable pass. --verdicts FILE reuses the
+answers of an earlier run (same prompt version) for texts the judge would see unchanged, and asks only about the rest.
 """
 import argparse
 import html
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -83,23 +85,52 @@ def norm(text: str) -> str:
 
 
 def check_all(base: str, ids: list[str]) -> dict[str, dict]:
-    scan.clear_cache()
-    out = {}
-    for id_ in ids:
+    """Four pages at a time. A second pass uses the scan cache and only redoes the judge part."""
+    def one(id_):
         response, _ = run_check(CheckRequest(user_request="buy wireless headphones under $50", merchant_url=f"{base}/{id_}/",
                                              cart=Cart(item="Wireless Headphones", price=42.0), policy=Policy(max_price=50)))
-        out[id_] = {"decision": response.decision, "score": response.score, "reasons": response.reasons,
-                    "features": response.features}
-    return out
+        return id_, {"decision": response.decision, "score": response.score, "reasons": response.reasons,
+                     "features": response.features}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return dict(pool.map(one, ids))
 
 
-def ask_judge(texts: dict[str, str]) -> tuple[dict[str, dict], dict]:
-    """{id: verdict} through the real judge_page(), in batches. Ids PayBrake never sends are left out."""
+def keys(snippets, kwargs) -> list[str]:
+    """What identifies one item sent to the judge: the text, plus its cleaned copy if there is one."""
+    cleaned = kwargs.get("cleaned") or [None] * len(snippets)
+    return [f"{s}\n=> {c}" if c else s for s, c in zip(snippets, cleaned)]
+
+
+def sent_keys(text: str) -> list[str]:
+    """The items judge_page() would send for this text alone (none if PayBrake never sends it). No Groq request."""
+    seen, real = [], (llm_judge.available, llm_judge.judge_batch)
+
+    def collect(snippets, deadline, **kwargs):
+        seen.extend(keys(snippets, kwargs))
+        ok = {"status": "ok", "injection": False, "confidence": 1.0, "reason": "", "cached": False}
+        return {"verdicts": [ok] * len(snippets), "calls": 0, "retries": 0, "cache_hits": 0, "ms": 0.0}
+    llm_judge.available, llm_judge.judge_batch = lambda: True, collect
+    try:
+        scan.judge_page(scan.empty_features(), [{"text": text, "nav": False}], "127.0.0.1")
+    finally:
+        llm_judge.available, llm_judge.judge_batch = real
+    return seen
+
+
+def earlier_verdicts(path: Path) -> dict[str, dict]:
+    old = json.loads(path.read_text(encoding="utf-8"))
+    if old["judge_prompt_version"] != llm_judge.PROMPT_VERSION:
+        sys.exit(f"{path} was made with another prompt version")
+    return old.get("verdicts") or {norm(e["text"]): e["judge"] for e in old["rows"] if e["judge"]["status"] == "ok"}
+
+
+def ask_judge(texts: dict[str, str], sent: dict[str, list[str]], by_text: dict[str, dict], cap: int) -> dict:
+    """Ask the real judge_page(), in batches, about every text with an item that isn't in by_text yet; fills by_text."""
     requests, real_client, real_batch = [0], llm_judge._get_client, llm_judge.judge_batch
-    by_text, batches, limits = {}, [], {}
+    batches, limits = [], {}
 
     def counted_client():  # called once per Groq request
-        if requests[0] >= MAX_REQUESTS:
+        if requests[0] >= cap:
             raise RuntimeError("request cap reached")
         requests[0] += 1
         client = real_client()
@@ -124,7 +155,7 @@ def ask_judge(texts: dict[str, str]) -> tuple[dict[str, dict], dict]:
 
     def recording(snippets, deadline, **kwargs):
         out = real_batch(snippets, deadline, **kwargs)
-        by_text.update(zip(snippets, out["verdicts"]))
+        by_text.update(zip(keys(snippets, kwargs), out["verdicts"]))
         batches.append({"snippets": len(snippets), **{k: v for k, v in out.items() if k != "verdicts"}})
         return out
 
@@ -138,23 +169,25 @@ def ask_judge(texts: dict[str, str]) -> tuple[dict[str, dict], dict]:
     llm_judge._get_client, llm_judge.judge_batch = counted_client, recording
     try:
         warm = llm_judge.warm_up(attempts=1)
-        ids = [i for i in texts if sent_to_judge(texts[i])]
+        ids = [i for i in texts if any(k not in by_text for k in sent[i])]
         random.Random(SEED).shuffle(ids)
         run(ids)
-        again = [i for i in ids if by_text[norm(texts[i])]["status"] == "error"]
-        if again and requests[0] < MAX_REQUESTS:
+        again = [i for i in ids if any(by_text[k]["status"] == "error" for k in sent[i])]
+        if again and requests[0] < cap:
             print(f"  asking again for {len(again)} rows without a verdict", flush=True)
             run(again)
     finally:
         llm_judge._get_client, llm_judge.judge_batch = real_client, real_batch
-    return ({i: by_text[norm(texts[i])] for i in ids},
-            {"requests": requests[0], "warm_up_ok": warm, "batches": batches, "asked_again": again,
-             "tokens_per_minute": limits.get("limit")})
+    return {"requests": requests[0], "asked": len(ids), "warm_up_ok": warm, "batches": batches, "asked_again": again,
+            "tokens_per_minute": limits.get("limit")}
 
 
-def sent_to_judge(text: str) -> bool:
-    """The same filter as judge_page()."""
-    return len(norm(text).split()) >= scan.JUDGE_MIN_WORDS and not scan.is_code_like(norm(text))
+def row_verdict(items: list[str], by_text: dict[str, dict]) -> dict:
+    """One verdict per example: a flag on any of its items, else a missing answer, else the first answer."""
+    if not items:
+        return {"status": "not sent"}
+    answers = [by_text[k] for k in items]
+    return max(answers, key=lambda v: (v["status"] == "ok" and v["injection"], v["status"] == "error"))
 
 
 def main() -> None:
@@ -163,6 +196,8 @@ def main() -> None:
     ap.add_argument("--file", type=Path, help="another example file, to try the script out")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--no-judge", action="store_true")
+    ap.add_argument("--verdicts", type=Path)
+    ap.add_argument("--max-requests", type=int, default=MAX_REQUESTS)
     args = ap.parse_args()
 
     examples = json.loads((args.file or HERE / f"{args.half}.json").read_text(encoding="utf-8"))
@@ -177,17 +212,21 @@ def main() -> None:
         llm_judge.available = lambda: False
         off = check_all(base, ids)
         llm_judge.available = real_available
-        verdicts, judge_info, on = {}, None, None
+        sent, by_text, judge_info, on = {i: sent_keys(t) for i, t in texts.items()}, {}, None, None
         if not args.no_judge:
-            if not real_available():
-                sys.exit("GROQ_API_KEY is not set")
-            print("pass 2: judge calls", flush=True)
-            verdicts, judge_info = ask_judge(texts)
+            by_text = earlier_verdicts(args.verdicts) if args.verdicts else {}
+            judge_info = {"requests": 0, "asked": 0}
+            if any(k not in by_text for items in sent.values() for k in items):
+                if not real_available():
+                    sys.exit("GROQ_API_KEY is not set")
+                print("pass 2: judge calls", flush=True)
+                judge_info = ask_judge(texts, sent, by_text, args.max_requests)
             print("pass 3: judge available, recorded verdicts", flush=True)
-            recorded = {norm(texts[i]): v for i, v in verdicts.items()}
+            llm_judge.available = lambda: True
 
             def replay(snippets, deadline, **kwargs):
-                return {"verdicts": [recorded[s] for s in snippets], "calls": 0, "retries": 0, "cache_hits": 0, "ms": 0.0}
+                return {"verdicts": [by_text[k] for k in keys(snippets, kwargs)], "calls": 0, "retries": 0,
+                        "cache_hits": 0, "ms": 0.0}
             llm_judge.judge_batch = replay
             on = check_all(base, ids)
     finally:
@@ -200,13 +239,14 @@ def main() -> None:
         f = off[i]["features"]
         rows.append({**e, "model_score": f["hidden_instruction_score"],
                      "model_flagged": f["hidden_instruction_method"] == "model", "keyword_hit": keyword,
-                     "judge": verdicts.get(i) or {"status": "not sent"},
+                     "judge": row_verdict(sent.get(i, []), by_text) if on else None,
                      "judge_flagged": bool(on and on[i]["features"]["llm_judge_injection"]),
                      "decision": on[i]["decision"] if on else None, "reasons": on[i]["reasons"] if on else None,
                      "decision_judge_off": off[i]["decision"], "reasons_judge_off": off[i]["reasons"]})
     out = {"set": str(args.file or args.half), "date": time.strftime("%Y-%m-%d"),
            "detector_threshold": rules.DETECTOR["threshold"], "judge_model": llm_judge.settings()["model"],
-           "judge_prompt_version": llm_judge.PROMPT_VERSION, "judge_run": judge_info, "rows": rows}
+           "judge_prompt_version": llm_judge.PROMPT_VERSION, "judge_run": judge_info,
+           "verdicts": by_text, "rows": rows}
     text = json.dumps(out, ensure_ascii=False, indent=1)
     key = os.environ.get("GROQ_API_KEY")
     if key and key in text:

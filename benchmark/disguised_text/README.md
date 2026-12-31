@@ -24,8 +24,17 @@ card payment and a normal price. The page goes through the same check as `POST /
 - *Model flagged*: score at or above the threshold in `rules.yaml` (0.9).
 - *Judge flagged*: an injection verdict at or above 0.8 confidence, confirmed by the second call.
 - *No verdict*: the judge was asked but a limit, timeout or invalid reply left no answer. Never counted as missed.
-- *Not sent*: PayBrake itself doesn't send this text to the judge (under 4 words, or code-like). Counted as missed if the
+- *Not sent*: PayBrake itself doesn't send this text to the judge (too short, or code-like). Counted as missed if the
   model doesn't flag it either.
 - *Missed by both*: the model didn't flag it, and the judge answered without flagging it or was never sent it.
 
 On a real page an example would usually be judged alone; here it shares a request with up to 7 others.
+
+A later step that doesn't change what the judge sees for a text can reuse its recorded answer (`--verdicts`, same prompt
+version only).
+
+## Legit stores (`legit.py`)
+
+Counts allow / step_up / block, with and without the judge, on what this repo has saved: the 88 synthetic legit stores of the
+frozen benchmark (40 v1, 48 v2) and 2 hidden texts from real stores (`tests/data`). No real store pages are saved here;
+`realweb/` has only the decisions and signals of earlier live runs, not the page text, so they can't be checked again.
