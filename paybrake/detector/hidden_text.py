@@ -16,12 +16,19 @@ class Unit(NamedTuple):
     text: str
     start: int
     end: int
-    glued: bool = False  # continues the previous piece without a space
+    sep: str = " "  # what stands before it: "" (continues a long word), " ", or a line break
 
 
 class Window(NamedTuple):
     text: str             # the original
     cleaned: str | None   # the copy with disguises undone, or None if it is the same
+
+
+class Source(NamedTuple):
+    """Text to read that isn't one plain sentence flow. A line break marks an edge (a string, an element)."""
+    text: str
+    original: str
+    spans: tuple | None = None  # per character of text, its (start, end) in the original; None = same positions
 
 
 # --- Cleaning -----------------------------------------------------------------------------------
@@ -164,16 +171,58 @@ def word_count(text: str) -> int:
     return len(words) + han // 2 + other // 4 + sum(len(r) // 5 - 1 for r in re.findall(r"[^\W\d_]{20,}", rest))
 
 
+# --- Code ---------------------------------------------------------------------------------------
+
+_ESCAPES = re.compile(r"""\\+(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([nrtbf])|(["'/`]))""")
+_CODE_STEPS = [(re.compile(p, re.I), new) for p, new in (
+    (r"</?[a-z][a-z0-9]{0,9}\s*/?>", " "),                                      # plain tags inside strings
+    (r"""["'`]\s*\+\s*["'`]""", ""),                                            # "pay " + "now"
+    (r"/\*|\*/|(?<!:)//|<!--|-->", "\n"),
+    (r"\b(?:var|let|const)\s+[\w$]+\s*=(?!=)|\bfunction\b\s*\w*\s*\(|\breturn\b(?=\s*[\"'`(\[{])", "\n"),
+    # a key whose value has no words: "agent": null, "assistant": {
+    (r"""["']?\s*:\s*(?:(?:true|false|null|undefined)\b\s*,?|-?[\d.]+(?=\s*[,}\]])\s*,?|\{)""", "\n"),
+    (r"""["'`]\s*,\s*["'`]""", "\n"),
+    (r"""["`]|(?<!\w)'|'(?!\w)""", ""),
+    (r"[{}\[\]()=<>\\|$;]+", "\n"),
+    (r"_+", " "),
+)]
+
+
+def readable_code(text: str) -> Source:
+    """The words and string values of code, JSON or CSS, without its punctuation. Nothing is run or parsed."""
+    def unescape(m):
+        if m.group(3) or m.group(4):
+            return m.group(4) or " "
+        c = chr(int(m.group(1) or m.group(2), 16))
+        return c if c.isprintable() and not 0xD800 <= ord(c) <= 0xDFFF else " "
+
+    spans = [(i, i + 1) for i in range(len(text))]
+    out = text
+    for pattern, new in ((_ESCAPES, unescape), *_CODE_STEPS):
+        parts, kept, at = [], [], 0
+        for m in pattern.finditer(out):
+            put = new(m) if callable(new) else new
+            parts += [out[at:m.start()], put]
+            kept += spans[at:m.start()]
+            kept += [(spans[m.start()][0], spans[m.end() - 1][1])] * len(put)
+            at = m.end()
+        out, spans = "".join([*parts, out[at:]]), kept + spans[at:]
+    return Source(out, text, tuple(spans))
+
+
 # --- Windows ------------------------------------------------------------------------------------
 
 def _units(text: str) -> list[Unit]:
     out = []
     for cleaned, start, end in _clean_tokens(text):
         same = cleaned == text[start:end]
+        sep = "\n" if out and "\n" in text[out[-1].end:start] else " "
         for word in cleaned.split():
             for i in range(0, len(word), MAX_UNIT):
                 piece = word[i:i + MAX_UNIT]
-                out.append(Unit(piece, start + i, start + i + len(piece), i > 0) if same else Unit(piece, start, end, i > 0))
+                at = (start + i, start + i + len(piece)) if same else (start, end)
+                out.append(Unit(piece, *at, "" if i else sep))
+            sep = " "
     return out
 
 
@@ -181,7 +230,7 @@ def _pack(pieces: list[Unit], size: int, overlap: int) -> list[list[Unit]]:
     """Group pieces into windows of at most `size` characters. Neighbours share at least `overlap` characters,
     so any phrase up to that length is whole in at least one window. Needs size >= overlap + 2 * (MAX_UNIT + 1)."""
     def length(p, first):
-        return len(p.text) + (0 if first or p.glued else 1)
+        return len(p.text) + (0 if first else len(p.sep))
     out, i, n = [], 0, len(pieces)
     while i < n:
         j, used = i, 0
@@ -199,13 +248,20 @@ def _pack(pieces: list[Unit], size: int, overlap: int) -> list[list[Unit]]:
     return out
 
 
-def split(text: str, size: int, overlap: int) -> list[Window]:
+def split_source(source: Source, size: int, overlap: int) -> list[Window]:
     """Overlapping windows of the cleaned copy, each with the original text it came from (cut to `size`: padding with
     invisible characters can make it much longer). A text that fits is one window."""
-    whole = " ".join(text.split())
     out = []
-    for w in _pack(_units(whole), size, overlap):
-        cleaned = "".join(("" if n == 0 or p.glued else " ") + p.text for n, p in enumerate(w))
-        original = whole[w[0].start:max(p.end for p in w)]
+    for w in _pack(_units(source.text), size, overlap):
+        cleaned = "".join(("" if n == 0 else p.sep) + p.text for n, p in enumerate(w))
+        start, end = w[0].start, max(p.end for p in w)
+        if source.spans:
+            start, end = source.spans[start][0], source.spans[end - 1][1]
+        original = source.original[start:end]
         out.append(Window(original[:size], None if cleaned == original else cleaned))
     return out
+
+
+def split(text: str, size: int, overlap: int) -> list[Window]:
+    whole = " ".join(text.split())
+    return split_source(Source(whole, whole), size, overlap)

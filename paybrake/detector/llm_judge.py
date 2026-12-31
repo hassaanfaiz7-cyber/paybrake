@@ -364,7 +364,8 @@ def judge_batch(snippets: list[str], deadline: float, use_cache: bool = True,
     start = time.perf_counter()
     if first_attempt_timeout == -1:
         first_attempt_timeout = settings().get("first_attempt_timeout_s")
-    items = [(prepare(s), prepare(c) if c else None) for s, c in zip(snippets, cleaned or [None] * len(snippets))]
+    items = [(prepare(s), prepare(c) if c and prepare(c) != prepare(s) else None)
+             for s, c in zip(snippets, cleaned or [None] * len(snippets))]
     texts = [t if c is None else f"{t}\n=> {c}" for t, c in items]  # what the caches identify a snippet by
     keys = [cache_key(t) for t in texts]
     dkeys = [domain_key(domain, t) if domain else None for t in texts]

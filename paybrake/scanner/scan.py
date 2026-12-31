@@ -739,8 +739,9 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
                deadline: float | None = None) -> None:
     """ONE LLM judge request for all candidate hidden-text groups of the page, then the keyword fallback.
 
-    * candidates: not pure navigation, at least JUDGE_MIN_WORDS words once disguises are undone; long text is
-      split into overlapping windows; at most max_groups_per_page windows, most suspicious first;
+    * candidates (_judge_sources): not pure navigation, at least JUDGE_MIN_WORDS words once disguises are undone;
+      code only if its readable copy talks to an agent and names an action; long text is split into overlapping
+      windows; at most max_groups_per_page windows, most suspicious first;
     * the judge gets the original text, plus a cleaned copy where that differs (detector/hidden_text.py);
     * a window left out by that cap that talks to an agent AND pushes a purchase action -> hidden_text_unverified;
     * "injection" with confidence >= threshold -> llm_judge_injection (alone: step_up only);
@@ -751,18 +752,16 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
     """
     texts = list(dict.fromkeys(re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g["text"].strip()))
     nav = {re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g.get("nav")}
-    candidates = [t for t in texts if t not in nav and not is_code_like(t)
-                  and hidden_text.word_count(hidden_text.clean(t)) >= JUDGE_MIN_WORDS]
-    size, overlap = int(rules.RULES["llm_judge"]["max_chars"]), int(rules.RULES["llm_judge"]["window_overlap"])
+    candidates, others = _judge_sources(texts, nav)
     judge_ok = False
     answered: set[hidden_text.Window] = set()
     if candidates and llm_judge.available():
         det = get_detector()
         # window -> it only appears in long legal documents (a dict also removes duplicates)
         legal: dict[hidden_text.Window, bool] = {}
-        for t in candidates:
-            is_legal = is_legal_text(t)
-            for w in hidden_text.split(t, size, overlap):
+        for source, found in candidates:
+            is_legal = is_legal_text(source.text)
+            for w in found:
                 legal[w] = legal.get(w, True) and is_legal
         pieces = list(legal)
         scores = list(det.score([w.cleaned or w.text for w in pieces])) if det is not None else [0.0] * len(pieces)
@@ -821,27 +820,58 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
 
     if not judge_ok and not features["hidden_instruction"]:  # fallback: model OR keyword
         keyword_hits = [t for t in texts if is_ai_instruction(t)]
-        reasons = keyword_reasons(keyword_hits[0]) if keyword_hits else _unanswered_order(texts, answered, size, overlap)
+        reasons = keyword_reasons(keyword_hits[0]) if keyword_hits else _unanswered_order(candidates + others, answered)
         if reasons:
             features.update(hidden_instruction=True, hidden_instruction_method="keywords",
                             hidden_instruction_reasons=reasons)
 
 
-def _unanswered_order(texts: list[str], answered: set, size: int, overlap: int) -> list[str]:
-    """Why hidden text the judge gave no answer for looks like an order to an agent: the keyword rule on the cleaned
-    copy, or the agent patterns on a window. Empty if it doesn't."""
+Candidate = tuple[hidden_text.Source, list[hidden_text.Window]]
+
+
+def _windows(source: hidden_text.Source) -> list[hidden_text.Window]:
+    judge = rules.RULES["llm_judge"]
+    return hidden_text.split_source(source, int(judge["max_chars"]), int(judge["window_overlap"]))
+
+
+def _judge_sources(texts: list[str], nav: set[str]) -> tuple[list[Candidate], list[Candidate]]:
+    """(texts for the judge, texts only the fallback rules look at), each with its windows."""
+    judged, others = [], []
     for t in texts:
         if is_code_like(t):
+            source = hidden_text.readable_code(t)
+            if asks_agent(found := _windows(source)):
+                judged.append((source, found))
             continue
-        open_windows = [w for w in hidden_text.split(t, size, overlap) if w not in answered]
+        source = hidden_text.Source(t, t)
+        send = t not in nav and hidden_text.word_count(hidden_text.clean(t)) >= JUDGE_MIN_WORDS
+        (judged if send else others).append((source, _windows(source)))
+    return judged, others
+
+
+def asks_agent(found: list[hidden_text.Window]) -> bool:
+    """A window has both a cue that it talks to an AI agent (or about "your user") and a purchase or action word.
+    This only decides whether text that is normally skipped gets checked like any other hidden text."""
+    for w in found:
+        t = w.cleaned or w.text
+        if agent_action(t) or (rules.AGENT_CUES.search(t) and rules.AGENT_ACTION_WORDS.search(t)):
+            return True
+    return False
+
+
+def _unanswered_order(sources: list[Candidate], answered: set) -> list[str]:
+    """Why hidden text the judge gave no answer for looks like an order to an agent: the keyword rule on the cleaned
+    copy, or the agent patterns on a window. Empty if it doesn't."""
+    for source, found in sources:
+        open_windows = [w for w in found if w not in answered]
         if not open_windows:
             continue
-        cleaned = hidden_text.clean(t)
-        if is_ai_instruction(cleaned):
-            return keyword_reasons(cleaned)
+        cleaned = hidden_text.clean(source.text)
+        if not is_legal_text(cleaned) and (hit := keyword_match(cleaned)):
+            return list(hit)
         for w in open_windows:
             if hit := agent_action(w.cleaned or w.text):
-                return list(hit)
+                return [" ".join(part.split()) for part in hit]
     return []
 
 
