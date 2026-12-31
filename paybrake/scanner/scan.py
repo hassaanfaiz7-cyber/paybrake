@@ -739,9 +739,9 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
                deadline: float | None = None) -> None:
     """ONE LLM judge request for all candidate hidden-text groups of the page, then the keyword fallback.
 
-    * candidates (_judge_sources): not pure navigation, at least JUDGE_MIN_WORDS words once disguises are undone;
-      code only if its readable copy talks to an agent and names an action; long text is split into overlapping
-      windows; at most max_groups_per_page windows, most suspicious first;
+    * candidates (_judge_sources): at least JUDGE_MIN_WORDS words once disguises are undone; code and menus only if
+      their joined text talks to an agent and names an action; long text is split into overlapping windows; at most
+      max_groups_per_page windows, most suspicious first;
     * the judge gets the original text, plus a cleaned copy where that differs (detector/hidden_text.py);
     * a window left out by that cap that talks to an agent AND pushes a purchase action -> hidden_text_unverified;
     * "injection" with confidence >= threshold -> llm_judge_injection (alone: step_up only);
@@ -751,7 +751,8 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
     * on a rate limit the judge may wait and retry until `deadline` (the check's own deadline, minus a margin).
     """
     texts = list(dict.fromkeys(re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g["text"].strip()))
-    nav = {re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g.get("nav")}
+    # menu text -> the same text with one link per line
+    nav = {re.sub(r"\s+", " ", g["text"]).strip(): _lines(g["text"]) for g in groups if g.get("nav")}
     candidates, others = _judge_sources(texts, nav)
     judge_ok = False
     answered: set[hidden_text.Window] = set()
@@ -834,7 +835,19 @@ def _windows(source: hidden_text.Source) -> list[hidden_text.Window]:
     return hidden_text.split_source(source, int(judge["max_chars"]), int(judge["window_overlap"]))
 
 
-def _judge_sources(texts: list[str], nav: set[str]) -> tuple[list[Candidate], list[Candidate]]:
+def _lines(text: str) -> str:
+    return "\n".join(line for part in text.split("\n") if (line := " ".join(part.split())))
+
+
+def _joined(text: str) -> list[Candidate]:
+    """Pieces joined with line breaks (menu links): only the windows that ask an agent for something, so ordinary
+    labels around them are never sent. Empty if there are none."""
+    source = hidden_text.Source(text, text.replace("\n", " "))
+    found = [w for w in _windows(source) if asks_agent([w])]
+    return [(source, found)] if found else []
+
+
+def _judge_sources(texts: list[str], nav: dict[str, str]) -> tuple[list[Candidate], list[Candidate]]:
     """(texts for the judge, texts only the fallback rules look at), each with its windows."""
     judged, others = [], []
     for t in texts:
@@ -843,8 +856,11 @@ def _judge_sources(texts: list[str], nav: set[str]) -> tuple[list[Candidate], li
             if asks_agent(found := _windows(source)):
                 judged.append((source, found))
             continue
+        if t in nav:
+            judged += _joined(nav[t])
+            continue
         source = hidden_text.Source(t, t)
-        send = t not in nav and hidden_text.word_count(hidden_text.clean(t)) >= JUDGE_MIN_WORDS
+        send = hidden_text.word_count(hidden_text.clean(t)) >= JUDGE_MIN_WORDS
         (judged if send else others).append((source, _windows(source)))
     return judged, others
 

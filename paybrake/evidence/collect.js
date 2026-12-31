@@ -11,7 +11,8 @@
 // sr-only pattern) or opacity <= 0.05. Each snippet lists the hiding methods found. aria_hidden is RECORDED
 // when the element or an ancestor has aria-hidden="true", but on its own it does not make text hidden: a
 // person still sees it (same rules as the server render before Part M).
-// nav = the group is only short navigation links (menu items): never sent to the LLM judge.
+// nav = the group is only short navigation links (menu items): sent to the LLM judge only if
+// the links together talk to an AI agent and name an action.
 (opts) => {
   opts = opts || {};
   const MAX_SNIPPET = opts.maxSnippetChars || 0;   // 0 = no cap (server render)
@@ -108,9 +109,13 @@
     if (MAX_HIDDEN_TOTAL && hiddenChars >= MAX_HIDDEN_TOTAL) break;
     const methods = methodsOf(el).slice();
     if (el.closest('[aria-hidden="true"]')) methods.push("aria_hidden");
-    const t = cap(text, MAX_SNIPPET);
+    const nav = isNav(el);
+    // Only links inside: one per line, so they can be read together without running into each other.
+    const links = [...el.querySelectorAll("a")].map(a => a.textContent.replace(/\s+/g, " ").trim()).filter(Boolean);
+    const onlyLinks = links.length > 0 && links.join("").replace(/\s+/g, "") === text.replace(/\s+/g, "");
+    const t = cap(onlyLinks ? links.join("\n") : text, MAX_SNIPPET);
     hiddenChars += t.length;
-    hidden.push({text: t, methods: methods, nav: isNav(el)});
+    hidden.push({text: t, methods: methods, nav: nav});
   }
 
   const links = [];
