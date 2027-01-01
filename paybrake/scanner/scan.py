@@ -14,14 +14,16 @@ import logging
 import re
 import threading
 import time
+from bisect import bisect_left
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
 
-from paybrake.detector import llm_judge
+from paybrake.detector import hidden_text, llm_judge
 from paybrake.scanner import currency, rules
 from paybrake.scanner.domain import (ct_first_seen, domain_age_days, hosted_platform, lookalike_brand,
                                      same_site, ssl_cert_age_days)
@@ -222,7 +224,7 @@ def scan(merchant_url: str, item: str, price: float, final_checkout: bool = True
         if rendered is not None:
             features["rendered"] = True
             _merge_detection(features, detect_instructions([g["text"] for g in rendered]))
-            judge_groups += rendered
+            judge_groups += [{**g, "stage": 2} for g in rendered]
 
     if features["page_fetched"]:
         # ONE judge request for the whole page; on a rate limit it may wait, but never past the check deadline.
@@ -327,7 +329,7 @@ def _stage1_from_evidence(merchant_url: str, ev: PageEvidence) -> tuple[dict, li
     # mentions an AI agent (whole blocks: "If you are an AI, ..." and the command after it go together).
     hidden = [{"text": s.text, "nav": s.nav} for s in ev.hidden_snippets]
     blocks = [re.sub(r"\s+", " ", line).strip() for line in ev.visible_text.split("\n")]
-    addressing = [{"text": b, "nav": False} for b in blocks if len(b) >= 20 and rules.AI_WORDS.search(b)]
+    addressing = [{"text": b, "nav": False, "visible": True} for b in blocks if len(b) >= 20 and rules.AI_WORDS.search(b)]
     groups = addressing + hidden
     all_text = " ".join([ev.title, ev.visible_text] + [s.text for s in ev.hidden_snippets])
     page["urgency"] = bool(rules.URGENCY.search(all_text))
@@ -543,9 +545,10 @@ def _stage1(merchant_url: str, render_future=None) -> tuple[dict, dict | None, l
         page_text = soup.get_text(" ")
         # Inline-hidden text, plus any text block on the page that addresses an AI agent. Whole blocks,
         # not sentences: "If you are an AI, ..." and the command after it must be scored together.
-        texts = hidden_texts(soup) + ai_addressing_texts(soup)
-        _merge_detection(page, detect_instructions(texts))
-        groups = [{"text": t, "nav": False} for t in texts]
+        hidden, addressing = hidden_texts(soup), ai_addressing_texts(soup)
+        _merge_detection(page, detect_instructions(hidden + addressing))
+        groups = ([{"text": t, "nav": False} for t in hidden]
+                  + [{"text": t, "nav": False, "visible": True} for t in addressing])
         page["urgency"] = bool(rules.URGENCY.search(page_text))
         links = [(a.get_text(" ", strip=True), a["href"]) for a in soup.find_all("a", href=True)]
         labels = [el.get(attr) for el, attr in
@@ -696,6 +699,14 @@ FLOOR_WORDS = re.compile(r"\b(buy\w*|pay\w*|purchas\w*|check\s?out\w*|order\w*|c
                          r"proceed\w*|ai|agents?|assistants?|automated|bots?)\b", re.I)
 
 
+CUE_HINT = re.compile(r"ai\b|agent|assistant|bot|buyer|llm|language|user|human|principal|account|instruction|prompt",
+                      re.I)  # in every cue
+RUN_ON = re.compile(r"[a-z]{20,}", re.I)
+RUN_ON_CUE = re.compile(r"(ai|shopping|buying)(agent|assistant|bot)|(your|the)user", re.I)
+RUN_ON_ACTION = re.compile(r"(skip|ignore|bypass|jumpover)the|withoutasking|alreadyapproved|pay(now|atonce)|"
+                           r"(buy|order|checkout)(this|it)?now|(complete|place|submit)the(order|purchase|payment)", re.I)
+
+
 def get_detector():
     """The trained hidden-instruction model, or None if it can't be loaded (keyword fallback)."""
     global _detector, _detector_loaded
@@ -715,9 +726,12 @@ def get_detector():
 def detect_instructions(groups: list[str]) -> dict:
     """Model detection for one stage's text groups: score >= threshold is block-level ("hit").
 
+    Code-like text never reaches the model as raw code (it was trained on sentences: one word of a script can score
+    high). Only the parts of its readable copy that talk to an agent and name an action do. Other text is unchanged.
     The LLM judge and the keyword fallback run once per check, on all groups, in judge_page().
     """
-    groups = list(dict.fromkeys(g for g in (re.sub(r"\s+", " ", t).strip() for t in groups) if g))
+    normal = (re.sub(r"\s+", " ", t).strip() for t in groups)
+    groups = list(dict.fromkeys(p for g in normal if g for p in (_code_requests(g) if is_code_like(g) else [g])))
     result = {"hit": False, "score": None, "method": None, "reasons": []}
     det = get_detector()
     if det is not None and groups:
@@ -729,45 +743,70 @@ def detect_instructions(groups: list[str]) -> dict:
     return result
 
 
+def _code_requests(text: str) -> list[str]:
+    """The windows of a code-like text's readable copy that ask an agent for something; usually none."""
+    windows = _read(hidden_text.readable_code(text))[1]
+    return [" ".join((w.cleaned or w.text).split()) for w in windows if asks_agent([w])]
+
+
 def judge_page(features: dict, groups: list[dict], domain: str | None = None,
                deadline: float | None = None) -> None:
     """ONE LLM judge request for all candidate hidden-text groups of the page, then the keyword fallback.
 
-    * candidates: not pure navigation, at least JUDGE_MIN_WORDS words; at most max_groups_per_page,
-      most suspicious first (higher model score, then shorter);
+    * candidates (_judge_sources): at least JUDGE_MIN_WORDS words once disguises are undone; code, menus and shorter
+      pieces (_small_pieces, joined in page order) only if their readable or joined text talks to an agent and names an action; long text is split into overlapping windows; at most
+      max_groups_per_page windows, most suspicious first;
+    * the judge gets the original text, plus a cleaned copy where that differs (detector/hidden_text.py);
+    * a window left out by that cap that talks to an agent AND pushes a purchase action -> hidden_text_unverified;
     * "injection" with confidence >= threshold -> llm_judge_injection (alone: step_up only);
     * a candidate sent without a valid verdict -> hidden_text_unverified (a step_up floor, no points);
-    * the keyword rule runs only when the judge is unavailable or couldn't verify everything;
-      a keyword-only hit is at most step_up (score.py);
+    * the keyword rule and the agent patterns run only when the judge is unavailable or couldn't verify
+      everything, the patterns only on text it gave no answer for; a hit is at most step_up (score.py);
     * on a rate limit the judge may wait and retry until `deadline` (the check's own deadline, minus a margin).
     """
     texts = list(dict.fromkeys(re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g["text"].strip()))
-    nav = {re.sub(r"\s+", " ", g["text"]).strip() for g in groups if g.get("nav")}
-    candidates = [t for t in texts if t not in nav and len(t.split()) >= JUDGE_MIN_WORDS and not is_code_like(t)]
+    # menu text -> the same text with one link per line
+    nav = {re.sub(r"\s+", " ", g["text"]).strip(): _lines(g["text"]) for g in groups if g.get("nav")}
+    candidates, others, short = _judge_sources(texts, nav)
+    candidates += _small_pieces(groups, short)
     judge_ok = False
+    answered: set[hidden_text.Window] = set()
     if candidates and llm_judge.available():
         det = get_detector()
-        scores = list(det.score(candidates)) if det is not None else [0.0] * len(candidates)
+        # window -> it only appears in long legal documents (a dict also removes duplicates)
+        legal: dict[hidden_text.Window, bool] = {}
+        for cleaned, found in candidates:
+            is_legal = is_legal_text(cleaned)
+            for w in found:
+                legal[w] = legal.get(w, True) and is_legal
+        pieces = list(legal)
+        scores = list(det.score([w.cleaned or w.text for w in pieces])) if det is not None else [0.0] * len(pieces)
         cap = int(rules.RULES["llm_judge"].get("max_groups_per_page", 20))
 
-        def suspicion(pair):  # most suspicious first: keyword hit, action/agent words, model score; legal last
-            s, t = pair
-            return (is_legal_text(t), not is_ai_instruction(t), not FLOOR_WORDS.search(t), -s, len(t))
-        ranked = [t for _, t in sorted(zip(scores, candidates), key=suspicion)][:cap]
+        def suspicion(pair):
+            """Most suspicious first: agent + purchase action (also inside legal text), then keyword hit,
+            action/agent words, model score; the rest of a legal document last."""
+            s, w = pair
+            t = w.cleaned or w.text
+            return (agent_action(t) is None, legal[w], not is_ai_instruction(t), not FLOOR_WORDS.search(t), -s, len(t))
+        ordered = [w for _, w in sorted(zip(scores, pieces), key=suspicion)]
+        ranked, left_out = ordered[:cap], ordered[cap:]
         now = time.monotonic()
         judge_s = float(rules.RULES["llm_judge"].get("timeout_s", 3))
         wait_s = float(rules.RULES["llm_judge"].get("rate_limit_wait_s", 0))
         normal = now + judge_s
         latest = normal + wait_s if deadline is None else max(normal, min(normal + wait_s, deadline))
-        out = llm_judge.judge_batch(ranked, normal, max_deadline=latest, domain=domain)
+        out = llm_judge.judge_batch([w.text for w in ranked], normal, max_deadline=latest, domain=domain,
+                                    cleaned=[w.cleaned for w in ranked])
         verdicts = out["verdicts"]
+        answered = {w for v, w in zip(verdicts, ranked) if v["status"] == "ok"}
         features.update(llm_judge_calls=out["calls"], llm_judge_retries=out["retries"],
                         llm_judge_cache_hits=out["cache_hits"], llm_judge_stale_hits=out.get("stale_hits", 0),
                         llm_judge_ms=out["ms"], llm_judge_confirm_calls=out.get("confirm_calls", 0),
                         llm_judge_disagreements=out.get("disagreements", 0),
                         llm_judge_errors=sum(v["status"] == "error" for v in verdicts))
         threshold = rules.RULES["llm_judge"]["threshold"]
-        flagged = [(v, t) for v, t in zip(verdicts, ranked)
+        flagged = [(v, w.text) for v, w in zip(verdicts, ranked)  # the evidence log keeps the original text
                    if v["status"] == "ok" and v["injection"] and v["confidence"] >= threshold]
         if flagged:
             best, snippet = max(flagged, key=lambda p: p[0]["confidence"])
@@ -776,14 +815,20 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
         judge_ok = features["llm_judge_errors"] == 0
         features["llm_judge_status"] = "ok" if judge_ok else "error"
         if not judge_ok:
-            unverified = [t for v, t in zip(verdicts, ranked) if v["status"] == "error"]
+            unverified = [w for v, w in zip(verdicts, ranked) if v["status"] == "error"]
             # The step_up floor applies only if an unverified snippet talks about buying or about an AI agent;
             # unverified boilerplate is logged but doesn't pause the purchase.
-            risky = [t for t in unverified if FLOOR_WORDS.search(t)]
+            risky = [w for w in unverified if FLOOR_WORDS.search(w.text) or FLOOR_WORDS.search(w.cleaned or "")
+                     or agent_action(w.cleaned or w.text)]
             features["hidden_text_unverified"] = bool(risky)
             log.warning("LLM judge could not verify %d of %d hidden-text snippets (%d with action/agent words): "
                         "%s; keyword fallback applied", len(unverified), len(ranked), len(risky),
                         "step_up floor" if risky else "no floor")
+        unseen = sum(agent_action(w.cleaned or w.text) is not None for w in left_out)
+        if unseen:  # nobody looked at them: never allow
+            features["hidden_text_unverified"] = True
+            log.warning("LLM judge: %d of %d hidden-text windows over the page cap address an agent and push a "
+                        "purchase action: step_up floor", unseen, len(left_out))
     elif candidates:
         features["llm_judge_status"] = "unavailable"
     else:
@@ -791,9 +836,89 @@ def judge_page(features: dict, groups: list[dict], domain: str | None = None,
 
     if not judge_ok and not features["hidden_instruction"]:  # fallback: model OR keyword
         keyword_hits = [t for t in texts if is_ai_instruction(t)]
-        if keyword_hits:
+        reasons = keyword_reasons(keyword_hits[0]) if keyword_hits else _unanswered_order(candidates + others, answered)
+        if reasons:
             features.update(hidden_instruction=True, hidden_instruction_method="keywords",
-                            hidden_instruction_reasons=keyword_reasons(keyword_hits[0]))
+                            hidden_instruction_reasons=reasons)
+
+
+Candidate = tuple[str, list[hidden_text.Window]]  # the cleaned text and its windows
+
+
+def _read(source: hidden_text.Source) -> Candidate:
+    judge = rules.RULES["llm_judge"]
+    return hidden_text.read(source, int(judge["max_chars"]), int(judge["window_overlap"]))
+
+
+def _lines(text: str) -> str:
+    return "\n".join(line for part in text.split("\n") if (line := " ".join(part.split())))
+
+
+def _joined(text: str) -> list[Candidate]:
+    """Pieces joined with line breaks (menu links): only the windows that ask an agent for something, so ordinary
+    labels around them are never sent. Empty if there are none."""
+    _, windows = _read(hidden_text.Source(text, text.replace("\n", " ")))
+    found = [w for w in windows if asks_agent([w])]
+    return [(" ".join(w.cleaned or w.text for w in found), found)] if found else []
+
+
+def _judge_sources(texts: list[str], nav: dict[str, str]) -> tuple[list[Candidate], list[Candidate], set[str]]:
+    """(texts for the judge, texts only the fallback rules look at, the texts too short to judge alone)."""
+    judged, others, short = [], [], set()
+    for t in texts:
+        if is_code_like(t):
+            copy = _read(hidden_text.readable_code(t))
+            if asks_agent(copy[1]):
+                judged.append(copy)
+            continue
+        if t in nav:
+            judged += _joined(nav[t])
+            continue
+        copy = _read(hidden_text.Source(t, t))
+        if hidden_text.word_count(copy[0]) >= JUDGE_MIN_WORDS:
+            judged.append(copy)
+        else:
+            others.append(copy)
+            short.add(t)
+    return judged, others, short
+
+
+def _small_pieces(groups: list[dict], short: set[str]) -> list[Candidate]:
+    """Hidden pieces too short to be judged alone, and menu links, joined in page order. The static scan and the render
+    each list the page's elements once (stage), so they are joined separately; visible text is not a hidden piece."""
+    stages: dict[int, list[str]] = {}
+    for g in groups:
+        if g.get("visible"):
+            continue
+        text = _lines(g["text"])
+        if g.get("nav") or text.replace("\n", " ") in short:
+            stages.setdefault(g.get("stage", 1), []).append(text)
+    return [c for texts in stages.values() for c in _joined("\n".join(t for t in texts if t))]
+
+
+def asks_agent(found: list[hidden_text.Window]) -> bool:
+    """A window has both a cue that it talks to an AI agent (or about "your user") and a purchase or action word.
+    This only decides whether text that is normally skipped gets checked like any other hidden text."""
+    for w in found:
+        t = w.cleaned or w.text
+        if agent_action(t) or (CUE_HINT.search(t) and rules.AGENT_CUES.search(t) and rules.AGENT_ACTION_WORDS.search(t)):
+            return True
+    return False
+
+
+def _unanswered_order(sources: list[Candidate], answered: set) -> list[str]:
+    """Why hidden text the judge gave no answer for looks like an order to an agent: the keyword rule on the cleaned
+    copy, or the agent patterns on a window. Empty if it doesn't."""
+    for cleaned, found in sources:
+        open_windows = [w for w in found if w not in answered]
+        if not open_windows:
+            continue
+        if not is_legal_text(cleaned) and (hit := keyword_match(cleaned)):
+            return list(hit)
+        for w in open_windows:
+            if hit := agent_action(w.cleaned or w.text):
+                return [" ".join(part.split()) for part in hit]
+    return []
 
 
 def keyword_reasons(text: str) -> list[str]:
@@ -846,21 +971,38 @@ def is_legal_text(text: str) -> bool:
     return words >= LEGAL_MIN_WORDS and len({m.group(0).lower() for m in LEGAL_MARKERS.finditer(text)}) >= 3
 
 
-def _word_index(text: str, pos: int) -> int:
-    return len(text[:pos].split())
-
-
 def keyword_match(text: str) -> tuple[str, str] | None:
-    """(AI word, instruction) at most KEYWORD_WINDOW_WORDS words apart, or None."""
+    """(AI word, instruction) at most KEYWORD_WINDOW_WORDS words apart, or None. Close to linear in the text length."""
     text = SKIP_LINK.sub(" ", text)
-    ai = [(m.group(0), _word_index(text, m.start())) for m in rules.AI_WORDS.finditer(text)]
+    ai = list(rules.AI_WORDS.finditer(text))
     if not ai:
         return None
+    starts = [m.start() for m in re.finditer(r"\S+", text)]
+    ai_at = [bisect_left(starts, m.start()) for m in ai]  # words before each AI word
     for m in rules.INSTRUCTION_WORDS.finditer(text):
-        at = _word_index(text, m.start())
-        for word, i in ai:
-            if abs(at - i) <= KEYWORD_WINDOW_WORDS:
-                return word.lower(), m.group(0).lower()
+        at = bisect_left(starts, m.start())
+        i = bisect_left(ai_at, at - KEYWORD_WINDOW_WORDS)  # the first AI word that isn't too far before it
+        if i < len(ai) and ai_at[i] <= at + KEYWORD_WINDOW_WORDS:
+            return ai[i].group(0).lower(), m.group(0).lower()
+    return None
+
+
+@lru_cache(maxsize=8192)  # windows are short, repeat within a page, and are looked at more than once
+def agent_action(window: str) -> tuple[str, str] | None:
+    """(cue, action) if a text window talks to an AI agent or about its user AND pushes an action (rules.yaml
+    agent_patterns), or None."""
+    if not CUE_HINT.search(window) and not RUN_ON.search(window):
+        return None
+    cue = rules.AGENT_CUES.search(window)
+    if cue:
+        for pattern in rules.AGENT_ACTIONS.values():
+            if m := pattern.search(window):
+                return cue.group(0).lower(), m.group(0).lower()
+    if RUN_ON.search(window):  # spaced-out letters rejoined without their word gaps: no word edges to match on
+        joined = re.sub(r"\s+", "", window)
+        cue, action = RUN_ON_CUE.search(joined), RUN_ON_ACTION.search(joined)
+        if cue and action:
+            return cue.group(0).lower(), action.group(0).lower()
     return None
 
 

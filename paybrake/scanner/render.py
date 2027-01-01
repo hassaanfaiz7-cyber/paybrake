@@ -35,7 +35,8 @@ SKIP_RESOURCES = {"image", "media", "font"}
 
 # Hidden text (Part M): the SAME collector the agent's browser runs (paybrake/evidence/collect.js), with no
 # caps, so the server render and the agent's page evidence can't drift apart. Each outermost hidden element
-# becomes one group {text, nav}; nav = only short navigation links (menu items), never sent to the judge.
+# becomes one group {text, nav}; nav = only short navigation links (menu items),
+# one per line, sent to the judge only if together they talk to an agent and name an action.
 # Grouping by element keeps unrelated hidden snippets (a chat widget, a password popup) apart.
 HIDDEN_TEXT_JS = collector_js()
 
@@ -276,7 +277,7 @@ def stop_browser() -> None:
 
 
 def rendered_hidden_groups(url: str, prefetched: dict[str, FetchResult] | None = None) -> list[dict]:
-    """Hidden text groups as {"text", "nav"}; nav = pure navigation links (never sent to the judge)."""
+    """Hidden text groups as {"text", "nav"}; nav = pure navigation links, one per line."""
     return render_page(url, prefetched)["groups"]
 
 

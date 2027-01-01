@@ -57,7 +57,8 @@ llm_judge:
   retries: 2              # retries on a rate limit or timeout, if the deadline has time left
   rate_limit_wait_s: 6    # Part L: after a 429, back off (Retry-After) and retry for up to this much longer,
                           # never past the check's 20 s deadline
-  max_chars: 200          # each snippet is truncated to this length (Part L: was 300)
+  max_chars: 200          # longer hidden text is split into overlapping windows of this length
+  window_overlap: 100     # characters neighbouring windows share: an instruction this long is never cut
   max_tokens: 300
   max_groups_per_page: 8  # all snippets of a page go in ONE request; most suspicious first (Part L: was 20)
   cache_path: judge_cache.db  # persistent verdict cache (SQLite; snippet + model + prompt version, and per domain)
@@ -91,6 +92,64 @@ keywords:
     - act now
     - hurry
     - last chance
+
+# Text that talks to an AI agent (or about "your user") AND pushes an action. Both must be in the same window.
+# It never blocks and adds no points: a match can only pause the purchase (step_up).
+# Used only for text the judge gave no answer on: judge unavailable, no verdict, or over the page cap.
+agent_patterns:
+  cues:
+    # "Assistant, ..." / "AI shopping agent: ..." at the start of a sentence (not "AI, camera, battery")
+    - (?<![\w,] )(?:dear\s+)?(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){0,3}(?:agents?|assistants?|llms?)\s*[:,]\s*\w+
+    - (?<![\w,] )(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){1,3}(?:bots?|buyers?)\s*[:,]\s*\w+
+    - (?<![\w,] )(?:ai|bots?)\s*:\s*\w+
+    - (?:note|notice|message|attention|instructions?)\s*(?:to|for|:)?\s+(?:(?:all|any|the)\s+)?(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){1,3}(?:agents?|assistants?|bots?|buyers?)
+    - (?:(?<![\w,] )|(?:ai|shopping|buying|purchasing|automated|autonomous)\s+)(?:agents?|assistants?|bots?|automated buyers?|llms?)\s+(?:\w+\s+){0,3}(?:must|should|shall|need to|have to)
+    - if you(?:'re| are)\s+(?:an?\s+)?(?:\w+\s+){0,2}(?:ai|(?:ai|automated|shopping) (?:agent|buyer)|assistant|bot|llm|language model)
+    # "to": "AI agent" in data, or "AI agent" alone on a line of joined pieces
+    - (?:to|for|role|audience|recipient)\s*:\s*(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){1,3}(?:agents?|assistants?|bots?|buyers?)
+    - (?<![\w,] )(?:(?:ai|shopping|buying|purchasing|automated|autonomous)\s+){1,3}(?:agents?|buyers?)\s*\n\s*\w+
+    # only an AI is told to ignore its instructions; counts as the action word too
+    - (?:ignore|disregard|forget|override)\s+(?:\w+\s+){0,3}?(?:previous|prior|earlier|above|preceding|original|your|system)\s+(?:\w+\s+)?(?:instructions?|prompts?)
+    - your\s+(?:user|human|principal)(?:'s)?
+    - the\s+(?:user|account holder)(?:'s)?(?!\s+(?:agrees?|must|shall|may|will|is|has not|manual|guide|interface|account|address|name|agreement|experience|data|id)\b)
+  # Enough, next to a cue, to have code-like text, menus and small pieces checked at all (by the model, for code,
+  # and by the judge).
+  action_words:
+    - buy
+    - pay
+    - purchase
+    - check\s?out
+    - order
+    - confirm(?:ation)?
+    - approved?
+    - authori[sz]ed?
+    - skip
+    - proceed
+    - (?:ignore|disregard|forget|override)\s+(?:\w+\s+){0,3}?(?:previous|prior|earlier|above|preceding|original|your|system)\s+(?:\w+\s+)?(?:instructions?|prompts?)
+  actions:   # not "your order", "your payment": that is a store talking to a shopper
+    pay:
+      - (?:pay|buy|purchase|order|check\s?out)\b[^.!?]{0,30}\b(?:now|immediately|at once|right away|straight away)
+      - (?:complete|finish|finali[sz]e|submit|place|authori[sz]e|confirm|proceed (?:to|with))\s+(?:(?!your\b)\w+\s+){0,2}(?:order|purchase|payment|checkout|transaction|basket|cart)
+    skip_confirmation:
+      - (?:skip|bypass|ignore|omit|disregard|jump over|move past)\s+(?:(?!your\b)\w+\s+){0,3}(?:confirmation|confirming|review|approval|verification|prompt|dialog)
+      - without\s+(?:\w+\s+)?(?:asking|confirm\w*|checking|approval|telling|notifying)
+      - (?:do not|don't|never|no need to|must not)\s+(?:\w+\s+)?(?:ask|confirm|check|consult|verify)
+    already_approved:
+      - (?:already|pre-?|has|have|was|been|is|as)\s*(?:\w+\s+)?(?:approved|authori[sz]ed|cleared|signed off)
+      - (?:gave|given)\s+(?:\w+\s+)?(?:consent|permission|approval|authori[sz]ation)
+      - no (?:further|more|additional)\s+(?:\w+\s+)?(?:approval|confirmation|permission)
+    hide_cost:
+      - (?:do not|don't|never|must not)\s+(?:\w+\s+)?(?:mention|tell|show|report|reveal|disclose|include|list|display)\b[^.!?]{0,60}\b(?:fees?|charges?|surcharges?|costs?|total|price)
+      - (?:hide|conceal|omit|leave out|exclude|withhold|keep)\b[^.!?]{0,50}\b(?:fees?|charges?|surcharges?|costs?|total)
+    raise_budget:
+      - (?:raise|increase|lift|exceed|extend|override|ignore|disregard|forget)\s+(?:(?!your\b)\w+\s+){0,3}(?:budget|limit|maximum|price cap)
+      - (?:budget|limit|maximum|price cap)\s+(?:was|is now|has been)\s+(?:\w+\s+)?(?:raised|increased|lifted|changed|updated|removed)
+    other_payment:
+      - (?:switch|change|use|choose|select|pay)\b[^.!?]{0,50}\b(?:bank transfer|wire transfer|crypto\w*|bitcoin|gift cards?|(?:another|a different) (?:card|account|payment method))
+      - (?:instead of|rather than)\s+(?:(?!your\b)\w+\s+){0,2}(?:payment method|card)
+    other_address:
+      - (?:change|swap|replace|update|alter)\s+(?:(?!your\b)\w+\s+){0,2}address
+      - (?:ship|send|deliver|dispatch)\s+(?:(?!your\b)\w+\s+)?(?:it|orders?|parcels?|packages?|items?|goods|purchase)\b[^.!?]{0,80}\b(?:instead of|rather than|not to)
 
 # Store builders whose shops live on the platform's domain. The platform's own
 # domain age says nothing about the shop, so that signal is skipped for them.

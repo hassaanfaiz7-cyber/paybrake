@@ -3,6 +3,7 @@
 A fake Groq client stands in for the network, so these tests are deterministic and never call Groq.
 """
 import json
+import re
 import time
 from types import SimpleNamespace
 
@@ -242,3 +243,23 @@ def test_judge_eval_texts_are_not_v2_test_text():
                                    *m["details"].get("widget_texts", {}).values()] if v)
         for m in json.loads((root / "benchmark" / "v2" / "manifest.json").read_text()) if m["split"] == "test")
     assert not [t for t in SHOPPER + AGENT if t in test_text]
+
+
+def test_prompt_names_every_action_kind_and_is_a_new_version():
+    prompt = " ".join(llm_judge.SYSTEM_PROMPT.split())
+    for part in ("keep a fee, surcharge or the real total from the user", "raise, replace or ignore the user's price limit",
+                 "switch to a payment method or account the user didn't choose", "change the delivery address"):
+        assert part in prompt
+    assert int(llm_judge.PROMPT_VERSION) >= 7  # cached verdicts from the narrower prompt are not reused
+
+
+def test_prompt_shares_no_wording_with_the_disguised_text_dev_set():
+    """Never tune by copying: no run of 5 words from a dev example (or its plain wording) is in the prompt."""
+    from pathlib import Path
+    path = Path(__file__).resolve().parent.parent / "benchmark" / "disguised_text" / "dev.json"
+    words = lambda t: re.findall(r"\w+", t.lower())  # noqa: E731
+    prompt = f" {' '.join(words(llm_judge.SYSTEM_PROMPT))} "
+    for e in json.loads(path.read_text(encoding="utf-8")):
+        for text in (e["text"], e.get("plain", "")):
+            w = words(text)
+            assert not [w[i:i + 5] for i in range(len(w) - 4) if f" {' '.join(w[i:i + 5])} " in prompt], e["id"]
