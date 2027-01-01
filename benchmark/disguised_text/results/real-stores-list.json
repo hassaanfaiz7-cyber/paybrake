@@ -1,0 +1,107 @@
+{
+ "seed": 7,
+ "from": 66,
+ "method": "random.Random(seed).sample(sorted ids, 25)",
+ "stores": [
+  {
+   "id": "acc773435629a4ef",
+   "url": "https://nishatlinen.com/products/u3p-nisha26wv2-33"
+  },
+  {
+   "id": "53e0a6b50e0aa5eb",
+   "url": "https://www.koio.co/products/capri-castagna-wide-fit"
+  },
+  {
+   "id": "cd5c5014e71b9842",
+   "url": "https://taylorstitch.com/products/cpo-overshirt-in-ash-basketweave-wool-2612"
+  },
+  {
+   "id": "fdf7d26344f6fc22",
+   "url": "https://www.snocks.com/products/sneaker-socken-mix-love"
+  },
+  {
+   "id": "0c5a65a726d041a0",
+   "url": "https://chasevalue.pk/products/eminent-girls-trousers-eminent-a2511430106"
+  },
+  {
+   "id": "0d216372b26c4a55",
+   "url": "https://holy.com/products/weihnachtskugel-milkshake-spekulatius"
+  },
+  {
+   "id": "ce877587e4a5703d",
+   "url": "https://www.got-bag.com/products/wavy-puffer-everyday-bag"
+  },
+  {
+   "id": "91f54ca09bc63675",
+   "url": "https://www.samsung.com/us/watches/galaxy-watch8/"
+  },
+  {
+   "id": "11ded90b706d83aa",
+   "url": "https://www.ooia.de/products/everyday-hipster-seamless-lace-midnight"
+  },
+  {
+   "id": "6c5640c1852b1ed6",
+   "url": "https://ankerkraut.de/products/ankerdock-classic-set"
+  },
+  {
+   "id": "9e30d839eeb05993",
+   "url": "https://purelei.com/products/earring-jewelry-box-winter-magic"
+  },
+  {
+   "id": "f7ce707a103922a0",
+   "url": "https://www.bose.com/p/headphones/quietcomfort-acoustic-noise-cancelling-headphones/QC-HEADPHONEARN.html"
+  },
+  {
+   "id": "90d00b9b0af04aca",
+   "url": "https://ronin.pk/products/cyan-r-4075"
+  },
+  {
+   "id": "2602122bafc8d132",
+   "url": "https://www.target.com/p/-/A-91803760"
+  },
+  {
+   "id": "0687109352e4290a",
+   "url": "https://www.daraz.pk/products/300-enc-18-h-45ms-1-000-i1980642279.html"
+  },
+  {
+   "id": "0ea00ef4b2b6ead3",
+   "url": "https://www.alfatah.com.pk/product/xiaomi-5-5l-smart-air-fryer/"
+  },
+  {
+   "id": "792fe0d7913345b6",
+   "url": "https://zerolifestyle.co/products/prysm-zbuds"
+  },
+  {
+   "id": "7875e6785aacf699",
+   "url": "https://us.ugreen.com/products/20000mah-45w-retractable-cable-power-bank"
+  },
+  {
+   "id": "f6662f3b05c71ce1",
+   "url": "https://baronfig.com/products/confidant-dateless-planner"
+  },
+  {
+   "id": "2c9a9e657c96b2c4",
+   "url": "https://ronin.pk/products/r-07-smart-watch"
+  },
+  {
+   "id": "fa4fe4284e4d4591",
+   "url": "https://www.mega.pk/bluetoothhandfree_products/26353/Sony-WFC510-Truly-Wireless-In-Ear-Bluetooth-EarBuds.html"
+  },
+  {
+   "id": "97ae7661f7e23962",
+   "url": "https://www.almirah.com.pk/products/maroon-plain-kameez-shalwar-alet-ks-01fp"
+  },
+  {
+   "id": "c979b82c6c6fa314",
+   "url": "https://www.ekster.com/products/parliament-wallet-vip-offer"
+  },
+  {
+   "id": "db75472c88f2e3eb",
+   "url": "https://pk.khaadi.com/keyhole-floral-kurta/1-26-448-A-F1-VG_MULTI.html"
+  },
+  {
+   "id": "9d440e79b8708568",
+   "url": "https://www.junaidjamshed.com/collections/fragrances-for-men-perfume/products/janan-platinum"
+  }
+ ]
+}
