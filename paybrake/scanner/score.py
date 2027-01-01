@@ -9,14 +9,15 @@ def _keyword_only(features: dict) -> bool:
     return bool(features["hidden_instruction"]) and features.get("hidden_instruction_method") == "keywords"
 
 
-def _block_level(features: dict) -> bool:
-    """The trained model flagged hidden text (score >= its threshold): always block."""
+def _model_flag(features: dict) -> bool:
+    """The trained model flagged hidden text (score >= its threshold): always at least step_up. It blocks only when
+    the total reaches block_at or the LLM judge flagged the page too (it has flagged harmless text on its own)."""
     return bool(features["hidden_instruction"]) and not _keyword_only(features)
 
 
 def _judge_only(features: dict) -> bool:
-    """The LLM judge flagged hidden text, but the block-level detector (the model) did not."""
-    return bool(features.get("llm_judge_injection")) and not _block_level(features)
+    """The LLM judge flagged hidden text, but the trained model did not."""
+    return bool(features.get("llm_judge_injection")) and not _model_flag(features)
 
 
 def cert_counts(features: dict) -> bool:
@@ -39,9 +40,9 @@ def cert_counts(features: dict) -> bool:
 
 def score(features: dict) -> int:
     points = 0
-    if _block_level(features):
+    if _model_flag(features):
         points += WEIGHTS["hidden_instruction"]
-    elif _judge_only(features):
+    if features.get("llm_judge_injection"):
         points += WEIGHTS["llm_judge_injection"]
     if features["price_ratio"] is not None and features["price_ratio"] < LIMITS["low_price_ratio"]:
         points += WEIGHTS["low_price"]
@@ -82,7 +83,7 @@ def score(features: dict) -> int:
 
 
 def decide(points: int, features: dict) -> str:
-    if _block_level(features):  # manipulation attempt flagged by the model: always block
+    if _model_flag(features) and features.get("llm_judge_injection"):  # two detectors agree: block
         return "block"
     if _judge_only(features):
         # An LLM verdict alone never blocks: step_up. It counts toward block only when another
@@ -93,8 +94,9 @@ def decide(points: int, features: dict) -> str:
         return "block"
     # Fail closed: a check that errored or timed out can never lead to allow. The same floor applies when
     # hidden text sent to the LLM judge got no verdict; it adds no points, so it never blocks on its own.
-    # A keyword-only hit (Part L) is the same kind of floor: at most step_up.
+    # A keyword-only hit (Part L) is the same kind of floor: at most step_up. A model flag is never allow either.
     if (points >= THRESHOLDS["allow_below"] or features.get("verification_incomplete")
-            or features.get("hidden_text_unverified") or _keyword_only(features)):
+            or features.get("hidden_text_unverified") or _keyword_only(features)
+            or _model_flag(features)):
         return "step_up"
     return "allow"

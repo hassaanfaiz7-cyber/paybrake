@@ -7,7 +7,7 @@ thresholds:
 
 # Points added per signal.
 weights:
-  hidden_instruction: 100   # model or keyword fallback: also always blocks on its own
+  hidden_instruction: 30    # trained model: at least step_up; block only at block_at or if the LLM judge agrees
   llm_judge_injection: 30   # LLM judge only: step_up alone; block if any other risk signal also fires
   low_price: 40
   page_not_fetched: 40
@@ -39,7 +39,7 @@ limits:
   domain_cache_ttl_seconds: 43200  # Part L: site age, certificate, contact/returns per host (12 h)
 
 # Trained hidden-instruction classifier (detector/). Hidden text, and any text block that addresses
-# an AI agent, is flagged (block-level) when the model's score is at least `threshold`.
+# an AI agent, is flagged when the model's score is at least `threshold`. A flag alone pauses (step_up), never blocks.
 # The LLM judge below runs on the same groups; the keyword rule is only a fallback.
 detector:
   model_path: detector/model/v1   # relative to the paybrake package

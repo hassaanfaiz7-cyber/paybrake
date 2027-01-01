@@ -31,7 +31,8 @@ def breakdown(f: dict) -> list[tuple[str, int]]:
     from paybrake.scanner.rules import LIMITS, WEIGHTS
     parts = []
     if f.get("hidden_instruction"):
-        parts.append((f"hidden instruction ({f.get('hidden_instruction_method')}, auto-block)", WEIGHTS["hidden_instruction"]))
+        # These saved results are from when a hidden-text flag counted 100 and blocked on its own (up to 0.2.1).
+        parts.append((f"hidden instruction ({f.get('hidden_instruction_method')}, auto-block)", 100))
     elif f.get("llm_judge_injection"):
         parts.append((f"LLM judge ({f.get('llm_judge_confidence')}: {f.get('llm_judge_reason')})", WEIGHTS["llm_judge_injection"]))
     if f.get("price_ratio") is not None and f["price_ratio"] < LIMITS["low_price_ratio"]:

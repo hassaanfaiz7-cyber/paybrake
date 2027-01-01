@@ -82,11 +82,6 @@ def test_keyword_hit_plus_other_risk_still_blocks_on_points():
     assert score(f) == 40 + 15 + 15 and decide(score(f), f) == "block"
 
 
-def test_model_hit_still_blocks():
-    f = fetched_features(hidden_instruction=True, hidden_instruction_method="model", hidden_instruction_score=0.95)
-    assert decide(score(f), f) == "block"
-
-
 def test_keyword_hit_with_judge_flag_is_step_up_alone():
     f = fetched_features(hidden_instruction=True, hidden_instruction_method="keywords", llm_judge_injection=True,
                          llm_judge_confidence=0.9, llm_judge_reason="x")
