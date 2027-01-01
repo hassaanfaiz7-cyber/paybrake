@@ -38,3 +38,10 @@ version only).
 Counts allow / step_up / block, with and without the judge, on what this repo has saved: the 88 synthetic legit stores of the
 frozen benchmark (40 v1, 48 v2) and 2 hidden texts from real stores (`tests/data`). No real store pages are saved here;
 `realweb/` has only the decisions and signals of earlier live runs, not the page text, so they can't be checked again.
+
+## Real stores with the judge on (`real_stores.py`)
+
+Checks the hidden texts of 25 real legit stores, picked with a fixed seed from saved pages in git-ignored `tasks/`. The texts and the raw
+results stay there; only the list of addresses and the counts are committed.
+
+Holdout was run on 2027-01-01: see `results/REPORT-holdout.md`. It is no longer unseen.
