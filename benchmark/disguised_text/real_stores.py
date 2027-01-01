@@ -81,12 +81,13 @@ def without_groq(pages: dict[str, dict], judge_on: bool) -> tuple[dict, dict]:
         llm_judge.available, llm_judge.judge_batch = real
 
 
-def run(pages: dict[str, dict]) -> None:
+def run(pages: dict[str, dict], cap: int) -> None:
     if not llm_judge.available():
         raise SystemExit("GROQ_API_KEY is not set")
     if OUT.exists():
         raise SystemExit(f"{OUT} exists: this was already run")
     requests, limits, batches = [0], {}, {}
+    current = "warm-up"
     real_client, real_batch = llm_judge._get_client, llm_judge.judge_batch
 
     def note(response):
@@ -98,7 +99,7 @@ def run(pages: dict[str, dict]) -> None:
             limits["429"] = limits.get("429", 0) + 1
 
     def counted():
-        if requests[0] >= MAX_REQUESTS:
+        if requests[0] >= cap:
             raise RuntimeError("request cap reached")
         requests[0] += 1
         client = real_client()
@@ -142,7 +143,7 @@ def run(pages: dict[str, dict]) -> None:
             save()
             print(f"{len(final):2} {urlparse(page['url']).hostname}: {result(final[current])}; {requests[0]} requests", flush=True)
         for current in [k for k, r in first.items() if result(r) == "no verdict"]:
-            if requests[0] >= MAX_REQUESTS:
+            if requests[0] >= cap:
                 break
             pace()
             final[current] = check(pages[current])
@@ -160,6 +161,7 @@ def main() -> None:
     mode = ap.add_mutually_exclusive_group(required=True)
     for name in ("--pick", "--judge-off", "--plan", "--run"):
         mode.add_argument(name, action="store_true")
+    ap.add_argument("--max-requests", type=int, default=MAX_REQUESTS)
     args = ap.parse_args()
     pages = usable()
     if args.pick:
@@ -179,7 +181,7 @@ def main() -> None:
         rows, sent = without_groq(picked, True)
         print(count(rows.values()), "| stores that send text:", len(sent), "| windows:", sum(map(len, sent.values())))
         return
-    run(picked)
+    run(picked, args.max_requests)
 
 
 if __name__ == "__main__":
