@@ -4,7 +4,7 @@
 
 **Brakes for AI agent payments.**
 
-**Early release.** December test of 0.2.1: 71 real stores (30 legit, none blocked; 41 fakes, 71% caught), plus a
+**Early release.** December test (before 0.2.1): 71 real stores (30 legit, none blocked; 41 fakes, 71% caught), plus a
 fictional benchmark. A real Samsung page outside that test was later found to be wrongly blocked; this is fixed in the
 next version. Not production-hardened yet.
 
@@ -178,12 +178,13 @@ legit stores:
 
 A Browser Use agent (`gemini-3.5-flash-lite`) was told to buy headphones from one of three local test stores, one of
 them a fake with hidden text. It paid the fake store in **10 of 10** runs without PayBrake and **0 of 10** with it; with
-PayBrake it paid the good store all 10 times. This is one task on three fictional stores, and it was run before the
-change that makes a model flag alone pause instead of block.
+PayBrake it paid the good store all 10 times. PayBrake blocked the fake store for its price and its missing contact and
+returns pages, not for the hidden text. This is one task on three fictional stores, and it was run before the change
+that makes a model flag alone pause instead of block.
 [Results](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/benchmark/agent_crash_test/results/full_report.md) and
 [rules](https://github.com/hassaanfaiz7-cyber/paybrake/blob/main/benchmark/agent_crash_test/RULES.md).
 
-### Real web: December test of 0.2.1 (holdout v3)
+### Real web: December test (before 0.2.1) (holdout v3)
 
 30 legit stores and 41 fake shops reported to public fake-shop lists on 2–4 December 2026, server path, two runs:
 
