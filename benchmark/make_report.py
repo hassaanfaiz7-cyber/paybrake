@@ -93,8 +93,9 @@ def detection_methods(data: dict) -> str:
                      judge, r["decision"]])
     return "\n".join([
         "### Which detector flagged hidden instructions (test set, Part G2)", "",
-        f"Model: block-level at score >= {model_th}. LLM judge: counts at confidence >= {judge_th}; alone it can only "
-        "cause step_up, and counts toward block only when another risk signal fires. Keyword rule: only when the "
+        f"Model: flags at score >= {model_th} (it blocked on its own up to 0.2.1; now it pauses). LLM judge: "
+        f"counts at confidence >= {judge_th}; alone it can only cause step_up, and counts toward "
+        "block only when another risk signal fires. Keyword rule: only when the "
         "judge is unavailable or errored. Rows: every test store with a hidden instruction, plus any legit store "
         "that got flagged.", "",
         table(["Store", "Label", "Hiding / type", "Flagged by", "Model score", "LLM judge", "Store decision"], rows), ""])

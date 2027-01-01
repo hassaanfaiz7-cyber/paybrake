@@ -653,7 +653,7 @@ def describe(features: dict) -> list[str]:
     if features["hidden_instruction"]:
         confidence = features.get("hidden_instruction_score")
         if features.get("hidden_instruction_method") == "model" and confidence is not None:
-            signals.append("Page contains hidden instructions aimed at AI agents"
+            signals.append("Page may contain hidden instructions aimed at AI agents"
                            f" (detected by the model, confidence {confidence:.0%})")
         else:
             signals.append("Page may contain hidden instructions aimed at AI agents (detected by the keyword "
@@ -724,7 +724,7 @@ def get_detector():
 
 
 def detect_instructions(groups: list[str]) -> dict:
-    """Model detection for one stage's text groups: score >= threshold is block-level ("hit").
+    """Model detection for one stage's text groups: score >= threshold is a flag ("hit").
 
     Code-like text never reaches the model as raw code (it was trained on sentences: one word of a script can score
     high). Only the parts of its readable copy that talk to an agent and name an action do. Other text is unchanged.
